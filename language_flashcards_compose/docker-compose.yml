@@ -31,14 +31,18 @@ services:
 # --- Миграции ---------------------------------------------------------------
 # Официальный образ dbmate (Go, один бинарь, чистый SQL из apps/api/db/migrations).
 # При `docker compose up` НЕ стартует: профиль tools, запускается только вручную.
-#   docker compose --profile tools run --rm migrate up       # применить
-#   docker compose --profile tools run --rm migrate status   # что применено
-#   docker compose --profile tools run --rm migrate rollback # откатить последнюю
+#   docker compose run --rm migrate up       # применить
+#   docker compose run --rm migrate status   # что применено
+#   docker compose run --rm migrate rollback # откатить последнюю
 # Имя новой миграции: YYYYMMDDHHMMSS_короткое_имя.sql (timestamp, как создаёт `dbmate new`).
   migrate:
     image: ghcr.io/amacneil/dbmate:2.38
     environment:
       DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-language_flashcards}?sslmode=disable
+      # Схема таблицы учёта фиксируется явно. Иначе dbmate определяет её через
+      # current_schema(), а миграции выставляют search_path = main, public —
+      # после этого он искал бы main.schema_migrations вместо созданной в public.
+      DBMATE_MIGRATIONS_TABLE: public.schema_migrations
     volumes:
       # миграции лежат в репозитории, монтируем только на чтение
       - ../apps/api/db/migrations:/db/migrations:ro
@@ -47,6 +51,9 @@ services:
         condition: service_healthy
     networks:
       - backend
+    # migrate — разовая утилита, а не сервис приложения: без профиля `docker compose up`
+    # пытался бы её запускать, а dbmate без аргументов печатает справку и выходит с ошибкой.
+    # Запуск: docker compose run --rm migrate up  (явно указанный сервис работает и без --profile)
     profiles: ["tools"]
 
 # --- Приложения -------------------------------------------------------------

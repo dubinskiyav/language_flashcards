@@ -47,8 +47,8 @@ docker compose up -d
 
 ```bash
 cd language_flashcards_compose
-docker compose --profile tools run --rm migrate up      # применить
-docker compose --profile tools run --rm migrate status  # что применено
+docker compose run --rm migrate up      # применить
+docker compose run --rm migrate status  # что применено
 ```
 
 Каждый файл содержит блоки `-- migrate:up` / `-- migrate:down`; применённые

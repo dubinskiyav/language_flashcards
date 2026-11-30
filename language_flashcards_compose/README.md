@@ -60,11 +60,15 @@ docker compose exec db psql -U "$DB_USER" -d "$DB_NAME"
 под профилем `tools`, поэтому `docker compose up -d` его не запускает.
 
 ```bash
-docker compose --profile tools run --rm migrate up        # применить все новые
-docker compose --profile tools run --rm migrate status    # список: [X] применена / [ ] нет
-docker compose --profile tools run --rm migrate rollback  # откатить последнюю (-- migrate:down)
-docker compose --profile tools run --rm migrate down      # откатить все
+docker compose run --rm migrate up        # применить все новые
+docker compose run --rm migrate status    # список: [X] применена / [ ] нет
+docker compose run --rm migrate rollback  # откатить последнюю (-- migrate:down)
+docker compose run --rm migrate down      # откатить все
 ```
+
+Флаг `--profile tools` для `run` не нужен: явно указанный сервис Compose
+запускает независимо от профиля. Он нужен только командам, работающим со всем
+проектом (`up`, `ps`, `stop`, `down`), если хотите включить утилиты в их состав.
 
 Полезные детали:
 
@@ -75,8 +79,10 @@ docker compose --profile tools run --rm migrate down      # откатить в�
   `-- migrate:up` и `-- migrate:down`. Первые две миграции названы `0000_`/`0001_`;
   dbmate сортирует файлы по имени, поэтому смешение стилей допустимо, если новые
   файлы идут после старых (timestamp всегда больше).
-- Учёт применённого ведётся в таблице `schema_migrations` (создаётся dbmate
-  автоматически, в схеме `public`).
+- Учёт применённого ведётся в таблице `public.schema_migrations` (создаётся dbmate
+  автоматически). Схема задана явно через `DBMATE_MIGRATIONS_TABLE`, потому что
+  миграции меняют `search_path` на `main`, и иначе dbmate искал бы таблицу учёта
+  в `main`.
 - Каждая миграция выполняется в транзакции: упавшая миграция не оставляет
   полу-схему.
 
