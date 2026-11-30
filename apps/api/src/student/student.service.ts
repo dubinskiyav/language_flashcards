@@ -35,6 +35,29 @@ export class StudentService {
     return result.rows[0] ?? null;
   }
 
+  /** Хэш пароля текущего студента: нужен для подтверждения при смене пароля. */
+  async findPasswordHashById(studentId: string): Promise<string | null> {
+    const result = await this.database.query<{ student_password_hash: string }>(
+      'SELECT student_password_hash FROM student WHERE student_id = $1',
+      [studentId],
+    );
+
+    return result.rows[0]?.student_password_hash ?? null;
+  }
+
+  /** @returns false, если студента нет (удалён между проверками) */
+  async updatePasswordHash(studentId: string, passwordHash: string): Promise<boolean> {
+    const result = await this.database.query(
+      `UPDATE student
+          SET student_password_hash = $2,
+              student_updated_at = now()
+        WHERE student_id = $1`,
+      [studentId, passwordHash],
+    );
+
+    return (result.rowCount ?? 0) > 0;
+  }
+
   /** @throws ConflictException если логин уже занят */
   async create(input: {
     login: string;

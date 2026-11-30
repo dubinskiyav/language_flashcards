@@ -36,6 +36,12 @@ export interface RegisterRequest {
   nickname?: string | null;
 }
 
+/** Тело `PATCH /auth/password`. */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 /** Тело ошибки NestJS: ValidationPipe кладёт в `message` массив сообщений. */
 export interface ApiErrorBody {
   statusCode: number;

@@ -1,5 +1,10 @@
 import { apiRequest, getStoredRefreshToken, setAccessToken, storeRefreshToken } from './http';
-import type { AuthResponse, LoginRequest, RegisterRequest } from './types';
+import type {
+  AuthResponse,
+  ChangePasswordRequest,
+  LoginRequest,
+  RegisterRequest,
+} from './types';
 
 /** Сохраняет пару токенов: access — в память, refresh — в localStorage. */
 export function applyAuth(response: AuthResponse): void {
@@ -30,6 +35,21 @@ export async function register(input: RegisterRequest): Promise<AuthResponse> {
     method: 'POST',
     body: input,
     auth: false,
+  });
+
+  applyAuth(response);
+
+  return response;
+}
+
+/**
+ * Смена пароля. Сервер отзывает все прежние refresh-токены и возвращает новую
+ * пару: текущая вкладка остаётся в системе, остальные сессии завершаются.
+ */
+export async function changePassword(input: ChangePasswordRequest): Promise<AuthResponse> {
+  const response = await apiRequest<AuthResponse>('/auth/password', {
+    method: 'PATCH',
+    body: input,
   });
 
   applyAuth(response);

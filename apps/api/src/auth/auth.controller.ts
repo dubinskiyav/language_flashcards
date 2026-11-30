@@ -1,5 +1,7 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Patch, Post, UseGuards } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -9,8 +11,12 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
+import type { AuthenticatedStudent } from '../security/authenticated-request.js';
+import { CurrentStudent } from '../security/current-student.decorator.js';
+import { JwtAuthGuard } from '../security/jwt-auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { AuthResponseDto } from './dto/auth-response.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -52,5 +58,19 @@ export class AuthController {
   @ApiNoContentResponse({ description: 'Токен отозван или уже был недействителен' })
   async logout(@Body() dto: RefreshTokenDto): Promise<void> {
     await this.auth.logout(dto);
+  }
+
+  @Patch('password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Смена пароля; прочие сессии отзываются, выдаётся новая пара' })
+  @ApiOkResponse({ type: AuthResponseDto, description: 'Пароль изменён' })
+  @ApiBadRequestResponse({ description: 'Текущий пароль неверен или новый совпадает с текущим' })
+  @ApiUnauthorizedResponse({ description: 'Нет или недействителен access-токен' })
+  changePassword(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<AuthResponseDto> {
+    return this.auth.changePassword(student.studentId, dto);
   }
 }

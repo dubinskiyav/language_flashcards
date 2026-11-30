@@ -144,7 +144,8 @@ export class TokenService {
     );
   }
 
-  private async revokeAllForStudent(studentId: string): Promise<void> {
+  /** Отзыв всех активных refresh-токенов студента (смена пароля, кража токена). */
+  async revokeAllForStudent(studentId: string): Promise<void> {
     await this.database.query(
       `UPDATE refresh_token
           SET refresh_token_revoked_at = now()

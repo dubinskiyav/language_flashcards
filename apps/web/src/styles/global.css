@@ -138,6 +138,17 @@ a {
   color: #1d7a3c;
 }
 
+.form-section {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.form-section h2 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
 /* --- Кнопки --------------------------------------------------------------- */
 
 .button {

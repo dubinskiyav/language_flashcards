@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 import {
+  changePassword as changePasswordRequest,
   clearAuth,
   login as loginRequest,
   logout as logoutRequest,
@@ -9,7 +10,12 @@ import {
 } from '../api/auth';
 import { setSessionExpiredHandler } from '../api/http';
 import { updateNickname as updateNicknameRequest } from '../api/students';
-import type { LoginRequest, RegisterRequest, Student } from '../api/types';
+import type {
+  ChangePasswordRequest,
+  LoginRequest,
+  RegisterRequest,
+  Student,
+} from '../api/types';
 import { restoreSession } from './session';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
@@ -21,6 +27,7 @@ interface AuthContextValue {
   register: (input: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   saveNickname: (nickname: string | null) => Promise<void>;
+  changePassword: (input: ChangePasswordRequest) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -83,9 +90,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStudent(updated);
   }, []);
 
+  const changePassword = useCallback(async (input: ChangePasswordRequest) => {
+    const response = await changePasswordRequest(input);
+    setStudent(response.student);
+    setStatus('authenticated');
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ status, student, login, register, logout, saveNickname }),
-    [status, student, login, register, logout, saveNickname],
+    () => ({ status, student, login, register, logout, saveNickname, changePassword }),
+    [status, student, login, register, logout, saveNickname, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

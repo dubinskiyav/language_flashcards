@@ -1,8 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 
 import { mapStudentRow } from '../student/student.mapper.js';
 import { StudentService } from '../student/student.service.js';
 import { AuthResponseDto } from './dto/auth-response.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -68,5 +69,45 @@ export class AuthService {
 
   async logout(dto: RefreshTokenDto): Promise<void> {
     await this.tokens.revokeRefreshToken(dto.refreshToken);
+  }
+
+  /**
+   * Смена пароля: текущий пароль подтверждает владение аккаунтом,
+   * все прежние refresh-токены отзываются, клиенту выдаётся новая пара.
+   * @throws BadRequestException если текущий пароль неверен
+   */
+  async changePassword(studentId: string, dto: ChangePasswordDto): Promise<AuthResponseDto> {
+    const profile = await this.student.findById(studentId);
+    const passwordHash = await this.student.findPasswordHashById(studentId);
+
+    if (profile === null || passwordHash === null) {
+      throw new UnauthorizedException('Студент не найден');
+    }
+
+    const currentOk = await this.passwords.verify(passwordHash, dto.currentPassword);
+
+    // 400, а не 401: клиент не должен принимать это за истёкшую сессию.
+    if (!currentOk) {
+      throw new BadRequestException('Текущий пароль указан неверно');
+    }
+
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('Новый пароль совпадает с текущим');
+    }
+
+    const newPasswordHash = await this.passwords.hash(dto.newPassword);
+    const updated = await this.student.updatePasswordHash(studentId, newPasswordHash);
+
+    if (!updated) {
+      throw new UnauthorizedException('Студент не найден');
+    }
+
+    await this.tokens.revokeAllForStudent(studentId);
+    const tokens = await this.tokens.issueTokenPair({
+      studentId: profile.id,
+      login: profile.login,
+    });
+
+    return { student: profile, tokens };
   }
 }
