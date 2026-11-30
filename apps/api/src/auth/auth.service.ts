@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 
-import { mapStudentRow } from '../students/student.mapper.js';
-import { StudentsService } from '../students/students.service.js';
+import { mapStudentRow } from '../student/student.mapper.js';
+import { StudentService } from '../student/student.service.js';
 import { AuthResponseDto } from './dto/auth-response.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
@@ -12,7 +12,7 @@ import { TokenService } from './token.service.js';
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly students: StudentsService,
+    private readonly student: StudentService,
     private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
   ) {}
@@ -20,7 +20,7 @@ export class AuthService {
   /** @throws ConflictException если логин занят */
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
     const passwordHash = await this.passwords.hash(dto.password);
-    const student = await this.students.create({
+    const student = await this.student.create({
       login: dto.login,
       passwordHash,
       nickname: dto.nickname ?? null,
@@ -34,7 +34,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {
-    const row = await this.students.findByLogin(dto.login);
+    const row = await this.student.findByLogin(dto.login);
     // Для несуществующего логина проверяется хэш-заглушка: время ответа
     // не должно выдавать, зарегистрирован ли пользователь.
     const passwordOk = await this.passwords.verify(
@@ -57,7 +57,7 @@ export class AuthService {
 
   async refresh(dto: RefreshTokenDto): Promise<AuthResponseDto> {
     const { studentId, tokens } = await this.tokens.rotateRefreshToken(dto.refreshToken);
-    const student = await this.students.findById(studentId);
+    const student = await this.student.findById(studentId);
 
     if (student === null) {
       throw new UnauthorizedException('Студент не найден');

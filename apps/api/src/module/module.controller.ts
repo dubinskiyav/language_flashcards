@@ -1,0 +1,95 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+
+import type { AuthenticatedStudent } from '../security/authenticated-request.js';
+import { CurrentStudent } from '../security/current-student.decorator.js';
+import { JwtAuthGuard } from '../security/jwt-auth.guard.js';
+import { CreateModuleDto } from './dto/create-module.dto.js';
+import { ModuleDto } from './dto/module.dto.js';
+import { UpdateModuleDto } from './dto/update-module.dto.js';
+import { ModuleService } from './module.service.js';
+
+@ApiTags('modules')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Нет или недействителен access-токен' })
+@UseGuards(JwtAuthGuard)
+@Controller('modules')
+export class ModuleController {
+  constructor(private readonly module: ModuleService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Создать модуль' })
+  @ApiCreatedResponse({ type: ModuleDto, description: 'Созданный модуль' })
+  @ApiConflictResponse({ description: 'У студента уже есть модуль с таким названием' })
+  create(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Body() dto: CreateModuleDto,
+  ): Promise<ModuleDto> {
+    return this.module.create(student.studentId, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Модули: свои и публичные других студентов' })
+  @ApiOkResponse({ type: [ModuleDto], description: 'Список модулей' })
+  list(@CurrentStudent() student: AuthenticatedStudent): Promise<ModuleDto[]> {
+    return this.module.list(student.studentId);
+  }
+
+  @Get(':moduleId')
+  @ApiOperation({ summary: 'Модуль с числом карточек (свой или публичный)' })
+  @ApiOkResponse({ type: ModuleDto, description: 'Модуль' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден или недоступен' })
+  findOne(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
+  ): Promise<ModuleDto> {
+    return this.module.findVisible(moduleId, student.studentId);
+  }
+
+  @Patch(':moduleId')
+  @ApiOperation({ summary: 'Изменить модуль (только автор)' })
+  @ApiOkResponse({ type: ModuleDto, description: 'Обновлённый модуль' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден или принадлежит другому студенту' })
+  @ApiConflictResponse({ description: 'У студента уже есть модуль с таким названием' })
+  update(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
+    @Body() dto: UpdateModuleDto,
+  ): Promise<ModuleDto> {
+    return this.module.update(moduleId, student.studentId, dto);
+  }
+
+  @Delete(':moduleId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Удалить модуль вместе с карточками (только автор)' })
+  @ApiNoContentResponse({ description: 'Модуль удалён' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден или принадлежит другому студенту' })
+  async remove(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
+  ): Promise<void> {
+    await this.module.remove(moduleId, student.studentId);
+  }
+}

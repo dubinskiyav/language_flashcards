@@ -13,7 +13,7 @@ import {
 const STUDENT_LOGIN_UQ = 'student_login_uq';
 
 @Injectable()
-export class StudentsService {
+export class StudentService {
   constructor(private readonly database: DatabaseService) {}
 
   async findById(studentId: string): Promise<StudentDto | null> {

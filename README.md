@@ -54,8 +54,10 @@ npm run build
 ```
 
 Эндпоинты: `/api/v1/health`, `/api/v1/auth/*` (register, login, refresh, logout),
-`/api/v1/students/me`; документация Swagger — `/api/docs`. Запуск в Docker —
-сервис `api` в `language_flashcards_compose` (см. его README).
+`/api/v1/students/me`, `/api/v1/modules` (CRUD модулей),
+`/api/v1/modules/:moduleId/cards` и `/api/v1/cards/:cardId` (CRUD карточек);
+документация Swagger — `/api/docs`. Запуск в Docker — сервис `api`
+в `language_flashcards_compose` (см. его README).
 
 Авторизация: пароль — Argon2id, access-токен — JWT HS256 на 15 минут, refresh —
 opaque-токен в `refresh_token` (в базе только SHA-256) с ротацией при обновлении.
@@ -81,4 +83,31 @@ docker compose run --rm migrate status  # что применено
 Каждый файл содержит блоки `-- migrate:up` / `-- migrate:down`; применённые
 миграции не редактируются — изменения оформляются новым файлом с timestamp-именем.
 Подробности — в [language_flashcards_compose/README.md](language_flashcards_compose/README.md).
+
+## Обновление на сервере
+
+Пересобрать только API:
+
+```bash
+cd language_flashcards_compose
+git pull
+docker compose up -d --build --force-recreate api
+```
+
+Обновить код и пересобрать всё:
+
+```bash
+cd language_flashcards_compose
+git pull
+docker compose run --rm migrate up
+docker compose up -d --build
+```
+
+Полная пересборка без кэша:
+
+```bash
+cd language_flashcards_compose
+docker compose build --no-cache
+docker compose up -d --force-recreate
+```
 

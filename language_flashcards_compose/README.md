@@ -164,6 +164,40 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/auth/logout \
   использованного refresh-токена отзывает **все** токены студента и даёт 401;
 - пароли хэшируются Argon2id (19 MiB, t=2, p=1).
 
+### Модули и карточки
+
+```bash
+# Создать модуль
+curl -s -X POST $API/modules -H "Authorization: Bearer $ACCESS" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Фрукты","description":"Базовые слова","isPublic":false}'
+
+# Список: свои + публичные других студентов
+curl -s $API/modules -H "Authorization: Bearer $ACCESS"
+
+# Добавить карточку (позиция считается на сервере)
+curl -s -X POST $API/modules/<moduleId>/cards -H "Authorization: Bearer $ACCESS" \
+  -H 'Content-Type: application/json' -d '{"termRu":"яблоко","termEn":"apple"}'
+
+# Карточки модуля по порядку
+curl -s $API/modules/<moduleId>/cards -H "Authorization: Bearer $ACCESS"
+
+# Изменить и удалить карточку
+curl -s -X PATCH $API/cards/<cardId> -H "Authorization: Bearer $ACCESS" \
+  -H 'Content-Type: application/json' -d '{"termEn":"apple (fruit)"}'
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $API/cards/<cardId> \
+  -H "Authorization: Bearer $ACCESS"
+```
+
+Особенности:
+
+- название модуля уникально в рамках автора: повтор даёт `409`;
+- чужие приватные модули неотличимы от несуществующих — `404`;
+- `card_position` выдаёт сервер (`COALESCE(MAX(card_position)+1, 0)`) под
+  блокировкой строки модуля, поэтому параллельные вставки не конфликтуют;
+- изменения карточек поднимают `module_updated_at` модуля — по нему клиент
+  определяет, что контент изменился.
+
 ### Разработка API без Docker
 
 Нужны Node.js 24+ и доступ к PostgreSQL (например, через проброшенный порт 5435,
@@ -233,15 +267,40 @@ docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" > backup_$(date +%
 cat backup_2026-11-30.sql | docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME"
 ```
 
-## Обновление
+## Обновление и пересборка
+
+Сервер, каталог `language_flashcards_compose`:
 
 ```bash
+cd language_flashcards_compose
 git pull
-cp db/postgresql.conf.example db/postgresql.conf   # если шаблон изменился
-# сверить .env с .env.example: появились ли новые обязательные переменные
-# (например, JWT_SECRET появился вместе с авторизацией — если его в .env нет:
-#  echo "JWT_SECRET=$(openssl rand -base64 48)" >> .env)
+docker compose run --rm migrate up
 docker compose up -d --build
+```
+
+Пересобрать только API:
+
+```bash
+docker compose up -d --build --force-recreate api
+```
+
+Полная пересборка без кэша:
+
+```bash
+docker compose build --no-cache
+docker compose up -d --force-recreate
+```
+
+Логи API:
+
+```bash
+docker compose logs -f api
+```
+
+Остановить:
+
+```bash
+docker compose down
 ```
 
 Смена `JWT_SECRET` разлогинивает всех: ранее выданные access-токены перестают

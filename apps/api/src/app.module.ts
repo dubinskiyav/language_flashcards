@@ -5,7 +5,9 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import { StudentsModule } from './students/students.module.js';
+import { StudentModule } from './student/student.module.js';
+import { ModuleModule } from './module/module.module.js';
+import { CardModule } from './card/card.module.js';
 
 @Module({
   imports: [
@@ -13,8 +15,10 @@ import { StudentsModule } from './students/students.module.js';
     DatabaseModule,
     SecurityModule,
     HealthModule,
-    StudentsModule,
+    StudentModule,
     AuthModule,
+    ModuleModule,
+    CardModule,
   ],
 })
 export class AppModule {}
