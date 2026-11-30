@@ -474,6 +474,10 @@ a {
   color: var(--color-muted);
 }
 
+.card-term {
+  white-space: pre-line;
+}
+
 .card-row-actions {
   display: flex;
   align-items: center;
@@ -489,7 +493,8 @@ a {
   gap: 8px;
 }
 
-.card-row-form input {
+.card-row-form input,
+.card-row-form textarea {
   flex: 1 1 160px;
   min-width: 120px;
   padding: 6px 10px;
@@ -498,7 +503,12 @@ a {
   font: inherit;
 }
 
-.card-row-form input:focus {
+.card-row-form textarea {
+  resize: vertical;
+}
+
+.card-row-form input:focus,
+.card-row-form textarea:focus {
   outline: 2px solid rgb(47 111 235 / 35%);
   outline-offset: 1px;
   border-color: var(--color-accent);

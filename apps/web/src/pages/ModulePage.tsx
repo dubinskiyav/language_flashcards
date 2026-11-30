@@ -189,18 +189,20 @@ export function ModulePage() {
               <span className="card-position">{card.position + 1}</span>
               {editingId === card.id ? (
                 <form className="card-row-form" onSubmit={(event) => handleEditSubmit(event, card)}>
-                  <input
+                  <textarea
                     value={draftRu}
                     onChange={(event) => setDraftRu(event.target.value)}
                     maxLength={200}
+                    rows={2}
                     aria-label="Термин по-русски"
                     autoFocus
                     required
                   />
-                  <input
+                  <textarea
                     value={draftEn}
                     onChange={(event) => setDraftEn(event.target.value)}
                     maxLength={200}
+                    rows={2}
                     aria-label="Термин по-английски"
                     required
                   />
@@ -225,11 +227,11 @@ export function ModulePage() {
               ) : (
                 <>
                   <span className="card-terms">
-                    <span>{card.termRu}</span>
+                    <span className="card-term">{card.termRu}</span>
                     <span className="card-arrow" aria-hidden="true">
                       →
                     </span>
-                    <span>{card.termEn}</span>
+                    <span className="card-term">{card.termEn}</span>
                   </span>
                   {isOwner && (
                     <span className="card-row-actions">
@@ -362,20 +364,22 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
       <div className="card-form-row">
         <label className="field">
           <span>Термин по-русски</span>
-          <input
+          <textarea
             value={termRu}
             onChange={(event) => setTermRu(event.target.value)}
             maxLength={200}
+            rows={2}
             placeholder="яблоко"
             required
           />
         </label>
         <label className="field">
           <span>Термин по-английски</span>
-          <input
+          <textarea
             value={termEn}
             onChange={(event) => setTermEn(event.target.value)}
             maxLength={200}
+            rows={2}
             placeholder="apple"
             required
           />
