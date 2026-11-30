@@ -55,8 +55,9 @@ npm run build
 
 Эндпоинты: `/api/v1/health`, `/api/v1/auth/*` (register, login, refresh, logout),
 `/api/v1/students/me`, `/api/v1/modules` (CRUD модулей),
-`/api/v1/modules/:moduleId/cards` и `/api/v1/cards/:cardId` (CRUD карточек);
-документация Swagger — `/api/docs`. Запуск в Docker — сервис `api`
+`/api/v1/modules/:moduleId/cards` и `/api/v1/cards/:cardId` (CRUD карточек),
+`/api/v1/sync` и `/api/v1/sync/modules/:moduleId/cards` (полные снимки для
+офлайн-клиента); документация Swagger — `/api/docs`. Запуск в Docker — сервис `api`
 в `language_flashcards_compose` (см. его README).
 
 Авторизация: пароль — Argon2id, access-токен — JWT HS256 на 15 минут, refresh —
