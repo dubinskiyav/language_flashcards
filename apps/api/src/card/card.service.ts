@@ -108,10 +108,6 @@ export class CardService {
   /**
    * Удаляет карточку.
    *
-   * Перед удалением снимаем ссылку `study_session_current_card_id`: внешний ключ
-   * `study_session_current_card_fk` объявлен с `ON DELETE CASCADE`, то есть без
-   * этого шага удаление карточки удалило бы сами сессии изучения.
-   *
    * @throws NotFoundException если карточки нет или её модуль принадлежит другому студенту
    */
   async remove(cardId: string, studentId: string): Promise<void> {
@@ -130,14 +126,6 @@ export class CardService {
       if (row === undefined) {
         throw new NotFoundException(CARD_NOT_FOUND);
       }
-
-      await client.query(
-        `UPDATE study_session
-            SET study_session_current_card_id = NULL,
-                study_session_updated_at = now()
-          WHERE study_session_current_card_id = $1`,
-        [cardId],
-      );
 
       await client.query('DELETE FROM card WHERE card_id = $1', [cardId]);
       await this.touchModule(client, row.card_module_id);
