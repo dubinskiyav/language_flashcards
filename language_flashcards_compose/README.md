@@ -9,7 +9,7 @@ Docker Compose для проекта **Language Flashcards** (языковые �
 
 ```
 language_flashcards_compose/
-├─ docker-compose.yml          # сервисы (сейчас: db)
+├─ docker-compose.yml          # сервисы (db, migrate)
 ├─ .env.example                # шаблон переменных окружения
 ├─ db/
 │  └─ postgresql.conf.example  # шаблон конфигурации PostgreSQL
@@ -51,6 +51,34 @@ docker compose exec db pg_isready -U "$DB_USER" -d "$DB_NAME"
 ```bash
 docker compose exec db psql -U "$DB_USER" -d "$DB_NAME"
 ```
+
+## Миграции (dbmate)
+
+Схема БД ведётся вручную написанными SQL-миграциями в
+`../apps/api/db/migrations`. Применяет их [dbmate](https://github.com/amacneil/dbmate)
+из официального образа `ghcr.io/amacneil/dbmate` — отдельный сервис `migrate`
+под профилем `tools`, поэтому `docker compose up -d` его не запускает.
+
+```bash
+docker compose --profile tools run --rm migrate up        # применить все новые
+docker compose --profile tools run --rm migrate status    # список: [X] применена / [ ] нет
+docker compose --profile tools run --rm migrate rollback  # откатить последнюю (-- migrate:down)
+docker compose --profile tools run --rm migrate down      # откатить все
+```
+
+Полезные детали:
+
+- `DATABASE_URL` для контейнера собирается в `docker-compose.yml` из `DB_USER`,
+  `DB_PASSWORD`, `DB_NAME`; снаружи dbmate не нужен.
+- Каталог миграций смонтирован только на чтение (`:ro`): новые файлы создаются
+  в репозитории вручную, имя — `YYYYMMDDHHMMSS_короткое_имя.sql`, внутри блоки
+  `-- migrate:up` и `-- migrate:down`. Первые две миграции названы `0000_`/`0001_`;
+  dbmate сортирует файлы по имени, поэтому смешение стилей допустимо, если новые
+  файлы идут после старых (timestamp всегда больше).
+- Учёт применённого ведётся в таблице `schema_migrations` (создаётся dbmate
+  автоматически, в схеме `public`).
+- Каждая миграция выполняется в транзакции: упавшая миграция не оставляет
+  полу-схему.
 
 ## Остановка
 

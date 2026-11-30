@@ -28,6 +28,27 @@ services:
       timeout: 5s
       retries: 5
 
+# --- Миграции ---------------------------------------------------------------
+# Официальный образ dbmate (Go, один бинарь, чистый SQL из apps/api/db/migrations).
+# При `docker compose up` НЕ стартует: профиль tools, запускается только вручную.
+#   docker compose --profile tools run --rm migrate up       # применить
+#   docker compose --profile tools run --rm migrate status   # что применено
+#   docker compose --profile tools run --rm migrate rollback # откатить последнюю
+# Имя новой миграции: YYYYMMDDHHMMSS_короткое_имя.sql (timestamp, как создаёт `dbmate new`).
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2.38
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-language_flashcards}?sslmode=disable
+    volumes:
+      # миграции лежат в репозитории, монтируем только на чтение
+      - ../apps/api/db/migrations:/db/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+    profiles: ["tools"]
+
 # --- Приложения -------------------------------------------------------------
 # Включаются после появления кода и Dockerfile'ов:
 #   api/Dockerfile.api — NestJS + Prisma, порт 3000

@@ -7,7 +7,7 @@
 
 | Часть | Технологии |
 |---|---|
-| API | NestJS + Prisma + PostgreSQL |
+| API | NestJS + PostgreSQL (`pg`, явный SQL, без ORM) |
 | Web | React + Vite |
 | Mobile | Expo React Native + expo-sqlite |
 | Деплой | Docker Compose |
@@ -38,3 +38,20 @@ cp db/postgresql.conf.example db/postgresql.conf
 # отредактировать .env (DB_PASSWORD, PG_DATA_DIR)
 docker compose up -d
 ```
+
+## Миграции
+
+Схема БД — вручную написанный SQL в `apps/api/db/migrations` (`0000_create_schema.sql`,
+`0001_initial_schema.sql`), применяется через [dbmate](https://github.com/amacneil/dbmate)
+из официального образа — сервис `migrate` в compose:
+
+```bash
+cd language_flashcards_compose
+docker compose --profile tools run --rm migrate up      # применить
+docker compose --profile tools run --rm migrate status  # что применено
+```
+
+Каждый файл содержит блоки `-- migrate:up` / `-- migrate:down`; применённые
+миграции не редактируются — изменения оформляются новым файлом с timestamp-именем.
+Подробности — в [language_flashcards_compose/README.md](language_flashcards_compose/README.md).
+
