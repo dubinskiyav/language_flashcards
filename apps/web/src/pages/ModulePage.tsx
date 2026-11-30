@@ -360,10 +360,9 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
 
   return (
     <form className="form" onSubmit={handleSubmit}>
-      <h2 className="form-panel-title">Добавить карточку</h2>
       <div className="card-form-row">
         <label className="field">
-          <span>Термин по-русски</span>
+          <span>по-русски</span>
           <textarea
             value={termRu}
             onChange={(event) => setTermRu(event.target.value)}
@@ -373,7 +372,7 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
           />
         </label>
         <label className="field">
-          <span>Термин по-английски</span>
+          <span>по-английски</span>
           <textarea
             value={termEn}
             onChange={(event) => setTermEn(event.target.value)}
