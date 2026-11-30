@@ -17,8 +17,9 @@
 ```
 .
 ├─ Архитектура.md              # договорённости по модели данных и синхронизации
-├─ language_flashcards_compose # Docker Compose: PostgreSQL (позже API и web)
-├─ apps/                       # появится: api, web, mobile
+├─ language_flashcards_compose # Docker Compose: PostgreSQL, API, миграции
+├─ apps/
+│  └─ api/                     # NestJS + pg (явный SQL), миграции в apps/api/db
 └─ packages/                   # появится: общие типы и схемы
 ```
 
@@ -38,6 +39,22 @@ cp db/postgresql.conf.example db/postgresql.conf
 # отредактировать .env (DB_PASSWORD, PG_DATA_DIR)
 docker compose up -d
 ```
+
+## API
+
+`apps/api` — NestJS (ESM) + `pg`, явный SQL без ORM. Схема БД — в той же папке
+(`apps/api/db/migrations`), подключение идёт с `search_path=main,public`.
+
+```bash
+cd apps/api
+npm install
+npm run start:dev      # .env в apps/api
+npm run typecheck
+npm run build
+```
+
+Эндпоинты: `/api/v1/health`, документация Swagger — `/api/docs`. Запуск в
+Docker — сервис `api` в `language_flashcards_compose` (см. его README).
 
 ## Миграции
 

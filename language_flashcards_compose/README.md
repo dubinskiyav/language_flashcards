@@ -1,20 +1,21 @@
 # language_flashcards_compose
 
-Docker Compose для проекта **Language Flashcards** (языковые карточки).
-
-Пока в стеке только PostgreSQL — приложение (API и web) появится позже и будет
-включено в `docker-compose.yml`.
+Docker Compose для проекта **Language Flashcards** (языковые карточки):
+PostgreSQL, API (NestJS) и утилита миграций dbmate. Web-приложение появится позже.
 
 ## Структура
 
 ```
 language_flashcards_compose/
-├─ docker-compose.yml          # сервисы (db, migrate)
+├─ docker-compose.yml          # сервисы (db, migrate, api)
 ├─ .env.example                # шаблон переменных окружения
 ├─ db/
 │  └─ postgresql.conf.example  # шаблон конфигурации PostgreSQL
 └─ README.md
 ```
+
+Исходники API — в `../apps/api` (сборка описана в `apps/api/Dockerfile`,
+контекст сборки — корень репозитория).
 
 Локальные файлы (в git не попадают): `.env`, `db/postgresql.conf`,
 `docker-compose.override.yml`.
@@ -85,6 +86,59 @@ docker compose run --rm migrate down      # откатить все
   в `main`.
 - Каждая миграция выполняется в транзакции: упавшая миграция не оставляет
   полу-схему.
+- Автодамп `schema.sql` отключён (`DBMATE_NO_DUMP_SCHEMA=true`): иначе после
+  каждого `up` dbmate пытается писать `/db/schema.sql` внутрь контейнера.
+
+## API
+
+Сервис `api` собирается из `../apps/api` (NestJS, ESM, `pg`), слушает 3000 внутри
+сети `backend`, наружу — `${API_PORT_EXTERNAL}` (по умолчанию 3000).
+
+```bash
+docker compose build api        # пересобрать после изменений кода
+docker compose up -d api        # запустить
+docker compose logs -f api      # логи
+```
+
+Проверка живости (проверяет и соединение с БД):
+
+```bash
+curl http://localhost:3000/api/v1/health
+# {"status":"ok","database":"up","uptimeSeconds":12}
+```
+
+Swagger: `http://localhost:3000/api/docs`.
+
+Перед первым запуском API примените миграции (раздел ниже): без схемы `main`
+эндпоинты будут падать, а health вернёт 503.
+
+Переменные в `.env`:
+
+- `API_PORT_EXTERNAL` — порт на хосте;
+- `CORS_ORIGINS` — список origin'ов через запятую; пусто — разрешены любые;
+- `DB_POOL_MAX` — размер пула соединений `pg`.
+
+### Разработка API без Docker
+
+Нужны Node.js 24+ и доступ к PostgreSQL (например, через проброшенный порт 5435,
+см. раздел «Доступ к БД с хоста»):
+
+```bash
+cd ../apps/api
+npm install
+npm run start:dev        # watch-режим, .env читается из apps/api/.env
+```
+
+`apps/api/.env`:
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+DATABASE_URL=postgres://SYSDBA:masterkey@localhost:5435/language_flashcards?sslmode=disable
+CORS_ORIGINS=http://localhost:5173
+```
+
+Проверки: `npm run typecheck`, `npm run build`.
 
 ## Остановка
 
@@ -140,10 +194,10 @@ docker compose up -d
 
 ## Что дальше
 
-Когда появятся API и web:
+Когда появится web:
 
-- добавить `api/Dockerfile.api` и `web/Dockerfile.web`;
-- раскомментировать сервисы `api` и `web` в `docker-compose.yml`;
-- в `.env` задать `API_PORT_EXTERNAL` и `JWT_SECRET`.
+- добавить `apps/web/Dockerfile`;
+- раскомментировать сервис `web` в `docker-compose.yml`;
+- в `.env` задать origin web-приложения в `CORS_ORIGINS`.
 
 Схема данных и договорённости — в `../Архитектура.md`.

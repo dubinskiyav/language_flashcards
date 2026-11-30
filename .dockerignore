@@ -1,0 +1,11 @@
+# Контекст сборки — корень репозитория, поэтому исключаем всё лишнее.
+.git
+.gitignore
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+language_flashcards_compose
+*.md

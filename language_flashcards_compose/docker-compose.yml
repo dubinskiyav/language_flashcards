@@ -43,6 +43,9 @@ services:
       # current_schema(), а миграции выставляют search_path = main, public —
       # после этого он искал бы main.schema_migrations вместо созданной в public.
       DBMATE_MIGRATIONS_TABLE: public.schema_migrations
+      # После up dbmate по умолчанию пишет schema.sql в /db (внутрь контейнера).
+      # Дамп нам не нужен: схема и так в git-миграциях.
+      DBMATE_NO_DUMP_SCHEMA: "true"
     volumes:
       # миграции лежат в репозитории, монтируем только на чтение
       - ../apps/api/db/migrations:/db/migrations:ro
@@ -57,32 +60,39 @@ services:
     profiles: ["tools"]
 
 # --- Приложения -------------------------------------------------------------
-# Включаются после появления кода и Dockerfile'ов:
-#   api/Dockerfile.api — NestJS + Prisma, порт 3000
-#   web/Dockerfile.web — сборка React + nginx, порт 80
-# Пока закомментированы, чтобы `docker compose up -d` поднимал только БД.
-#
-#  api:
-#    build:
-#      context: .
-#      dockerfile: api/Dockerfile.api
-#    depends_on:
-#      db:
-#        condition: service_healthy
-#    networks:
-#      - backend
-#    environment:
-#      - TZ=${TZ:-UTC}
-#      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
-#      - JWT_SECRET=${JWT_SECRET}
-#    ports:
-#      - "${API_PORT_EXTERNAL:-3000}:3000"
-#    restart: unless-stopped
-#
+# API: Dockerfile лежит в apps/api, но контекст — корень репозитория,
+# чтобы скопировать пакет целиком (package.json, src, tsconfig).
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-language_flashcards}?sslmode=disable
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      # Пусто — CORS разрешён для любых origin'ов. На сервере задать список через запятую.
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    ports:
+      - "${API_PORT_EXTERNAL:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+# Web: появится вместе с apps/web (сборка React + nginx, порт 80).
 #  web:
 #    build:
-#      context: .
-#      dockerfile: web/Dockerfile.web
+#      context: ..
+#      dockerfile: apps/web/Dockerfile
 #    depends_on:
 #      api:
 #        condition: service_started
