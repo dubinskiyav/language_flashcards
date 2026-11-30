@@ -1,0 +1,9 @@
+.env
+docker-compose.override.yml
+db/postgresql.conf
+logs
+build.log
+full_build.log
+
+.idea/
+.vscode/

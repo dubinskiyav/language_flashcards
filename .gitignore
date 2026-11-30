@@ -1,0 +1,26 @@
+# Окружение и секреты
+.env
+.env.*
+!.env.example
+**/db/postgresql.conf
+docker-compose.override.yml
+
+# Node
+node_modules/
+dist/
+build/
+coverage/
+
+# Expo
+.expo/
+.expo-shared/
+
+# Логи и временные файлы
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/

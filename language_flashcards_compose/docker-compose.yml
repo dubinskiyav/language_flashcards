@@ -1,0 +1,69 @@
+# docker-compose.yml
+# Language Flashcards — контейнеры сервисов.
+# Менять здесь и на сервере делать git pull
+# Имя проекта (задать в .env)
+name: ${PROJECT_NAME:-language_flashcards}
+services:
+  db:
+    image: postgres:16
+    environment:
+      TZ: ${TZ:-UTC}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-language_flashcards}
+    volumes:
+      - ${PG_DATA_DIR}:/var/lib/postgresql/data
+      - ./db/postgresql.conf:/etc/postgresql/postgresql.conf
+    networks:
+      - backend
+    # Для разработки пробрасываем порт 5435 на 5432 в файле docker-compose.override.yml
+    #ports:
+    #  - "${DB_PORT_EXTERNAL:-}:5432"
+    restart: unless-stopped
+    # Говорим постгресу, что конфигурационный файл будет вот этот (выше он смонтирован)
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+# --- Приложения -------------------------------------------------------------
+# Включаются после появления кода и Dockerfile'ов:
+#   api/Dockerfile.api — NestJS + Prisma, порт 3000
+#   web/Dockerfile.web — сборка React + nginx, порт 80
+# Пока закомментированы, чтобы `docker compose up -d` поднимал только БД.
+#
+#  api:
+#    build:
+#      context: .
+#      dockerfile: api/Dockerfile.api
+#    depends_on:
+#      db:
+#        condition: service_healthy
+#    networks:
+#      - backend
+#    environment:
+#      - TZ=${TZ:-UTC}
+#      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+#      - JWT_SECRET=${JWT_SECRET}
+#    ports:
+#      - "${API_PORT_EXTERNAL:-3000}:3000"
+#    restart: unless-stopped
+#
+#  web:
+#    build:
+#      context: .
+#      dockerfile: web/Dockerfile.web
+#    depends_on:
+#      api:
+#        condition: service_started
+#    networks:
+#      - backend
+#    ports:
+#      - "80:80"
+#    restart: unless-stopped
+
+networks:
+  backend:
+    driver: bridge
