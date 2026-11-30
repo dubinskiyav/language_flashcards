@@ -28,6 +28,18 @@ export class AppConfigService {
     return this.config.get('DB_POOL_MAX', { infer: true });
   }
 
+  get jwtSecret(): string {
+    return this.config.get('JWT_SECRET', { infer: true });
+  }
+
+  get jwtAccessTtlSeconds(): number {
+    return this.config.get('JWT_ACCESS_TTL_SECONDS', { infer: true });
+  }
+
+  get refreshTokenTtlDays(): number {
+    return this.config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
+  }
+
   get corsOrigins(): string[] {
     const raw = this.config.get('CORS_ORIGINS', { infer: true });
 

@@ -71,6 +71,10 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-language_flashcards}?sslmode=disable
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      # Значение уже есть в .env.example; без него контейнер не стартует
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env (готовое значение есть в .env.example)}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
       # Пусто — CORS разрешён для любых origin'ов. На сервере задать список через запятую.
       CORS_ORIGINS: ${CORS_ORIGINS:-}
     ports:

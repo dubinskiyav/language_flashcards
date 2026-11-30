@@ -1,0 +1,82 @@
+import { ConflictException, Injectable } from '@nestjs/common';
+
+import { DatabaseService } from '../database/database.service.js';
+import { isUniqueViolation } from '../database/database.errors.js';
+import type { StudentDto } from './dto/student.dto.js';
+import {
+  mapStudentRow,
+  STUDENT_COLUMNS,
+  type StudentRow,
+  type StudentWithPasswordRow,
+} from './student.mapper.js';
+
+const STUDENT_LOGIN_UQ = 'student_login_uq';
+
+@Injectable()
+export class StudentsService {
+  constructor(private readonly database: DatabaseService) {}
+
+  async findById(studentId: string): Promise<StudentDto | null> {
+    const result = await this.database.query<StudentRow>(
+      `SELECT ${STUDENT_COLUMNS} FROM student WHERE student_id = $1`,
+      [studentId],
+    );
+
+    return result.rows[0] === undefined ? null : mapStudentRow(result.rows[0]);
+  }
+
+  /** Строка вместе с хэшем пароля: используется только при входе. */
+  async findByLogin(login: string): Promise<StudentWithPasswordRow | null> {
+    const result = await this.database.query<StudentWithPasswordRow>(
+      `SELECT ${STUDENT_COLUMNS}, student_password_hash FROM student WHERE student_login = $1`,
+      [login],
+    );
+
+    return result.rows[0] ?? null;
+  }
+
+  /** @throws ConflictException если логин уже занят */
+  async create(input: {
+    login: string;
+    passwordHash: string;
+    nickname: string | null;
+  }): Promise<StudentDto> {
+    try {
+      const result = await this.database.query<StudentRow>(
+        `INSERT INTO student (student_login, student_password_hash, student_nickname)
+         VALUES ($1, $2, $3)
+         RETURNING ${STUDENT_COLUMNS}`,
+        [input.login, input.passwordHash, input.nickname],
+      );
+
+      return mapStudentRow(result.rows[0]!);
+    } catch (error) {
+      if (isUniqueViolation(error, STUDENT_LOGIN_UQ)) {
+        throw new ConflictException('Логин уже занят');
+      }
+
+      throw error;
+    }
+  }
+
+  /** `nickname === undefined` — не менять; `null` — очистить. */
+  async updateProfile(
+    studentId: string,
+    nickname: string | null | undefined,
+  ): Promise<StudentDto | null> {
+    if (nickname === undefined) {
+      return this.findById(studentId);
+    }
+
+    const result = await this.database.query<StudentRow>(
+      `UPDATE student
+          SET student_nickname = $2,
+              student_updated_at = now()
+        WHERE student_id = $1
+        RETURNING ${STUDENT_COLUMNS}`,
+      [studentId, nickname],
+    );
+
+    return result.rows[0] === undefined ? null : mapStudentRow(result.rows[0]);
+  }
+}

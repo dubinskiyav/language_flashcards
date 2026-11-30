@@ -32,7 +32,11 @@ cp db/postgresql.conf.example db/postgresql.conf
 2. Отредактировать `.env`:
    - `DB_PASSWORD` — задать свой пароль;
    - `PG_DATA_DIR` — каталог на хосте для данных PostgreSQL
-     (на сервере — вне репозитория, например `/srv/docker/postgres/data`).
+     (на сервере — вне репозитория, например `/srv/docker/postgres/data`);
+   - `JWT_SECRET` — в шаблоне уже лежит готовое случайное значение, так что
+     API запустится и без правок. На сервере его лучше заменить своим:
+     `sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env`
+     (подробности — в разделе «API»).
 
 3. Поднять БД:
 
@@ -116,7 +120,49 @@ Swagger: `http://localhost:3000/api/docs`.
 
 - `API_PORT_EXTERNAL` — порт на хосте;
 - `CORS_ORIGINS` — список origin'ов через запятую; пусто — разрешены любые;
-- `DB_POOL_MAX` — размер пула соединений `pg`.
+- `DB_POOL_MAX` — размер пула соединений `pg`;
+- `JWT_SECRET` — секрет подписи access-токенов (HS256), не короче 32 символов.
+  В `.env.example` уже лежит готовое случайное значение, поэтому копирование
+  шаблона даёт рабочий конфиг; на сервере значение лучше заменить своим:
+  `sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env`,
+  затем `docker compose up -d --force-recreate api`. Если строку удалить или
+  оставить пустой, `docker compose` откажется создавать контейнер
+  (`${JWT_SECRET:?...}`);
+- `JWT_ACCESS_TTL_SECONDS` — время жизни access-токена, по умолчанию 900 (15 мин);
+- `REFRESH_TOKEN_TTL_DAYS` — время жизни refresh-токена, по умолчанию 30.
+
+### Авторизация
+
+```bash
+API=http://localhost:3000/api/v1
+
+# Регистрация: сразу возвращает student + пару токенов
+curl -s -X POST $API/auth/register -H 'Content-Type: application/json' \
+  -d '{"login":"student","password":"correct-horse-battery","nickname":"Иван"}'
+
+# Вход
+curl -s -X POST $API/auth/login -H 'Content-Type: application/json' \
+  -d '{"login":"student","password":"correct-horse-battery"}'
+
+# Профиль (подставьте accessToken из ответа)
+curl -s $API/students/me -H "Authorization: Bearer $ACCESS"
+
+# Обновление пары токенов; старый refresh-токен при этом отзывается
+curl -s -X POST $API/auth/refresh -H 'Content-Type: application/json' \
+  -d '{"refreshToken":"..."}'
+
+# Выход (идемпотентно, 204)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/auth/logout \
+  -H 'Content-Type: application/json' -d '{"refreshToken":"..."}'
+```
+
+Особенности:
+
+- access-токен — JWT (HS256, 15 минут), refresh-токен — случайная строка,
+  в базе хранится только её SHA-256;
+- при каждом `refresh` токен ротируется; повторное использование уже
+  использованного refresh-токена отзывает **все** токены студента и даёт 401;
+- пароли хэшируются Argon2id (19 MiB, t=2, p=1).
 
 ### Разработка API без Docker
 
@@ -136,6 +182,9 @@ NODE_ENV=development
 PORT=3000
 DATABASE_URL=postgres://SYSDBA:masterkey@localhost:5435/language_flashcards?sslmode=disable
 CORS_ORIGINS=http://localhost:5173
+# можно скопировать значение из apps/api/.env.example или сгенерировать своё:
+# openssl rand -base64 48
+JWT_SECRET=<значение из apps/api/.env.example>
 ```
 
 Проверки: `npm run typecheck`, `npm run build`.
@@ -189,8 +238,15 @@ cat backup_2026-11-30.sql | docker compose exec -T db psql -U "$DB_USER" -d "$DB
 ```bash
 git pull
 cp db/postgresql.conf.example db/postgresql.conf   # если шаблон изменился
-docker compose up -d
+# сверить .env с .env.example: появились ли новые обязательные переменные
+# (например, JWT_SECRET появился вместе с авторизацией — если его в .env нет:
+#  echo "JWT_SECRET=$(openssl rand -base64 48)" >> .env)
+docker compose up -d --build
 ```
+
+Смена `JWT_SECRET` разлогинивает всех: ранее выданные access-токены перестают
+проверяться (refresh-токены в базе остаются, но приложение к ним вернётся только
+после нового входа).
 
 ## Что дальше
 

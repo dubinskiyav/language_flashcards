@@ -53,8 +53,18 @@ npm run typecheck
 npm run build
 ```
 
-Эндпоинты: `/api/v1/health`, документация Swagger — `/api/docs`. Запуск в
-Docker — сервис `api` в `language_flashcards_compose` (см. его README).
+Эндпоинты: `/api/v1/health`, `/api/v1/auth/*` (register, login, refresh, logout),
+`/api/v1/students/me`; документация Swagger — `/api/docs`. Запуск в Docker —
+сервис `api` в `language_flashcards_compose` (см. его README).
+
+Авторизация: пароль — Argon2id, access-токен — JWT HS256 на 15 минут, refresh —
+opaque-токен в `refresh_token` (в базе только SHA-256) с ротацией при обновлении.
+Секрет и TTL задаются через `JWT_SECRET`, `JWT_ACCESS_TTL_SECONDS`,
+`REFRESH_TOKEN_TTL_DAYS` (см. `apps/api/.env.example`: там уже лежит готовое
+случайное значение секрета, поэтому `cp .env.example .env` даёт рабочий
+конфиг; на сервере значение лучше заменить своим — `openssl rand -base64 48`).
+Смена `JWT_SECRET` разлогинивает всех: старые access-токены перестают
+проходить проверку подписи.
 
 ## Миграции
 

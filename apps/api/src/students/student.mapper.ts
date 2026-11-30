@@ -1,0 +1,34 @@
+import type { StudentDto } from './dto/student.dto.js';
+
+/** Строка `main.student` (SQL — snake_case). */
+export interface StudentRow {
+  student_id: string;
+  student_login: string;
+  student_nickname: string | null;
+  student_created_at: Date;
+  student_updated_at: Date;
+}
+
+/** Строка студента вместе с хэшем пароля — только для проверки логина. */
+export interface StudentWithPasswordRow extends StudentRow {
+  student_password_hash: string;
+}
+
+/** Колонки профиля в порядке, ожидаемом `mapStudentRow`. */
+export const STUDENT_COLUMNS = [
+  'student_id',
+  'student_login',
+  'student_nickname',
+  'student_created_at',
+  'student_updated_at',
+].join(', ');
+
+export function mapStudentRow(row: StudentRow): StudentDto {
+  return {
+    id: row.student_id,
+    login: row.student_login,
+    nickname: row.student_nickname,
+    createdAt: row.student_created_at.toISOString(),
+    updatedAt: row.student_updated_at.toISOString(),
+  };
+}
