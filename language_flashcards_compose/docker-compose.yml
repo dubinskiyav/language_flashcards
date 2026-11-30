@@ -92,19 +92,27 @@ services:
       retries: 5
       start_period: 10s
 
-# Web: появится вместе с apps/web (сборка React + nginx, порт 80).
-#  web:
-#    build:
-#      context: ..
-#      dockerfile: apps/web/Dockerfile
-#    depends_on:
-#      api:
-#        condition: service_started
-#    networks:
-#      - backend
-#    ports:
-#      - "80:80"
-#    restart: unless-stopped
+# Web: React + Vite, сборка в статику и раздача через nginx.
+# API проксируется на тот же origin (location /api/ → api:3000), поэтому
+# отдельный порт для API из браузера не нужен.
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "${WEB_PORT_EXTERNAL:-80}:80"
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      - backend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
 networks:
   backend:

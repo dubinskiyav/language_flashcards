@@ -1,13 +1,13 @@
 # language_flashcards_compose
 
 Docker Compose для проекта **Language Flashcards** (языковые карточки):
-PostgreSQL, API (NestJS) и утилита миграций dbmate. Web-приложение появится позже.
+PostgreSQL, API (NestJS), web (React + Vite за nginx) и утилита миграций dbmate.
 
 ## Структура
 
 ```
 language_flashcards_compose/
-├─ docker-compose.yml          # сервисы (db, migrate, api)
+├─ docker-compose.yml          # сервисы (db, migrate, api, web)
 ├─ .env.example                # шаблон переменных окружения
 ├─ db/
 │  └─ postgresql.conf.example  # шаблон конфигурации PostgreSQL
@@ -15,7 +15,8 @@ language_flashcards_compose/
 ```
 
 Исходники API — в `../apps/api` (сборка описана в `apps/api/Dockerfile`,
-контекст сборки — корень репозитория).
+контекст сборки — корень репозитория), исходники web — в `../apps/web`
+(`apps/web/Dockerfile`, там же `nginx.conf`).
 
 Локальные файлы (в git не попадают): `.env`, `db/postgresql.conf`,
 `docker-compose.override.yml`.
@@ -244,6 +245,52 @@ JWT_SECRET=<значение из apps/api/.env.example>
 
 Проверки: `npm run typecheck`, `npm run build`.
 
+## Web
+
+Сервис `web` собирается из `../apps/web` в два этапа: `node:24-alpine` собирает
+статику (`vite build`), `nginx:alpine` её раздаёт. Наружу — `${WEB_PORT_EXTERNAL}`
+(по умолчанию 80), внутри сети `backend` — имя `web`.
+
+```bash
+docker compose build web        # пересобрать после изменений кода
+docker compose up -d web        # запустить
+docker compose logs -f web      # логи nginx
+```
+
+Проверка живости и доступность сайта:
+
+```bash
+curl -s http://localhost:80/healthz          # ok
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:80/
+```
+
+Особенности:
+
+- `nginx.conf` раздаёт SPA: неизвестный путь отдаёт `index.html`, поэтому
+  перезагрузка на `/modules/<id>` не даёт 404;
+- все запросы к `/api/` проксируются на `http://api:3000` внутри сети, то есть
+  браузер работает с одним origin — CORS в production не нужен;
+- статика из `/assets/` кэшируется на год (у файлов хэш в имени).
+
+Переменные в `.env`:
+
+- `WEB_PORT_EXTERNAL` — порт на хосте, по умолчанию 80.
+
+### Разработка web без Docker
+
+Нужны Node.js 24+ и запущенный API на `http://localhost:3000`:
+
+```bash
+cd ../apps/web
+npm install
+npm run dev             # Vite на http://localhost:5173
+```
+
+Dev-сервер сам проксирует `/api` на `http://localhost:3000`
+(`vite.config.ts`), поэтому фронт всегда обращается к относительным путям.
+
+Проверки: `npm run typecheck`, `npm run build`.
+
 ## Остановка
 
 ```bash
@@ -305,6 +352,15 @@ docker compose up -d --build
 docker compose up -d --build --force-recreate api
 ```
 
+Пересобрать только web:
+
+```bash
+docker compose up -d --build --force-recreate web
+```
+
+Если меняли `WEB_PORT_EXTERNAL` в `.env`, тоже нужен `--force-recreate`,
+иначе контейнер останется со старым пробросом порта.
+
 Полная пересборка без кэша:
 
 ```bash
@@ -330,10 +386,9 @@ docker compose down
 
 ## Что дальше
 
-Когда появится web:
-
-- добавить `apps/web/Dockerfile`;
-- раскомментировать сервис `web` в `docker-compose.yml`;
-- в `.env` задать origin web-приложения в `CORS_ORIGINS`.
+- Мобильное приложение (Expo React Native + `expo-sqlite`): офлайн-синхронизация
+  через уже готовые `GET /sync` и `GET /sync/modules/:moduleId/cards`.
+- Общие типы DTO и генерация API-клиента из Swagger (`/api/docs-json`) — в
+  `packages/`.
 
 Схема данных и договорённости — в `../Архитектура.md`.

@@ -17,9 +17,10 @@
 ```
 .
 ├─ Архитектура.md              # договорённости по модели данных и синхронизации
-├─ language_flashcards_compose # Docker Compose: PostgreSQL, API, миграции
+├─ language_flashcards_compose # Docker Compose: PostgreSQL, API, web, миграции
 ├─ apps/
-│  └─ api/                     # NestJS + pg (явный SQL), миграции в apps/api/db
+│  ├─ api/                     # NestJS + pg (явный SQL), миграции в apps/api/db
+│  └─ web/                     # React + Vite (SPA), сборка в статику за nginx
 └─ packages/                   # появится: общие типы и схемы
 ```
 
@@ -69,6 +70,23 @@ opaque-токен в `refresh_token` (в базе только SHA-256) с ро�
 Смена `JWT_SECRET` разлогинивает всех: старые access-токены перестают
 проходить проверку подписи.
 
+## Web
+
+`apps/web` — React 19 + Vite + TypeScript (SPA), роутинг — React Router 7,
+запросы к API — TanStack Query. Сборка — статика, раздаётся nginx, запросы
+`/api` проксируются на сервис `api` (один origin, CORS не нужен).
+
+```bash
+cd apps/web
+npm install
+npm run dev            # http://localhost:5173, /api проксируется на :3000
+npm run typecheck
+npm run build          # tsc --noEmit && vite build → dist/
+```
+
+Запуск в Docker — сервис `web` в `language_flashcards_compose`
+(см. его README).
+
 ## Миграции
 
 Схема БД — вручную написанный SQL в `apps/api/db/migrations` (`0000_create_schema.sql`,
@@ -95,7 +113,15 @@ git pull
 docker compose up -d --build --force-recreate api
 ```
 
-Обновить код и пересобрать всё:
+Пересобрать только web:
+
+```bash
+cd language_flashcards_compose
+git pull
+docker compose up -d --build --force-recreate web
+```
+
+Обновить код и пересобрать всё (api + web):
 
 ```bash
 cd language_flashcards_compose
