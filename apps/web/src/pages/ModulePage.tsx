@@ -369,7 +369,6 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
             onChange={(event) => setTermRu(event.target.value)}
             maxLength={200}
             rows={2}
-            placeholder="яблоко"
             required
           />
         </label>
@@ -380,7 +379,6 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
             onChange={(event) => setTermEn(event.target.value)}
             maxLength={200}
             rows={2}
-            placeholder="apple"
             required
           />
         </label>
