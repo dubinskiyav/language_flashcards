@@ -54,12 +54,12 @@ npm run typecheck
 npm run build
 ```
 
-Эндпоинты: `/api/v1/health`, `/api/v1/auth/*` (register, login, refresh, logout),
-`/api/v1/students/me`, `/api/v1/modules` (CRUD модулей),
-`/api/v1/modules/:moduleId/cards` и `/api/v1/cards/:cardId` (CRUD карточек),
-`/api/v1/sync` и `/api/v1/sync/modules/:moduleId/cards` (полные снимки для
-офлайн-клиента); документация Swagger — `/api/docs`. Запуск в Docker — сервис `api`
-в `language_flashcards_compose` (см. его README).
+Эндпоинты: `/api/v1/health`, `/api/v1/auth/*` (register, login, refresh, logout,
+`PATCH /auth/password` — смена пароля), `/api/v1/students/me`, `/api/v1/modules`
+(CRUD модулей), `/api/v1/modules/:moduleId/cards` и `/api/v1/cards/:cardId` (CRUD
+карточек), `/api/v1/sync` и `/api/v1/sync/modules/:moduleId/cards` (полные снимки
+для офлайн-клиента); документация Swagger — `/api/docs`. Запуск в Docker — сервис
+`api` в `language_flashcards_compose` (см. его README).
 
 Авторизация: пароль — Argon2id, access-токен — JWT HS256 на 15 минут, refresh —
 opaque-токен в `refresh_token` (в базе только SHA-256) с ротацией при обновлении.
@@ -69,6 +69,10 @@ opaque-токен в `refresh_token` (в базе только SHA-256) с ро�
 конфиг; на сервере значение лучше заменить своим — `openssl rand -base64 48`).
 Смена `JWT_SECRET` разлогинивает всех: старые access-токены перестают
 проходить проверку подписи.
+
+Смена пароля (`PATCH /api/v1/auth/password`) не требует текущего пароля, но
+новый не должен совпадать с текущим (`400`). Все refresh-токены студента при
+этом отзываются, и клиент получает новую пару токенов.
 
 ## Web
 
@@ -92,7 +96,16 @@ npm run build          # tsc --noEmit && vite build → dist/
 `POST /api/v1/auth/refresh`; на ответ `401` клиент один раз обновляет пару
 токенов и повторяет запрос (параллельные запросы ждут общий refresh, чтобы не
 ротировать токен наперегонки). Страницы: `/` — модули (только для
-авторизованных), `/login`, `/register`, `/profile` (смена ника), `*` — 404.
+авторизованных), `/modules/:moduleId` — карточки модуля, `/modules/:moduleId/edit`
+— редактирование модуля, `/login`, `/register`, `/profile` (ник и пароль), `*` — 404.
+
+Данные модулей и карточек на клиенте — TanStack Query: ключи в
+`src/api/queryKeys.ts`, после мутаций инвалидируются список, детали модуля и его
+карточки, чтобы счётчик карточек и порядок всегда были свежими.
+
+Все поля пароля (вход, регистрация, профиль) — общий компонент
+`src/components/PasswordField.tsx` с кнопкой «показать/скрыть»; на входе длина
+не ограничивается, на регистрации и смене пароля — минимум 8 символов.
 
 ## Миграции
 

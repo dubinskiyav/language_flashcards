@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import { ApiError } from '../api/http';
 import { useAuth } from '../auth/AuthContext';
+import { PasswordField } from '../components/PasswordField';
 
 interface LocationState {
   from?: string;
@@ -51,17 +52,12 @@ export function LoginPage() {
             autoFocus
           />
         </label>
-        <label className="field">
-          <span>Пароль</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            maxLength={128}
-            required
-          />
-        </label>
+        <PasswordField
+          label="Пароль"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+        />
         {error !== null && (
           <p className="form-error" role="alert">
             {error}

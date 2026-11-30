@@ -3,6 +3,8 @@ import { createBrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { RequireAuth } from './auth/RequireAuth';
 import { LoginPage } from './pages/LoginPage';
+import { ModuleEditPage } from './pages/ModuleEditPage';
+import { ModulePage } from './pages/ModulePage';
 import { ModulesPage } from './pages/ModulesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -19,6 +21,8 @@ export const router = createBrowserRouter([
         element: <RequireAuth />,
         children: [
           { index: true, element: <ModulesPage /> },
+          { path: 'modules/:moduleId', element: <ModulePage /> },
+          { path: 'modules/:moduleId/edit', element: <ModuleEditPage /> },
           { path: 'profile', element: <ProfilePage /> },
         ],
       },
@@ -26,3 +30,4 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
+

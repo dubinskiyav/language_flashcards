@@ -1,0 +1,10 @@
+/**
+ * Ключи TanStack Query. Один и тот же набор используется для запросов и
+ * инвалидации, чтобы обновления после мутаций не расходились по страницам.
+ */
+export const moduleKeys = {
+  all: ['modules'] as const,
+  list: () => [...moduleKeys.all, 'list'] as const,
+  detail: (moduleId: string) => [...moduleKeys.all, 'detail', moduleId] as const,
+  cards: (moduleId: string) => [...moduleKeys.detail(moduleId), 'cards'] as const,
+};

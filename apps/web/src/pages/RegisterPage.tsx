@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom';
 
 import { ApiError } from '../api/http';
 import { useAuth } from '../auth/AuthContext';
+import { PasswordField } from '../components/PasswordField';
 
 export function RegisterPage() {
   const { status, register } = useAuth();
@@ -54,19 +55,14 @@ export function RegisterPage() {
           />
           <small className="hint">От 3 до 64 символов: латиница, цифры, _ . -</small>
         </label>
-        <label className="field">
-          <span>Пароль</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-          <small className="hint">Не короче 8 символов</small>
-        </label>
+        <PasswordField
+          label="Пароль"
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+          minLength={8}
+          hint="Не короче 8 символов"
+        />
         <label className="field">
           <span>Ник (необязательно)</span>
           <input

@@ -41,6 +41,51 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+/** Модуль карточек (ответ `GET /modules`, `/modules/:id`). */
+export interface Module {
+  id: string;
+  authorId: string;
+  title: string;
+  description: string | null;
+  isPublic: boolean;
+  cardCount: number;
+  isOwner: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Карточка модуля; порядок задаётся полем `position`. */
+export interface Card {
+  id: string;
+  moduleId: string;
+  termRu: string;
+  termEn: string;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Тело `POST /modules`. */
+export interface CreateModuleRequest {
+  title: string;
+  description?: string | null;
+  isPublic?: boolean;
+}
+
+/** Тело `PATCH /modules/:moduleId`: отсутствие поля — не менять, `null` — очистить. */
+export interface UpdateModuleRequest {
+  title?: string;
+  description?: string | null;
+  isPublic?: boolean;
+}
+
+export interface CreateCardRequest {
+  termRu: string;
+  termEn: string;
+}
+
+export type UpdateCardRequest = Partial<CreateCardRequest>;
+
 /** Тело ошибки NestJS: ValidationPipe кладёт в `message` массив сообщений. */
 export interface ApiErrorBody {
   statusCode: number;
