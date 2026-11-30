@@ -38,7 +38,6 @@ export interface RegisterRequest {
 
 /** Тело `PATCH /auth/password`. */
 export interface ChangePasswordRequest {
-  currentPassword: string;
   newPassword: string;
 }
 

@@ -65,7 +65,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Смена пароля; прочие сессии отзываются, выдаётся новая пара' })
   @ApiOkResponse({ type: AuthResponseDto, description: 'Пароль изменён' })
-  @ApiBadRequestResponse({ description: 'Текущий пароль неверен или новый совпадает с текущим' })
+  @ApiBadRequestResponse({ description: 'Новый пароль совпадает с текущим' })
   @ApiUnauthorizedResponse({ description: 'Нет или недействителен access-токен' })
   changePassword(
     @CurrentStudent() student: AuthenticatedStudent,

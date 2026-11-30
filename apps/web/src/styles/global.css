@@ -138,6 +138,48 @@ a {
   color: #1d7a3c;
 }
 
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.password-toggle:hover {
+  background: rgb(16 24 40 / 6%);
+  color: var(--color-text);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid rgb(47 111 235 / 35%);
+}
+
+.password-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
 .form-section {
   margin-top: 32px;
   padding-top: 24px;

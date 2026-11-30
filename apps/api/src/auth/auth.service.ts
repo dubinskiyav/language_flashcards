@@ -72,9 +72,8 @@ export class AuthService {
   }
 
   /**
-   * Смена пароля: текущий пароль подтверждает владение аккаунтом,
-   * все прежние refresh-токены отзываются, клиенту выдаётся новая пара.
-   * @throws BadRequestException если текущий пароль неверен
+   * Смена пароля: все прежние refresh-токены отзываются, клиенту выдаётся новая пара.
+   * @throws BadRequestException если новый пароль совпадает с текущим
    */
   async changePassword(studentId: string, dto: ChangePasswordDto): Promise<AuthResponseDto> {
     const profile = await this.student.findById(studentId);
@@ -84,14 +83,8 @@ export class AuthService {
       throw new UnauthorizedException('Студент не найден');
     }
 
-    const currentOk = await this.passwords.verify(passwordHash, dto.currentPassword);
-
     // 400, а не 401: клиент не должен принимать это за истёкшую сессию.
-    if (!currentOk) {
-      throw new BadRequestException('Текущий пароль указан неверно');
-    }
-
-    if (dto.currentPassword === dto.newPassword) {
+    if (await this.passwords.verify(passwordHash, dto.newPassword)) {
       throw new BadRequestException('Новый пароль совпадает с текущим');
     }
 
