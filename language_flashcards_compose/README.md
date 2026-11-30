@@ -99,11 +99,7 @@ docker compose run --rm migrate down      # откатить все
 Сервис `api` собирается из `../apps/api` (NestJS, ESM, `pg`), слушает 3000 внутри
 сети `backend`, наружу — `${API_PORT_EXTERNAL}` (по умолчанию 3000).
 
-```bash
-docker compose build api        # пересобрать после изменений кода
-docker compose up -d api        # запустить
-docker compose logs -f api      # логи
-```
+Сборка и перезапуск — команды в корневом [README.md](../README.md).
 
 Проверка живости (проверяет и соединение с БД):
 
@@ -126,7 +122,8 @@ Swagger: `http://localhost:3000/api/docs`.
   В `.env.example` уже лежит готовое случайное значение, поэтому копирование
   шаблона даёт рабочий конфиг; на сервере значение лучше заменить своим:
   `sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env`,
-  затем `docker compose up -d --force-recreate api`. Если строку удалить или
+  затем пересоздать контейнер `api` (команда — в корневом
+  [README.md](../README.md), раздел «Обновление на сервере»). Если строку удалить или
   оставить пустой, `docker compose` откажется создавать контейнер
   (`${JWT_SECRET:?...}`);
 - `JWT_ACCESS_TTL_SECONDS` — время жизни access-токена, по умолчанию 900 (15 мин);
@@ -243,7 +240,7 @@ CORS_ORIGINS=http://localhost:5173
 JWT_SECRET=<значение из apps/api/.env.example>
 ```
 
-Проверки: `npm run typecheck`, `npm run build`.
+Проверки (`typecheck`, `build`) — в корневом [README.md](../README.md).
 
 ## Web
 
@@ -251,11 +248,7 @@ JWT_SECRET=<значение из apps/api/.env.example>
 статику (`vite build`), `nginx:alpine` её раздаёт. Наружу — `${WEB_PORT_EXTERNAL}`
 (по умолчанию 80), внутри сети `backend` — имя `web`.
 
-```bash
-docker compose build web        # пересобрать после изменений кода
-docker compose up -d web        # запустить
-docker compose logs -f web      # логи nginx
-```
+Сборка и перезапуск — команды в корневом [README.md](../README.md).
 
 Проверка живости и доступность сайта:
 
@@ -289,7 +282,7 @@ npm run dev             # Vite на http://localhost:5173
 Dev-сервер сам проксирует `/api` на `http://localhost:3000`
 (`vite.config.ts`), поэтому фронт всегда обращается к относительным путям.
 
-Проверки: `npm run typecheck`, `npm run build`.
+Проверки (`typecheck`, `build`) — в корневом [README.md](../README.md).
 
 ## Остановка
 
@@ -337,47 +330,14 @@ cat backup_2026-11-30.sql | docker compose exec -T db psql -U "$DB_USER" -d "$DB
 
 ## Обновление и пересборка
 
-Сервер, каталог `language_flashcards_compose`:
+Команды сборки и обновления на сервере — в корневом
+[README.md](../README.md), раздел «Обновление на сервере».
 
-```bash
-cd language_flashcards_compose
-git pull
-docker compose run --rm migrate up
-docker compose up -d --build
-```
-
-Пересобрать только API:
-
-```bash
-docker compose up -d --build --force-recreate api
-```
-
-Пересобрать только web:
-
-```bash
-docker compose up -d --build --force-recreate web
-```
-
-Если меняли `WEB_PORT_EXTERNAL` в `.env`, тоже нужен `--force-recreate`,
-иначе контейнер останется со старым пробросом порта.
-
-Полная пересборка без кэша:
-
-```bash
-docker compose build --no-cache
-docker compose up -d --force-recreate
-```
-
-Логи API:
+Логи:
 
 ```bash
 docker compose logs -f api
-```
-
-Остановить:
-
-```bash
-docker compose down
+docker compose logs -f web
 ```
 
 Смена `JWT_SECRET` разлогинивает всех: ранее выданные access-токены перестают

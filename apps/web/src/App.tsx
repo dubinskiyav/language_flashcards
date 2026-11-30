@@ -1,7 +1,25 @@
-import { Link, Outlet } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+
+import { useAuth } from './auth/AuthContext';
 
 /** Общий каркас страниц: шапка с навигацией и контейнер контента. */
 export function App() {
+  const { status, student, logout } = useAuth();
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
   return (
     <div className="app">
       <header className="app-header">
@@ -9,13 +27,33 @@ export function App() {
           Language Flashcards
         </Link>
         <nav className="app-nav">
-          <Link to="/">Модули</Link>
-          <Link to="/login">Вход</Link>
+          {student === null ? (
+            <>
+              <Link to="/login">Вход</Link>
+              <Link to="/register">Регистрация</Link>
+            </>
+          ) : (
+            <>
+              <Link to="/">Модули</Link>
+              <Link to="/profile" title={student.login}>
+                {student.nickname ?? student.login}
+              </Link>
+              <button
+                type="button"
+                className="link-button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                {loggingOut ? 'Выходим…' : 'Выйти'}
+              </button>
+            </>
+          )}
         </nav>
       </header>
       <main className="app-main">
         <Outlet />
       </main>
+      {status === 'loading' && <p className="muted app-status">Восстанавливаем сессию…</p>}
     </div>
   );
 }

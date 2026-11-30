@@ -1,0 +1,102 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+
+import {
+  clearAuth,
+  login as loginRequest,
+  logout as logoutRequest,
+  register as registerRequest,
+} from '../api/auth';
+import { setSessionExpiredHandler } from '../api/http';
+import { updateNickname as updateNicknameRequest } from '../api/students';
+import type { LoginRequest, RegisterRequest, Student } from '../api/types';
+import { restoreSession } from './session';
+
+export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
+
+interface AuthContextValue {
+  status: AuthStatus;
+  student: Student | null;
+  login: (input: LoginRequest) => Promise<void>;
+  register: (input: RegisterRequest) => Promise<void>;
+  logout: () => Promise<void>;
+  saveNickname: (nickname: string | null) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [student, setStudent] = useState<Student | null>(null);
+  const [status, setStatus] = useState<AuthStatus>('loading');
+
+  useEffect(() => {
+    let active = true;
+
+    // Сессия протухла посреди работы (refresh не удался) — уводим в анонимность.
+    setSessionExpiredHandler(() => {
+      clearAuth();
+      setStudent(null);
+      setStatus('anonymous');
+    });
+
+    void restoreSession()
+      .then((restored) => {
+        if (!active) {
+          return;
+        }
+
+        setStudent(restored);
+        setStatus(restored === null ? 'anonymous' : 'authenticated');
+      })
+      .catch(() => {
+        if (active) {
+          setStatus('anonymous');
+        }
+      });
+
+    return () => {
+      active = false;
+      setSessionExpiredHandler(null);
+    };
+  }, []);
+
+  const login = useCallback(async (input: LoginRequest) => {
+    const response = await loginRequest(input);
+    setStudent(response.student);
+    setStatus('authenticated');
+  }, []);
+
+  const register = useCallback(async (input: RegisterRequest) => {
+    const response = await registerRequest(input);
+    setStudent(response.student);
+    setStatus('authenticated');
+  }, []);
+
+  const logout = useCallback(async () => {
+    await logoutRequest();
+    setStudent(null);
+    setStatus('anonymous');
+  }, []);
+
+  const saveNickname = useCallback(async (nickname: string | null) => {
+    const updated = await updateNicknameRequest(nickname);
+    setStudent(updated);
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ status, student, login, register, logout, saveNickname }),
+    [status, student, login, register, logout, saveNickname],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+
+  if (context === null) {
+    throw new Error('useAuth используется вне AuthProvider');
+  }
+
+  return context;
+}
