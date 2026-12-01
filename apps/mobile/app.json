@@ -38,7 +38,8 @@
       ],
       "expo-sqlite",
       "expo-secure-store",
-      "./plugins/withMavenCentralMirror"
+      "./plugins/withMavenCentralMirror",
+      "./plugins/withApkFileName"
     ],
     "experiments": {
       "typedRoutes": true
