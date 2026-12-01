@@ -1,0 +1,177 @@
+import { Link } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { useColorScheme } from '@/components/useColorScheme';
+import Colors from '@/constants/Colors';
+import type { Module } from '@/src/api/types';
+import { useAuth } from '@/src/auth/AuthContext';
+import { ModuleListItem } from '@/src/components/ModuleListItem';
+import { listModules } from '@/src/db/modules.repo';
+import { syncModulesFromServer } from '@/src/sync/modules.sync';
+import { describeError } from '@/src/utils/errors';
+
+export default function ModulesScreen() {
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme];
+  const { status } = useAuth();
+
+  /** `null` — локальная база ещё не прочитана. */
+  const [modules, setModules] = useState<Module[] | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadFromCache = useCallback(async () => {
+    try {
+      setModules(await listModules());
+    } catch {
+      setModules([]);
+      setError('Не удалось прочитать локальную базу');
+    }
+  }, []);
+
+  const sync = useCallback(async () => {
+    setIsSyncing(true);
+
+    try {
+      const outcome = await syncModulesFromServer();
+      setError(
+        outcome.ok ? null : describeError(outcome.error, 'Не удалось обновить список модулей'),
+      );
+      await loadFromCache();
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [loadFromCache]);
+
+  // Сначала показываем локальные данные, даже если сети нет.
+  useEffect(() => {
+    void loadFromCache();
+  }, [loadFromCache]);
+
+  // Затем — фоновая сверка с сервером: после восстановления сессии и после входа.
+  useEffect(() => {
+    if (status !== 'authenticated') {
+      return;
+    }
+
+    void sync();
+  }, [status, sync]);
+
+  const isGuest = status === 'guest';
+  const isLoading = modules === null;
+
+  return (
+    <FlatList
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={
+        modules !== null && modules.length === 0 ? styles.emptyContent : undefined
+      }
+      data={modules ?? []}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => <ModuleListItem module={item} />}
+      refreshControl={
+        isGuest ? undefined : (
+          <RefreshControl
+            refreshing={isSyncing}
+            onRefresh={() => void sync()}
+            tintColor={colors.muted}
+          />
+        )
+      }
+      ListHeaderComponent={
+        error !== null && !isGuest ? (
+          <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
+            <Pressable onPress={() => void sync()} hitSlop={8}>
+              <Text style={[styles.retryText, { color: colors.tint }]}>Повторить</Text>
+            </Pressable>
+          </View>
+        ) : undefined
+      }
+      ListEmptyComponent={
+        isLoading ? (
+          <ActivityIndicator color={colors.tint} />
+        ) : (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              {isGuest ? 'Вы не вошли' : 'Модулей пока нет'}
+            </Text>
+            <Text style={[styles.emptyText, { color: colors.muted }]}>
+              {isGuest
+                ? 'Войдите, чтобы загрузить модули с сервера.'
+                : 'Потяните список вниз, чтобы обновить его с сервера.'}
+            </Text>
+            {isGuest && (
+              <Link href="/login" asChild>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.button,
+                    { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+                  ]}>
+                  <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+                </Pressable>
+              </Link>
+            )}
+          </View>
+        )
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  emptyContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  empty: {
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 32,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  emptyText: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  button: {
+    marginTop: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    margin: 16,
+    padding: 12,
+    borderRadius: 10,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 14,
+  },
+  retryText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});
+

@@ -1,0 +1,175 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { useColorScheme } from '@/components/useColorScheme';
+import Colors from '@/constants/Colors';
+import { useAuth } from '@/src/auth/AuthContext';
+import { describeError } from '@/src/utils/errors';
+
+export default function LoginScreen() {
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme];
+  const router = useRouter();
+  const { status, signIn } = useAuth();
+
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const close = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace('/');
+  };
+
+  const submit = async () => {
+    if (pending || login.trim().length === 0 || password.length === 0) {
+      return;
+    }
+
+    setPending(true);
+    setError(null);
+
+    try {
+      await signIn({ login: login.trim(), password });
+      close();
+    } catch (caught) {
+      setError(describeError(caught, 'Не удалось войти'));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const inputStyle = [
+    styles.input,
+    { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border },
+  ];
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.content}>
+        <Text style={[styles.title, { color: colors.text }]}>Вход</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>
+          Логин и пароль — те же, что на сайте.
+        </Text>
+
+        <TextInput
+          value={login}
+          onChangeText={setLogin}
+          placeholder="Логин"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          textContentType="username"
+          returnKeyType="next"
+          style={inputStyle}
+        />
+
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Пароль"
+          placeholderTextColor={colors.muted}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={() => void submit()}
+          style={inputStyle}
+        />
+
+        {error !== null && (
+          <Text style={[styles.error, { color: '#d92c20' }]} role="alert">
+            {error}
+          </Text>
+        )}
+
+        <Pressable
+          onPress={() => void submit()}
+          disabled={pending}
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: colors.tint, opacity: pressed || pending ? 0.7 : 1 },
+          ]}>
+          {pending ? (
+            <ActivityIndicator color={colors.background} />
+          ) : (
+            <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+          )}
+        </Pressable>
+
+        <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
+          <Text style={[styles.cancelText, { color: colors.muted }]}>
+            {status === 'authenticated' ? 'Закрыть' : 'Отмена'}
+          </Text>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  content: {
+    gap: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  subtitle: {
+    marginBottom: 8,
+    fontSize: 14,
+  },
+  input: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    fontSize: 16,
+  },
+  error: {
+    fontSize: 14,
+  },
+  button: {
+    marginTop: 8,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  cancel: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  cancelText: {
+    fontSize: 15,
+  },
+});

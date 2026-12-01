@@ -1,0 +1,58 @@
+import {
+  apiRequest,
+  getStoredRefreshToken,
+  setAccessToken,
+  storeRefreshToken,
+} from './http';
+import type { AuthResponse, LoginRequest, Student } from './types';
+
+/** Сохраняет пару токенов: access — в память, refresh — в SecureStore. */
+export async function applyAuth(response: AuthResponse): Promise<void> {
+  setAccessToken(response.tokens.accessToken);
+  await storeRefreshToken(response.tokens.refreshToken);
+}
+
+/** Полная локальная очистка сессии (без обращения к серверу). */
+export async function clearAuth(): Promise<void> {
+  setAccessToken(null);
+  await storeRefreshToken(null);
+}
+
+export async function login(input: LoginRequest): Promise<AuthResponse> {
+  const response = await apiRequest<AuthResponse>('/auth/login', {
+    method: 'POST',
+    body: input,
+    auth: false,
+  });
+
+  await applyAuth(response);
+
+  return response;
+}
+
+export function fetchMe(): Promise<Student> {
+  return apiRequest<Student>('/students/me');
+}
+
+/**
+ * Выход: локальная сессия очищается всегда, затем делается попытка отозвать
+ * refresh-токен на сервере. Недоступность сервера выход не блокирует.
+ */
+export async function logout(): Promise<void> {
+  const refreshToken = await getStoredRefreshToken();
+  await clearAuth();
+
+  if (refreshToken === null) {
+    return;
+  }
+
+  try {
+    await apiRequest<void>('/auth/logout', {
+      method: 'POST',
+      body: { refreshToken },
+      auth: false,
+    });
+  } catch {
+    // Локально уже вышли; серверный отзыв — best effort.
+  }
+}

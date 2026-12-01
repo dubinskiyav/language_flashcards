@@ -425,4 +425,4 @@ docker compose logs -f caddy    # выпуск/продление сертифи
 - Общие типы DTO и генерация API-клиента из Swagger (`/api/docs-json`) — в
   `packages/`.
 
-Схема данных и договорённости — в `../Архитектура.md`.
+Схема данных — SQL-миграции в `../apps/api/db/migrations`.

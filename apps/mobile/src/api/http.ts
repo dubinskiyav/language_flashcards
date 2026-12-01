@@ -1,0 +1,205 @@
+import * as SecureStore from 'expo-secure-store';
+
+import type { ApiErrorBody, AuthResponse } from './types';
+
+/**
+ * Абсолютный адрес API: на телефоне относительные пути не работают, поэтому
+ * база берётся из EXPO_PUBLIC_API_BASE_URL (см. `.env.example`).
+ */
+const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://flashcards.adubinskiy.ru/api/v1')
+  .replace(/\/+$/, '');
+
+const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
+
+/**
+ * Ошибка API. `status === 0` — сеть недоступна, ответа от сервера не было;
+ * `status === 401` — сессию восстановить не удалось.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly body: ApiErrorBody | null;
+
+  constructor(status: number, message: string, body: ApiErrorBody | null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  /** Подставлять access-токен и обновлять сессию при 401 (по умолчанию да). */
+  auth?: boolean;
+}
+
+/** Access-токен живёт только в памяти; на диск попадает лишь refresh. */
+let accessToken: string | null = null;
+/**
+ * Один общий refresh на все параллельные 401: иначе запросы наперегонки
+ * ротировали бы refresh-токен, и сервер отзывал бы всю сессию.
+ */
+let refreshPromise: Promise<boolean> | null = null;
+let onSessionExpired: (() => void) | null = null;
+
+/** Кэш refresh-токена: SecureStore читается один раз за запуск приложения. */
+let refreshTokenCache: string | null = null;
+let refreshTokenLoaded = false;
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+export async function getStoredRefreshToken(): Promise<string | null> {
+  if (!refreshTokenLoaded) {
+    try {
+      refreshTokenCache = await SecureStore.getItemAsync(REFRESH_TOKEN_STORAGE_KEY);
+    } catch {
+      refreshTokenCache = null;
+    }
+
+    refreshTokenLoaded = true;
+  }
+
+  return refreshTokenCache;
+}
+
+export async function storeRefreshToken(token: string | null): Promise<void> {
+  refreshTokenCache = token;
+  refreshTokenLoaded = true;
+
+  try {
+    if (token === null) {
+      await SecureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY);
+    } else {
+      await SecureStore.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, token);
+    }
+  } catch {
+    // Хранилище недоступно: сессия проживёт до перезапуска приложения.
+  }
+}
+
+/** Вызывается, когда refresh-токен отозван или истёк: сессия завершена. */
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  onSessionExpired = handler;
+}
+
+async function send(path: string, options: RequestOptions, withAuth: boolean): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  let body: string | undefined;
+
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(options.body);
+  }
+
+  if (withAuth && accessToken !== null) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  try {
+    return await fetch(`${API_BASE}${path}`, {
+      method: options.method ?? (body === undefined ? 'GET' : 'POST'),
+      headers,
+      body,
+    });
+  } catch {
+    throw new ApiError(0, 'Нет соединения с сервером', null);
+  }
+}
+
+async function requestRefresh(): Promise<boolean> {
+  const refreshToken = await getStoredRefreshToken();
+
+  if (refreshToken === null) {
+    return false;
+  }
+
+  let response: Response;
+
+  try {
+    response = await send(
+      '/auth/refresh',
+      { method: 'POST', body: { refreshToken }, auth: false },
+      false,
+    );
+  } catch {
+    // Сеть недоступна: refresh-токен не отзываем, попробуем в следующий раз.
+    return false;
+  }
+
+  if (!response.ok) {
+    await storeRefreshToken(null);
+    setAccessToken(null);
+    return false;
+  }
+
+  const data = (await response.json()) as AuthResponse;
+  setAccessToken(data.tokens.accessToken);
+  await storeRefreshToken(data.tokens.refreshToken);
+
+  return true;
+}
+
+/** Обновляет пару токенов; параллельные вызовы ждут один запрос. */
+export function refreshSession(): Promise<boolean> {
+  refreshPromise ??= requestRefresh().finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let body: ApiErrorBody | null = null;
+
+  try {
+    body = (await response.json()) as ApiErrorBody;
+  } catch {
+    body = null;
+  }
+
+  const rawMessage = body?.message;
+  const message = Array.isArray(rawMessage)
+    ? rawMessage.join('; ')
+    : typeof rawMessage === 'string' && rawMessage.length > 0
+      ? rawMessage
+      : `Ошибка запроса (${response.status})`;
+
+  return new ApiError(response.status, message, body);
+}
+
+/**
+ * Выполняет запрос к API. При `401` один раз обновляет сессию и повторяет
+ * запрос; если обновление не удалось — сообщает об истечении сессии.
+ */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const auth = options.auth ?? true;
+  let response = await send(path, options, auth);
+
+  if (response.status === 401 && auth) {
+    const refreshed = await refreshSession();
+
+    if (refreshed) {
+      response = await send(path, options, true);
+    } else {
+      onSessionExpired?.();
+    }
+  }
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return (await response.json()) as T;
+}
+
+/** Базовый адрес API — для диагностики на экране профиля. */
+export function getApiBaseUrl(): string {
+  return API_BASE;
+}

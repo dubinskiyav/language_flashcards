@@ -1,0 +1,131 @@
+import { Link } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { useColorScheme } from '@/components/useColorScheme';
+import Colors from '@/constants/Colors';
+import { getApiBaseUrl } from '@/src/api/http';
+import { useAuth } from '@/src/auth/AuthContext';
+import { Avatar } from '@/src/components/Avatar';
+
+export default function ProfileScreen() {
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme];
+  const { status, student, signOut } = useAuth();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+
+    try {
+      await signOut();
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  if (status === 'loading') {
+    return (
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.tint} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Avatar
+        label={student === null ? null : (student.nickname ?? student.login)}
+        size={72}
+        tintColor={colors.tint}
+      />
+
+      {student === null ? (
+        <>
+          <Text style={[styles.title, { color: colors.text }]}>Вы не вошли</Text>
+          <Text style={[styles.muted, { color: colors.muted }]}>
+            Вход нужен, чтобы загружать модули с сервера.
+          </Text>
+          <Link href="/login" asChild>
+            <Pressable
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+              ]}>
+              <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+            </Pressable>
+          </Link>
+        </>
+      ) : (
+        <>
+          <Text style={[styles.title, { color: colors.text }]}>
+            {student.nickname ?? student.login}
+          </Text>
+          <Text style={[styles.muted, { color: colors.muted }]}>Логин: {student.login}</Text>
+
+          <Pressable
+            onPress={() => void handleSignOut()}
+            disabled={isSigningOut}
+            style={({ pressed }) => [
+              styles.button,
+              {
+                backgroundColor: colors.surface,
+                opacity: pressed || isSigningOut ? 0.7 : 1,
+              },
+            ]}>
+            {isSigningOut ? (
+              <ActivityIndicator color={colors.text} />
+            ) : (
+              <Text style={[styles.buttonText, { color: colors.text }]}>Выйти</Text>
+            )}
+          </Pressable>
+        </>
+      )}
+
+      <Text style={[styles.apiUrl, { color: colors.muted }]} numberOfLines={1}>
+        API: {getApiBaseUrl()}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 24,
+    paddingTop: 32,
+  },
+  title: {
+    marginTop: 8,
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  muted: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  button: {
+    marginTop: 12,
+    minWidth: 160,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  apiUrl: {
+    marginTop: 'auto',
+    marginBottom: 24,
+    fontSize: 12,
+  },
+});

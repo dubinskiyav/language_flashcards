@@ -16,18 +16,16 @@
 
 ```
 .
-├─ Архитектура.md              # договорённости по модели данных и синхронизации
 ├─ language_flashcards_compose # Docker Compose: PostgreSQL, API, web, миграции
 ├─ apps/
 │  ├─ api/                     # NestJS + pg (явный SQL), миграции в apps/api/db
-│  └─ web/                     # React + Vite (SPA), сборка в статику за nginx
+│  ├─ web/                     # React + Vite (SPA), сборка в статику за nginx
+│  └─ mobile/                  # Expo (SDK 58) + expo-router, SQLite-кэш модулей
 └─ packages/                   # появится: общие типы и схемы
 ```
 
 ## Документация
 
-- [Архитектура.md](Архитектура.md) — именование таблиц и полей, правила
-  изучения карточек, синхронизация офлайн-прогресса.
 - [language_flashcards_compose/README.md](language_flashcards_compose/README.md) —
   запуск PostgreSQL в Docker.
 
@@ -111,6 +109,36 @@ npm run build          # tsc --noEmit && vite build → dist/
 `textarea` (до 200 символов, переносы строк относятся к тексту), а в списке
 переносы отображаются как есть (`white-space: pre-line`).
 
+## Mobile
+
+`apps/mobile` — Expo (SDK 58) + expo-router + TypeScript. Основное хранилище
+списка модулей — локальная SQLite (`expo-sqlite`); UI читает только её.
+При запуске сначала показывается кэш, затем `GET /api/v1/modules` сверяется с
+базой в одной транзакции (вставка/обновление изменившихся, удаление пропавших)
+и список перечитывается из SQLite. Если сервер недоступен, остаётся кэш и
+баннер «Повторить»; pull-to-refresh повторяет ту же синхронизацию.
+
+```bash
+cd apps/mobile
+cp .env.example .env   # EXPO_PUBLIC_API_BASE_URL
+npm install
+npx expo start
+npm run typecheck
+```
+
+Адрес API задаётся `EXPO_PUBLIC_API_BASE_URL`: прод —
+`https://flashcards.adubinskiy.ru/api/v1`; для отладки с телефона в той же
+сети — `http://<IP-компьютера>:3000/api/v1` (в проде порт 3000 слушает только
+`127.0.0.1`).
+
+Вкладки: «Модули» (иконка списка) и «Профиль» (аватарка: инициалы ника/логина,
+у гостя — иконка пользователя); вход — `/login`, регистрации в приложении нет
+(аккаунты создаются в веб-версии). Access-токен хранится только в памяти,
+refresh — в `expo-secure-store`; при старте сессия восстанавливается через
+`POST /api/v1/auth/refresh`, на `401` клиент один раз обновляет пару токенов и
+повторяет запрос. Пока поддерживаются только модули — карточки и прогресс
+появятся позже. Подробности — [apps/mobile/README.md](apps/mobile/README.md).
+
 ## Миграции
 
 Схема БД — вручную написанный SQL в `apps/api/db/migrations` (`0000_create_schema.sql`,
@@ -176,6 +204,14 @@ docker compose up -d --build --force-recreate api
 cd language_flashcards_compose
 git pull
 docker compose up -d --build --force-recreate web
+```
+
+Пересобрать API и web (без миграций):
+
+```bash
+cd language_flashcards_compose
+git pull
+docker compose up -d --build --force-recreate api web
 ```
 
 Обновить код и пересобрать всё (api + web):
