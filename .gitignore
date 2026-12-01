@@ -15,6 +15,11 @@ coverage/
 .expo/
 .expo-shared/
 
+# Артефакты приложения: APK на сервере лежит вне git (монтируется в web),
+# 95 МБ бинарника в истории репозитория не нужны.
+language_flashcards_compose/downloads/
+apps/web/public/downloads/
+
 # Логи и временные файлы
 logs/
 *.log

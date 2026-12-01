@@ -233,39 +233,43 @@ docker compose up -d --force-recreate
 
 ## Публикация мобильного APK на сайте
 
-APK раздаётся вместе с сайтом как обычная статика:
+APK **не хранится в git** (95 МБ бинарника на каждый релиз — лишний вес истории)
+и не попадает в образ web. Файл лежит на сервере в каталоге, который монтируется
+в контейнер web:
 
-- файл — `apps/web/public/downloads/language-flashcards.apk`
-  (Vite копирует `public/` в `dist`, `apps/web/Dockerfile` копирует его в образ);
-- ссылка — в шапке сайта, «Скачать APK» (`apps/web/src/App.tsx`);
+- каталог — `APK_DIR` из `.env`, по умолчанию `./downloads`
+  (`language_flashcards_compose/docker-compose.yml`, сервис `web`);
+- файл — `language_flashcards_compose/downloads/language-flashcards.apk`;
+- ссылка на сайте — «Скачать для Android» в шапке (`apps/web/src/App.tsx`);
 - адрес — `https://flashcards.adubinskiy.ru/downloads/language-flashcards.apk`;
-- тип ответа и короткий кэш заданы в `apps/web/nginx.conf` (`location /downloads/`).
+- тип ответа и короткий кэш — `apps/web/nginx.conf` (`location /downloads/`).
 
-Порядок публикации (Windows):
+Сборка и загрузка на сервер (Windows):
 
 ```powershell
 cd C:\lf\apps\mobile\android
 .\gradlew.bat assembleRelease
-Copy-Item 'app\build\outputs\apk\release\language-flashcards.apk' `
-  'C:\lf\apps\web\public\downloads\language-flashcards.apk' -Force
-cd C:\lf
-git add apps/web/public/downloads/language-flashcards.apk
-git commit -m "apk: новая сборка"
-git push
+scp 'app\build\outputs\apk\release\language-flashcards.apk' `
+    root@flashcards.adubinskiy.ru:/opt/language_flashcards/language_flashcards_compose/downloads/
 ```
 
-На сервере:
+Пересобирать образ и перезапускать контейнер не нужно: nginx читает файл с диска
+на каждый запрос, новая версия доступна сразу (браузер может показать старую до
+часа из-за `expires 1h`).
+
+Первичная настройка на сервере (один раз):
 
 ```bash
 cd language_flashcards_compose
-git pull
-docker compose up -d --build --force-recreate web
+mkdir -p downloads
+docker compose up -d --force-recreate web
 ```
 
-Файл весит ~95 МБ (собраны все 4 ABI), поэтому коммитить его стоит только
-при выпуске новой версии: каждый коммит навсегда остаётся в истории git.
-Для сборки только под телефон (меньше размер, быстрее сборка) —
-`.\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+Если держать APK вне репозитория (например, чтобы `git clean -xdf` его не удалил) —
+`APK_DIR=/srv/docker/apk` в `.env` и заливать файл туда.
+
+APK собирается под все 4 ABI и весит ~95 МБ. Только под телефон (в разы меньше и
+быстрее) — `.\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a`.
 
 ## Запуск локально 
 

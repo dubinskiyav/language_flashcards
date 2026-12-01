@@ -101,6 +101,12 @@ services:
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
+    volumes:
+      # APK для Android лежит на хосте, а не в git и не в образе: файл заливается
+      # на сервер (scp/rsync) и сразу раздаётся nginx по /downloads/<имя>.apk.
+      # Пересборка/перезапуск не нужны — nginx читает файл с диска на каждый запрос.
+      # Каталог на хосте создаётся один раз: mkdir -p downloads
+      - ${APK_DIR:-./downloads}:/usr/share/nginx/html/downloads:ro
     ports:
       # Сайт наружу отдаёт caddy на 80/443, а web слушает только localhost — это
       # порт для отладки в обход HTTPS: curl http://127.0.0.1:8080/healthz
