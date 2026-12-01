@@ -27,6 +27,9 @@ export function App() {
           Language Flashcards
         </Link>
         <nav className="app-nav">
+          <a href="/downloads/language-flashcards.apk" download>
+            Скачать APK
+          </a>
           {student === null ? (
             <>
               <Link to="/login">Вход</Link>

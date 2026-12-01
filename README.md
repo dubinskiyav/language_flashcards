@@ -231,6 +231,42 @@ docker compose build --no-cache
 docker compose up -d --force-recreate
 ```
 
+## Публикация мобильного APK на сайте
+
+APK раздаётся вместе с сайтом как обычная статика:
+
+- файл — `apps/web/public/downloads/language-flashcards.apk`
+  (Vite копирует `public/` в `dist`, `apps/web/Dockerfile` копирует его в образ);
+- ссылка — в шапке сайта, «Скачать APK» (`apps/web/src/App.tsx`);
+- адрес — `https://flashcards.adubinskiy.ru/downloads/language-flashcards.apk`;
+- тип ответа и короткий кэш заданы в `apps/web/nginx.conf` (`location /downloads/`).
+
+Порядок публикации (Windows):
+
+```powershell
+cd C:\lf\apps\mobile\android
+.\gradlew.bat assembleRelease
+Copy-Item 'app\build\outputs\apk\release\language-flashcards.apk' `
+  'C:\lf\apps\web\public\downloads\language-flashcards.apk' -Force
+cd C:\lf
+git add apps/web/public/downloads/language-flashcards.apk
+git commit -m "apk: новая сборка"
+git push
+```
+
+На сервере:
+
+```bash
+cd language_flashcards_compose
+git pull
+docker compose up -d --build --force-recreate web
+```
+
+Файл весит ~95 МБ (собраны все 4 ABI), поэтому коммитить его стоит только
+при выпуске новой версии: каждый коммит навсегда остаётся в истории git.
+Для сборки только под телефон (меньше размер, быстрее сборка) —
+`.\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+
 ## Запуск локально 
 
 ### API
