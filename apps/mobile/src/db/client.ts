@@ -27,6 +27,29 @@ const MIGRATIONS: readonly string[] = [
 
   CREATE INDEX IF NOT EXISTS ix_module_updated_at ON module (module_updated_at);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS card (
+    card_id        TEXT PRIMARY KEY NOT NULL,
+    card_module_id TEXT NOT NULL,
+    card_term_ru   TEXT NOT NULL,
+    card_term_en   TEXT NOT NULL,
+    card_position  INTEGER NOT NULL,
+    card_synced_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS ix_card_module_id ON card (card_module_id, card_position);
+
+  CREATE TABLE IF NOT EXISTS card_progress (
+    card_progress_card_id    TEXT PRIMARY KEY NOT NULL,
+    card_progress_module_id  TEXT NOT NULL,
+    card_progress_is_learned INTEGER NOT NULL,
+    card_progress_is_current INTEGER NOT NULL DEFAULT 0,
+    card_progress_updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS ix_card_progress_module_id
+    ON card_progress (card_progress_module_id);
+  `,
 ];
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;

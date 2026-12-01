@@ -19,6 +19,10 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
+            name="study/[moduleId]"
+            options={{ title: 'Изучение', headerBackTitle: 'Назад' }}
+          />
+          <Stack.Screen
             name="login"
             options={{ title: 'Вход', presentation: 'modal', headerShown: false }}
           />

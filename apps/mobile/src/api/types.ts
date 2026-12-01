@@ -43,6 +43,24 @@ export interface Module {
   updatedAt: string;
 }
 
+/** Карточка модуля (ответ `GET /sync/modules/:moduleId/cards`). */
+export interface Card {
+  id: string;
+  moduleId: string;
+  termRu: string;
+  termEn: string;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Ответ `GET /sync/modules/:moduleId/cards` — снимок карточек для офлайна. */
+export interface SyncCardsResponse {
+  serverTime: string;
+  moduleId: string;
+  cards: Card[];
+}
+
 /** Тело ошибки NestJS: ValidationPipe кладёт в `message` массив сообщений. */
 export interface ApiErrorBody {
   statusCode: number;

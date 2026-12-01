@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -23,10 +24,18 @@ function badgeOf(module: Module): keyof typeof BADGE_LABELS {
 export function ModuleListItem({ module }: { module: Module }) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
+  const router = useRouter();
   const badge = badgeOf(module);
 
   return (
-    <View style={[styles.container, { borderColor: colors.border }]}>
+    <Pressable
+      onPress={() =>
+        router.push({ pathname: '/study/[moduleId]', params: { moduleId: module.id } })
+      }
+      style={({ pressed }) => [
+        styles.container,
+        { borderColor: colors.border, backgroundColor: pressed ? colors.surface : 'transparent' },
+      ]}>
       <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
         {module.title}
       </Text>
@@ -45,7 +54,7 @@ export function ModuleListItem({ module }: { module: Module }) {
           <Text style={[styles.badgeText, { color: colors.muted }]}>{BADGE_LABELS[badge]}</Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

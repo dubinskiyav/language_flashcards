@@ -56,6 +56,20 @@ export async function listModules(): Promise<Module[]> {
 }
 
 /**
+ * Модуль по идентификатору из локальной базы — например, для заголовка
+ * экрана изучения. `null` — модуля в кэше нет.
+ */
+export async function getModule(moduleId: string): Promise<Module | null> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<ModuleRow>(
+    `SELECT ${MODULE_COLUMNS} FROM module WHERE module_id = ?`,
+    [moduleId],
+  );
+
+  return row === null ? null : mapModuleRow(row);
+}
+
+/**
  * Приводит локальную таблицу к снимку сервера в одной транзакции:
  * новые записи вставляются, изменившиеся обновляются, отсутствующие в снимке
  * удаляются (сервер уже не отдаёт мягко удалённые модули).

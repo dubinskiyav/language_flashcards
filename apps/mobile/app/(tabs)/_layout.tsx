@@ -35,6 +35,19 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="reset"
+        options={{
+          title: 'Прогресс',
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{ ios: 'arrow.counterclockwise', android: 'restart_alt', web: 'restart_alt' }}
+              tintColor={color}
+              size={26}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Профиль',

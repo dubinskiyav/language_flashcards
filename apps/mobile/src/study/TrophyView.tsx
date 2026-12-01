@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { useColorScheme } from '@/components/useColorScheme';
+import Colors from '@/constants/Colors';
+import { cardsCountLabel } from '@/src/utils/plural';
+
+const CONFETTI_COLORS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#ff2d55', '#5e5ce6'];
+const CONFETTI_COUNT = 26;
+
+interface ConfettiPiece {
+  color: string;
+  offsetX: number;
+  offsetY: number;
+  rotation: number;
+  delay: number;
+  size: number;
+}
+
+/** «Салют»: частицы разлетаются из-под кубка и гаснут. */
+function createConfetti(): ConfettiPiece[] {
+  return Array.from({ length: CONFETTI_COUNT }, (_, index) => ({
+    color: CONFETTI_COLORS[index % CONFETTI_COLORS.length]!,
+    offsetX: (Math.random() - 0.5) * 280,
+    offsetY: -80 - Math.random() * 220,
+    rotation: (Math.random() - 0.5) * 720,
+    delay: Math.random() * 400,
+    size: 6 + Math.random() * 8,
+  }));
+}
+
+interface TrophyViewProps {
+  /** Сколько карточек изучено. */
+  learned: number;
+  /** Сколько всего карточек в модуле. */
+  total: number;
+  /** Возврат к списку модулей. */
+  onDone: () => void;
+}
+
+/** Финал модуля: кубок, салют и кнопка возврата. */
+export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme];
+
+  const pieces = useMemo(createConfetti, []);
+  const progress = useRef(pieces.map(() => new Animated.Value(0))).current;
+  const trophyScale = useRef(new Animated.Value(0.6)).current;
+
+  useEffect(() => {
+    Animated.spring(trophyScale, {
+      toValue: 1,
+      friction: 4,
+      useNativeDriver: true,
+    }).start();
+
+    pieces.forEach((piece, index) => {
+      const value = progress[index]!;
+      value.setValue(0);
+
+      Animated.timing(value, {
+        toValue: 1,
+        duration: 1100,
+        delay: piece.delay,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    });
+  }, [pieces, progress, trophyScale]);
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.fireworks}>
+        {pieces.map((piece, index) => {
+          const value = progress[index]!;
+
+          return (
+            <Animated.View
+              key={index}
+              style={[
+                styles.confetti,
+                {
+                  width: piece.size,
+                  height: piece.size,
+                  backgroundColor: piece.color,
+                  opacity: value.interpolate({
+                    inputRange: [0, 0.7, 1],
+                    outputRange: [1, 1, 0],
+                  }),
+                  transform: [
+                    {
+                      translateX: value.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, piece.offsetX],
+                      }),
+                    },
+                    {
+                      translateY: value.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, piece.offsetY],
+                      }),
+                    },
+                    {
+                      rotate: value.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ['0deg', `${piece.rotation}deg`],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
+          );
+        })}
+      </View>
+
+      <Animated.Text style={[styles.trophy, { transform: [{ scale: trophyScale }] }]}>
+        🏆
+      </Animated.Text>
+
+      <Text style={[styles.title, { color: colors.text }]}>Модуль пройден!</Text>
+      <Text style={[styles.subtitle, { color: colors.muted }]}>
+        Изучено {cardsCountLabel(learned)} из {total}.
+      </Text>
+
+      <Pressable
+        onPress={onDone}
+        style={({ pressed }) => [
+          styles.button,
+          { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+        ]}>
+        <Text style={[styles.buttonText, { color: colors.background }]}>К списку модулей</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 32,
+  },
+  fireworks: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confetti: {
+    position: 'absolute',
+    borderRadius: 2,
+  },
+  trophy: {
+    fontSize: 88,
+  },
+  title: {
+    marginTop: 8,
+    fontSize: 22,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  button: {
+    marginTop: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+});
