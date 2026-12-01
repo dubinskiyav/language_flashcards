@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,6 +12,7 @@ export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { status, student, signOut } = useAuth();
+  const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -46,15 +47,14 @@ export default function ProfileScreen() {
           <Text style={[styles.muted, { color: colors.muted }]}>
             Вход нужен, чтобы загружать модули с сервера.
           </Text>
-          <Link href="/login" asChild>
-            <Pressable
-              style={({ pressed }) => [
-                styles.button,
-                { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-              ]}>
-              <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
-            </Pressable>
-          </Link>
+          <Pressable
+            onPress={() => router.push('/login')}
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+            ]}>
+            <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+          </Pressable>
         </>
       ) : (
         <>

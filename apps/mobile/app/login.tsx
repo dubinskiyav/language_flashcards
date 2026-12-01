@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,6 +25,7 @@ export default function LoginScreen() {
 
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -65,9 +67,6 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>Вход</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>
-          Логин и пароль — те же, что на сайте.
-        </Text>
 
         <TextInput
           value={login}
@@ -82,20 +81,38 @@ export default function LoginScreen() {
           style={inputStyle}
         />
 
-        <TextInput
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Пароль"
-          placeholderTextColor={colors.muted}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-          style={inputStyle}
-        />
+        <View style={styles.passwordField}>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Пароль"
+            placeholderTextColor={colors.muted}
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={() => void submit()}
+            style={[inputStyle, styles.passwordInput]}
+          />
+          <Pressable
+            onPress={() => setShowPassword((shown) => !shown)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+            style={styles.passwordToggle}>
+            <SymbolView
+              name={{
+                ios: showPassword ? 'eye.slash' : 'eye',
+                android: showPassword ? 'visibility_off' : 'visibility',
+                web: showPassword ? 'visibility_off' : 'visibility',
+              }}
+              tintColor={colors.muted}
+              size={22}
+            />
+          </Pressable>
+        </View>
 
         {error !== null && (
           <Text style={[styles.error, { color: '#d92c20' }]} role="alert">
@@ -141,16 +158,25 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
   },
-  subtitle: {
-    marginBottom: 8,
-    fontSize: 14,
-  },
   input: {
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
     fontSize: 16,
+  },
+  passwordField: {
+    justifyContent: 'center',
+  },
+  passwordInput: {
+    paddingRight: 44,
+  },
+  passwordToggle: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 12,
+    justifyContent: 'center',
   },
   error: {
     fontSize: 14,

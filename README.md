@@ -231,3 +231,33 @@ docker compose build --no-cache
 docker compose up -d --force-recreate
 ```
 
+## Запуск локально 
+
+### API
+
+```powershell
+cd c:\WORK\Programming\language_flashcards\apps\api
+npm run start:dev
+```
+Ожидаемые строки в логе:
+
+```javascript
+[Nest] 10628  - 01.12.2026, 10:56:02     LOG [DatabaseService] Подключение к PostgreSQL установлено
+[Nest] 10628  - 01.12.2026, 10:56:02     LOG [NestApplication] Nest application successfully started +18ms
+[Nest] 10628  - 01.12.2026, 10:56:02     LOG [Bootstrap] API:      http://localhost:3000/api/v1
+[Nest] 10628  - 01.12.2026, 10:56:02     LOG [Bootstrap] Swagger:  http://localhost:3000/api/docs
+[Nest] 10628  - 01.12.2026, 10:56:02     LOG [Bootstrap] Health:   http://localhost:3000/api/v1/health
+```
+### запустить созданный AVD (`Medium_Phone_API_37.0`).
+
+Одна команда — новое окно PowerShell, не закрывать:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone_API_37.0
+```
+
+Запуск Expo — одна команда, __новое__ окно PowerShell:
+
+```powershell
+cd c:\WORK\Programming\language_flashcards\apps\mobile; npx expo start --android
+```

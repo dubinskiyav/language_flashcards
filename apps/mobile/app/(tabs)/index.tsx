@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +23,7 @@ export default function ModulesScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { status } = useAuth();
+  const router = useRouter();
 
   /** `null` — локальная база ещё не прочитана. */
   const [modules, setModules] = useState<Module[] | null>(null);
@@ -111,15 +112,14 @@ export default function ModulesScreen() {
                 : 'Потяните список вниз, чтобы обновить его с сервера.'}
             </Text>
             {isGuest && (
-              <Link href="/login" asChild>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.button,
-                    { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-                  ]}>
-                  <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
-                </Pressable>
-              </Link>
+              <Pressable
+                onPress={() => router.push('/login')}
+                style={({ pressed }) => [
+                  styles.button,
+                  { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+                ]}>
+                <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+              </Pressable>
             )}
           </View>
         )

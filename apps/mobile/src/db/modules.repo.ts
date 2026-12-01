@@ -41,11 +41,15 @@ function mapModuleRow(row: ModuleRow): Module {
   };
 }
 
-/** Список модулей из локальной базы — единственный источник для UI. */
+/**
+ * Список модулей из локальной базы — единственный источник для UI.
+ * Порядок совпадает с сервером (`module_updated_at DESC`): сначала самые
+ * свежие — только что созданные или недавно изменённые.
+ */
 export async function listModules(): Promise<Module[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<ModuleRow>(
-    `SELECT ${MODULE_COLUMNS} FROM module ORDER BY module_title COLLATE NOCASE, module_id`,
+    `SELECT ${MODULE_COLUMNS} FROM module ORDER BY module_updated_at DESC, module_id`,
   );
 
   return rows.map(mapModuleRow);
