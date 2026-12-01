@@ -12,6 +12,13 @@ const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://flashcards.ad
 const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
 
 /**
+ * Предельное время ожидания ответа. Без него «зависший» запрос (например, к
+ * недоступному адресу в эмуляторе) держал бы экран в состоянии загрузки
+ * бесконечно: fetch в React Native по умолчанию не имеет таймаута.
+ */
+const REQUEST_TIMEOUT_MS = 15_000;
+
+/**
  * Ошибка API. `status === 0` — сеть недоступна, ответа от сервера не было;
  * `status === 401` — сессию восстановить не удалось.
  */
@@ -98,14 +105,25 @@ async function send(path: string, options: RequestOptions, withAuth: boolean): P
     headers.Authorization = `Bearer ${accessToken}`;
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   try {
     return await fetch(`${API_BASE}${path}`, {
       method: options.method ?? (body === undefined ? 'GET' : 'POST'),
       headers,
       body,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    if (__DEV__) {
+      // Помогает понять, почему нет сети (таймаут, отмена, DNS) — только в dev.
+      console.warn('[http] request failed', `${API_BASE}${path}`, error);
+    }
+
     throw new ApiError(0, 'Нет соединения с сервером', null);
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

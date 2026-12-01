@@ -5,6 +5,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
 import { Avatar } from '@/src/components/Avatar';
+import { StudyTabBar } from '@/src/study/StudyTabBar';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -14,6 +15,7 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <StudyTabBar {...props} />}
       screenOptions={{
         tabBarActiveTintColor: colors.tint,
         tabBarInactiveTintColor: colors.tabIconDefault,
@@ -35,23 +37,20 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="reset"
-        options={{
-          title: 'Прогресс',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'arrow.counterclockwise', android: 'restart_alt', web: 'restart_alt' }}
-              tintColor={color}
-              size={26}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: 'Профиль',
           tabBarIcon: ({ color }) => <Avatar label={avatarLabel} tintColor={color} />,
+        }}
+      />
+      {/* Экран изучения живёт внутри вкладок, чтобы нижнее меню было видно всегда.
+          Кнопку вкладки скрываем стилем: `href: null` отключает навигацию на экран. */}
+      <Tabs.Screen
+        name="study/[moduleId]"
+        options={{
+          title: 'Изучение',
+          headerShown: false,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tabs>

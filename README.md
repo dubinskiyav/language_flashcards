@@ -136,8 +136,13 @@ npm run typecheck
 (аккаунты создаются в веб-версии). Access-токен хранится только в памяти,
 refresh — в `expo-secure-store`; при старте сессия восстанавливается через
 `POST /api/v1/auth/refresh`, на `401` клиент один раз обновляет пару токенов и
-повторяет запрос. Пока поддерживаются только модули — карточки и прогресс
-появятся позже. Подробности — [apps/mobile/README.md](apps/mobile/README.md).
+повторяет запрос. Тап по модулю открывает изучение карточек: свайп вправо —
+«изучена», влево — «не выучена», над карточкой счётчики «не изучено — осталось —
+изучено» (круг начинается с «не изучено = 0»), а в нижнем меню на этом экране
+появляются «Очистить прогресс» (только для открытого модуля, без подтверждения)
+и «Перечитать с сервера»: новые и изменённые на сервере карточки возвращаются
+в «Осталось», прогресс остальных не трогается.
+Подробности — [apps/mobile/README.md](apps/mobile/README.md).
 
 ## Миграции
 
@@ -271,33 +276,3 @@ docker compose up -d --force-recreate web
 APK собирается под все 4 ABI и весит ~95 МБ. Только под телефон (в разы меньше и
 быстрее) — `.\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a`.
 
-## Запуск локально 
-
-### API
-
-```powershell
-cd c:\lf\apps\api
-npm run start:dev
-```
-Ожидаемые строки в логе:
-
-```javascript
-[Nest] 10628  - 01.12.2026, 10:56:02     LOG [DatabaseService] Подключение к PostgreSQL установлено
-[Nest] 10628  - 01.12.2026, 10:56:02     LOG [NestApplication] Nest application successfully started +18ms
-[Nest] 10628  - 01.12.2026, 10:56:02     LOG [Bootstrap] API:      http://localhost:3000/api/v1
-[Nest] 10628  - 01.12.2026, 10:56:02     LOG [Bootstrap] Swagger:  http://localhost:3000/api/docs
-[Nest] 10628  - 01.12.2026, 10:56:02     LOG [Bootstrap] Health:   http://localhost:3000/api/v1/health
-```
-### запустить созданный AVD (`Medium_Phone_API_37.0`).
-
-Одна команда — новое окно PowerShell, не закрывать:
-
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone_API_37.0
-```
-
-Запуск Expo — одна команда, __новое__ окно PowerShell:
-
-```powershell
-cd c:\lf\apps\mobile; npx expo start --android
-```

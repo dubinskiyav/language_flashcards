@@ -1,7 +1,8 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   PanResponder,
   Pressable,
@@ -9,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -18,14 +20,17 @@ import { getModule } from '@/src/db/modules.repo';
 import {
   findCurrentCardId,
   loadModuleProgress,
+  resetModuleProgress,
   saveCardAnswer,
   setCurrentCard,
 } from '@/src/db/progress.repo';
 import { FlashCard } from '@/src/study/FlashCard';
+import { onStudyCardsRefreshRequested, onStudyProgressResetRequested } from '@/src/study/studyEvents';
 import { buildRound } from '@/src/study/queue';
 import { DEFAULT_STUDY_SETTINGS } from '@/src/study/settings';
+import { StudyCounters } from '@/src/study/StudyCounters';
 import { TrophyView } from '@/src/study/TrophyView';
-import { ensureCardsLoaded } from '@/src/sync/cards.sync';
+import { ensureCardsLoaded, refreshCardsFromServer } from '@/src/sync/cards.sync';
 import { describeError } from '@/src/utils/errors';
 
 /** Смещение, после которого жест считается свайпом. */
@@ -42,11 +47,13 @@ export default function StudyScreen() {
   const { status } = useAuth();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
+  const insets = useSafeAreaInsets();
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [title, setTitle] = useState<string | null>(null);
   const [cards, setCards] = useState<StoredCard[]>([]);
   const [learnedIds, setLearnedIds] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [unlearnedIds, setUnlearnedIds] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [queue, setQueue] = useState<StoredCard[]>([]);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -54,6 +61,51 @@ export default function StudyScreen() {
 
   const pan = useRef(new Animated.ValueXY()).current;
   const isSwipingRef = useRef(false);
+  /** «Перечитать с сервера» не должна запускаться дважды подряд. */
+  const isRefreshingRef = useRef(false);
+
+  /**
+   * Собирает состояние экрана из карточек, уже лежащих в SQLite, и сохранённого
+   * прогресса: круг, счётчики, текущая карточка.
+   */
+  const showCards = useCallback(async (targetModuleId: string, moduleCards: StoredCard[]) => {
+    if (moduleCards.length === 0) {
+      setCards([]);
+      setQueue([]);
+      setPhase('empty');
+      return;
+    }
+
+    const progress = await loadModuleProgress(targetModuleId);
+    const learned = new Set<string>();
+    const unlearned = new Set<string>();
+
+    for (const [cardId, state] of progress) {
+      if (state.isLearned) {
+        learned.add(cardId);
+        continue;
+      }
+
+      if (state.isUnlearned) {
+        unlearned.add(cardId);
+      }
+    }
+
+    const currentCardId = await findCurrentCardId(targetModuleId);
+    const round = buildRound(moduleCards, learned, DEFAULT_STUDY_SETTINGS.order, currentCardId);
+
+    setCards(moduleCards);
+    setLearnedIds(learned);
+    setUnlearnedIds(unlearned);
+    setQueue(round);
+    setIndex(0);
+    setFlipped(false);
+    setPhase(round.length === 0 ? 'finished' : 'study');
+
+    if (round.length > 0) {
+      await setCurrentCard(targetModuleId, round[0]!.id);
+    }
+  }, []);
 
   /**
    * Открытие модуля: карточки берём из SQLite, а если их там нет — один раз
@@ -88,34 +140,8 @@ export default function StudyScreen() {
       return;
     }
 
-    if (outcome.cards.length === 0) {
-      setPhase('empty');
-      return;
-    }
-
-    const progress = await loadModuleProgress(moduleId);
-    const learned = new Set<string>();
-
-    for (const [cardId, state] of progress) {
-      if (state.isLearned) {
-        learned.add(cardId);
-      }
-    }
-
-    const currentCardId = await findCurrentCardId(moduleId);
-    const round = buildRound(outcome.cards, learned, DEFAULT_STUDY_SETTINGS.order, currentCardId);
-
-    setCards(outcome.cards);
-    setLearnedIds(learned);
-    setQueue(round);
-    setIndex(0);
-    setFlipped(false);
-    setPhase(round.length === 0 ? 'finished' : 'study');
-
-    if (round.length > 0) {
-      await setCurrentCard(moduleId, round[0]!.id);
-    }
-  }, [moduleId]);
+    await showCards(moduleId, outcome.cards);
+  }, [moduleId, showCards]);
 
   useEffect(() => {
     if (status === 'guest') {
@@ -141,35 +167,43 @@ export default function StudyScreen() {
         return;
       }
 
-      const isLearned = direction === 'right';
+      const answer = direction === 'right' ? 'learned' : 'unlearned';
       const nextLearned = new Set(learnedIds);
+      const nextUnlearned = new Set(unlearnedIds);
 
-      if (isLearned) {
+      if (answer === 'learned') {
         nextLearned.add(card.id);
+        nextUnlearned.delete(card.id);
       } else {
         nextLearned.delete(card.id);
+        nextUnlearned.add(card.id);
       }
 
       let nextQueue = queue;
       let nextIndex = index + 1;
+      let startsNewRound = false;
 
-      // Круг закончился: следующий собирается только из невыученных.
+      // Круг закончился: следующий собирается только из невыученных, а счётчик
+      // «Не изучено» начинается заново с нуля — его цифры уходят в «Осталось».
       if (nextIndex >= queue.length) {
         nextQueue = buildRound(cards, nextLearned, DEFAULT_STUDY_SETTINGS.order, null);
         nextIndex = 0;
+        nextUnlearned.clear();
+        startsNewRound = true;
       }
 
       const nextCard = nextQueue[nextIndex] ?? null;
 
       setLearnedIds(nextLearned);
+      setUnlearnedIds(nextUnlearned);
       setQueue(nextQueue);
       setIndex(nextIndex);
       setFlipped(false);
       setPhase(nextCard === null ? 'finished' : 'study');
 
-      void saveCardAnswer(moduleId, card.id, isLearned, nextCard?.id ?? null);
+      void saveCardAnswer(moduleId, card.id, answer, nextCard?.id ?? null, startsNewRound);
     },
-    [cards, index, learnedIds, moduleId, queue],
+    [cards, index, learnedIds, moduleId, queue, unlearnedIds],
   );
 
   const swipe = useCallback(
@@ -238,12 +272,69 @@ export default function StudyScreen() {
     router.replace('/');
   }, [router]);
 
+  /** Кнопка «Очистить прогресс» в нижнем меню: сброс прогресса этого модуля. */
+  const resetProgress = useCallback(() => {
+    if (moduleId === undefined) {
+      return;
+    }
+
+    const clear = async () => {
+      try {
+        await resetModuleProgress(moduleId);
+        await load();
+      } catch {
+        Alert.alert('Ошибка', 'Не удалось очистить прогресс. Попробуйте ещё раз.');
+      }
+    };
+
+    void clear();
+  }, [load, moduleId]);
+
+  useEffect(() => onStudyProgressResetRequested(resetProgress), [resetProgress]);
+
+  /**
+   * Кнопка «Перечитать с сервера»: скачивает свежий снимок карточек модуля.
+   * Новые и изменённые карточки возвращаются в «Осталось», остальные карточки
+   * и их прогресс не меняются.
+   */
+  const refreshCards = useCallback(() => {
+    if (moduleId === undefined || status !== 'authenticated' || isRefreshingRef.current) {
+      return;
+    }
+
+    const run = async () => {
+      isRefreshingRef.current = true;
+
+      try {
+        const outcome = await refreshCardsFromServer(moduleId);
+
+        if (!outcome.ok) {
+          Alert.alert('Ошибка', describeError(outcome.error, 'Не удалось перечитать карточки'));
+          return;
+        }
+
+        await showCards(moduleId, outcome.cards);
+      } finally {
+        isRefreshingRef.current = false;
+      }
+    };
+
+    void run();
+  }, [moduleId, showCards, status]);
+
+  useEffect(() => onStudyCardsRefreshRequested(refreshCards), [refreshCards]);
+
   const card = queue[index] ?? null;
   // Считаем только карточки модуля: в прогрессе могли остаться удалённые.
   const learnedCount = cards.reduce(
     (count, item) => (learnedIds.has(item.id) ? count + 1 : count),
     0,
   );
+  const unlearnedCount = cards.reduce(
+    (count, item) => (unlearnedIds.has(item.id) ? count + 1 : count),
+    0,
+  );
+  const remainingCount = Math.max(cards.length - learnedCount - unlearnedCount, 0);
 
   const cardRotation = pan.x.interpolate({
     inputRange: [-SWIPE_DISTANCE, 0, SWIPE_DISTANCE],
@@ -269,10 +360,25 @@ export default function StudyScreen() {
     DEFAULT_STUDY_SETTINGS.side === 'ru' ? (card?.termEn ?? '') : (card?.termRu ?? '');
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title: title ?? 'Изучение' }} />
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View
+        style={[styles.header, { paddingTop: insets.top + 6, borderBottomColor: colors.border }]}>
+        <Pressable onPress={goBackToModules} hitSlop={10} style={styles.headerSide}>
+          <Text style={[styles.headerBack, { color: colors.tint }]}>‹ Модули</Text>
+        </Pressable>
 
-      {phase === 'loading' && <ActivityIndicator color={colors.tint} />}
+        <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.text }]}>
+          {title ?? 'Изучение'}
+        </Text>
+
+        <View style={styles.headerSide} />
+      </View>
+
+      {phase === 'loading' && (
+        <View style={styles.centered}>
+          <ActivityIndicator color={colors.tint} />
+        </View>
+      )}
 
       {phase === 'guest' && (
         <View style={styles.centered}>
@@ -316,14 +422,24 @@ export default function StudyScreen() {
       )}
 
       {phase === 'finished' && (
-        <TrophyView learned={learnedCount} total={cards.length} onDone={goBackToModules} />
+        <View style={styles.study}>
+          <StudyCounters
+            unlearned={unlearnedCount}
+            remaining={remainingCount}
+            learned={learnedCount}
+          />
+
+          <TrophyView learned={learnedCount} total={cards.length} onDone={goBackToModules} />
+        </View>
       )}
 
       {phase === 'study' && card !== null && (
         <View style={styles.study}>
-          <Text style={[styles.counter, { color: colors.muted }]}>
-            Изучено {learnedCount} из {cards.length}
-          </Text>
+          <StudyCounters
+            unlearned={unlearnedCount}
+            remaining={remainingCount}
+            learned={learnedCount}
+          />
 
           <View style={styles.deck}>
             <Animated.View
@@ -358,26 +474,40 @@ export default function StudyScreen() {
               <Text style={styles.badgeText}>НЕ ВЫУЧЕНА</Text>
             </Animated.View>
           </View>
-
-          <Text style={[styles.hint, { color: colors.muted }]}>
-            Тап — перевернуть. Свайп вправо — выучена, влево — не выучена.
-          </Text>
         </View>
       )}
     </View>
   );
 }
 
-
-
 const styles = StyleSheet.create({
-  container: {
+  screen: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headerSide: {
+    minWidth: 84,
+  },
+  headerBack: {
+    fontSize: 16,
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  centered: {
-    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 32,
   },
@@ -387,11 +517,7 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 24,
-  },
-  counter: {
-    fontSize: 14,
-    textAlign: 'center',
+    paddingBottom: 12,
   },
   deck: {
     flex: 1,
@@ -420,10 +546,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 13,
     fontWeight: '700',
-  },
-  hint: {
-    fontSize: 13,
-    textAlign: 'center',
   },
   title: {
     fontSize: 17,

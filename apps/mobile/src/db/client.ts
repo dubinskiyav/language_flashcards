@@ -50,6 +50,10 @@ const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS ix_card_progress_module_id
     ON card_progress (card_progress_module_id);
   `,
+  `
+  ALTER TABLE card_progress
+    ADD COLUMN card_progress_is_unlearned INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
