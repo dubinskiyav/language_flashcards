@@ -236,7 +236,7 @@ docker compose up -d --force-recreate
 ### API
 
 ```powershell
-cd c:\WORK\Programming\language_flashcards\apps\api
+cd c:\lf\apps\api
 npm run start:dev
 ```
 Ожидаемые строки в логе:
@@ -259,5 +259,5 @@ npm run start:dev
 Запуск Expo — одна команда, __новое__ окно PowerShell:
 
 ```powershell
-cd c:\WORK\Programming\language_flashcards\apps\mobile; npx expo start --android
+cd c:\lf\apps\mobile; npx expo start --android
 ```
