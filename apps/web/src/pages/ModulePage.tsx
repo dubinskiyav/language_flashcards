@@ -154,18 +154,6 @@ export function ModulePage() {
         <p className="module-description">{flashcardModule.description}</p>
       )}
 
-      {isOwner && (
-        <div className="form-panel">
-          <AddCardForm
-            pending={addMutation.isPending}
-            error={addMutation.error}
-            onAdd={async (input) => {
-              await addMutation.mutateAsync(input);
-            }}
-          />
-        </div>
-      )}
-
       {cardsQuery.isPending && <p className="muted">Загружаем карточки…</p>}
 
       {cardsQuery.isError && (
@@ -177,7 +165,7 @@ export function ModulePage() {
       {cardsQuery.isSuccess && cards.length === 0 && (
         <p className="muted">
           {isOwner
-            ? 'Карточек пока нет — добавьте первую формой выше.'
+            ? 'Карточек пока нет — добавьте первую формой ниже.'
             : 'В этом модуле пока нет карточек.'}
         </p>
       )}
@@ -285,6 +273,18 @@ export function ModulePage() {
         <p className="form-error" role="alert">
           {describeError(cardDeleteMutation.error, 'Не удалось удалить карточку')}
         </p>
+      )}
+
+      {isOwner && (
+        <div className="form-panel">
+          <AddCardForm
+            pending={addMutation.isPending}
+            error={addMutation.error}
+            onAdd={async (input) => {
+              await addMutation.mutateAsync(input);
+            }}
+          />
+        </div>
       )}
 
       {isOwner && (

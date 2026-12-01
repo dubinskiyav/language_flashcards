@@ -78,7 +78,9 @@ services:
       # Пусто — CORS разрешён для любых origin'ов. На сервере задать список через запятую.
       CORS_ORIGINS: ${CORS_ORIGINS:-}
     ports:
-      - "${API_PORT_EXTERNAL:-3000}:3000"
+      # API нужен только внутри сети backend: web проксирует /api/ через nginx.
+      # Наружу не публикуем — порт доступен лишь с самого сервера (для отладки).
+      - "127.0.0.1:${API_PORT_EXTERNAL:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
