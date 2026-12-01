@@ -127,6 +127,39 @@ docker compose run --rm migrate status  # что применено
 миграции не редактируются — изменения оформляются новым файлом с timestamp-именем.
 Подробности — в [language_flashcards_compose/README.md](language_flashcards_compose/README.md).
 
+## HTTPS и домен
+
+Сайт открывается по адресу **https://flashcards.adubinskiy.ru**. TLS терминирует
+контейнер `caddy` (образ `caddy:2-alpine`): он получает и продлевает сертификат
+Let's Encrypt, редиректит `http://` на `https://` и проксирует запросы в `web:80`.
+Конфигурация — `language_flashcards_compose/Caddyfile`, домен и почта — в
+`language_flashcards_compose/.env`:
+
+```dotenv
+APP_DOMAIN=flashcards.adubinskiy.ru
+ACME_EMAIL=admin@adubinskiy.ru
+```
+
+Условия для выпуска сертификата:
+
+- A-запись `flashcards.adubinskiy.ru` указывает на IP сервера
+  (`dig +short flashcards.adubinskiy.ru @8.8.8.8`);
+- на сервере открыты 80/tcp и 443/tcp (80 нужен Let's Encrypt для проверки);
+- 80/443 не заняты другим веб-сервером: `ss -ltnp | grep -E ':(80|443) '`.
+
+Проверка:
+
+```bash
+curl -sI http://flashcards.adubinskiy.ru | head -n 1    # 308 → https
+curl -sI https://flashcards.adubinskiy.ru | head -n 1   # 200
+docker compose logs -f caddy                            # certificate obtained successfully
+```
+
+Сертификаты хранятся в docker-томе `caddy_data`, продление автоматическое;
+подробности и действия при ошибках — в
+[language_flashcards_compose/README.md](language_flashcards_compose/README.md),
+раздел «HTTPS и домен».
+
 ## Обновление на сервере
 
 Пересобрать только API:

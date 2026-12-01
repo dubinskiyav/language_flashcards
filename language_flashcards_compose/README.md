@@ -1,13 +1,15 @@
 # language_flashcards_compose
 
 Docker Compose для проекта **Language Flashcards** (языковые карточки):
-PostgreSQL, API (NestJS), web (React + Vite за nginx) и утилита миграций dbmate.
+PostgreSQL, API (NestJS), web (React + Vite за nginx), HTTPS-вход Caddy
+и утилита миграций dbmate.
 
 ## Структура
 
 ```
 language_flashcards_compose/
-├─ docker-compose.yml          # сервисы (db, migrate, api, web)
+├─ docker-compose.yml          # сервисы (db, migrate, api, web, caddy)
+├─ Caddyfile                   # HTTPS: сертификат Let's Encrypt и проксирование на web
 ├─ .env.example                # шаблон переменных окружения
 ├─ db/
 │  └─ postgresql.conf.example  # шаблон конфигурации PostgreSQL
@@ -37,13 +39,21 @@ cp db/postgresql.conf.example db/postgresql.conf
    - `JWT_SECRET` — в шаблоне уже лежит готовое случайное значение, так что
      API запустится и без правок. На сервере его лучше заменить своим:
      `sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env`
-     (подробности — в разделе «API»).
+     (подробности — в разделе «API»);
+   - `APP_DOMAIN` и `ACME_EMAIL` — домен для HTTPS и почта для Let's Encrypt
+     (подробности — в разделе «HTTPS и домен»). В шаблоне уже подставлены
+     `flashcards.adubinskiy.ru` и `admin@adubinskiy.ru` — если домен другой,
+     поменяйте оба значения.
 
-3. Поднять БД:
+3. Поднять БД и сайт:
 
 ```bash
 docker compose up -d
 ```
+
+Caddy при первом запуске попросит сертификат у Let's Encrypt. Это получится
+только если A-запись `APP_DOMAIN` уже указывает на сервер, а порты 80 и 443
+открыты (раздел «HTTPS и домен»).
 
 ## Проверка
 
@@ -245,16 +255,19 @@ JWT_SECRET=<значение из apps/api/.env.example>
 ## Web
 
 Сервис `web` собирается из `../apps/web` в два этапа: `node:24-alpine` собирает
-статику (`vite build`), `nginx:alpine` её раздаёт. Наружу — `${WEB_PORT_EXTERNAL}`
-(по умолчанию 80), внутри сети `backend` — имя `web`.
+статику (`vite build`), `nginx:alpine` её раздаёт. Внутри сети `backend` — имя
+`web`. На хост порт публикуется только на `127.0.0.1`
+(`127.0.0.1:${WEB_PORT_EXTERNAL}:80`, по умолчанию 8080) — это порт для отладки.
+Сайт наружу отдаёт `caddy` на 80/443 (раздел «HTTPS и домен»).
 
 Сборка и перезапуск — команды в корневом [README.md](../README.md).
 
 Проверка живости и доступность сайта:
 
 ```bash
-curl -s http://localhost:80/healthz          # ok
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:80/
+curl -s http://localhost:8080/healthz          # ok
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+curl -sI https://flashcards.adubinskiy.ru/ | head -n 1    # 200 — сайт по HTTPS
 ```
 
 Особенности:
@@ -267,7 +280,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:80/
 
 Переменные в `.env`:
 
-- `WEB_PORT_EXTERNAL` — порт на хосте, по умолчанию 80.
+- `WEB_PORT_EXTERNAL` — порт на `127.0.0.1` для отладки, по умолчанию 8080.
+  Наружу он не открывается: снаружи сайт доступен только через Caddy.
 
 ### Разработка web без Docker
 
@@ -283,6 +297,62 @@ Dev-сервер сам проксирует `/api` на `http://localhost:3000`
 (`vite.config.ts`), поэтому фронт всегда обращается к относительным путям.
 
 Проверки (`typecheck`, `build`) — в корневом [README.md](../README.md).
+
+## HTTPS и домен
+
+TLS терминирует сервис `caddy` (образ `caddy:2-alpine`). Он получает сертификат
+Let's Encrypt для `APP_DOMAIN`, сам его продлевает, редиректит `http://` на
+`https://` и проксирует запросы в `web:80`. Конфигурация — в `Caddyfile`,
+домен и почта — в `.env`.
+
+Что нужно один раз:
+
+1. A-запись `APP_DOMAIN` → IP сервера. Для `flashcards.adubinskiy.ru` в панели
+   Beget: домен `adubinskiy.ru` → «Редактировать DNS» → «Быстрое добавление»:
+   Name `flashcards`, Type `A`, Address IPv4 — IP сервера. Проверка:
+
+   ```bash
+   dig +short flashcards.adubinskiy.ru @8.8.8.8       # Windows: Resolve-DnsName
+   ```
+
+2. Открыть на сервере 80/tcp и 443/tcp (и 443/udp для HTTP/3). Порт 80 нужен
+   Let's Encrypt для проверки домена.
+3. В `.env` задать `APP_DOMAIN` и `ACME_EMAIL`.
+4. `docker compose up -d` — появится контейнер `caddy`.
+
+Проверка:
+
+```bash
+curl -sI http://flashcards.adubinskiy.ru | head -n 1    # 308 → https://...
+curl -sI https://flashcards.adubinskiy.ru | head -n 1   # 200
+docker compose logs -f caddy                            # certificate obtained successfully
+```
+
+Если сертификат не выпускается:
+
+- `docker compose logs caddy` — там причина (таймаут ACME-проверки, неверная
+  A-запись, занятый 80/443);
+- убедитесь, что публичный DNS отдаёт IP сервера, а порт 80 свободен
+  (`ss -ltnp | grep ':80 '`);
+- Caddy повторяет попытки сам, но у Let's Encrypt есть лимит неудачных выпусков
+  (5 в час на домен) — не перезапускайте контейнер десятки раз подряд.
+
+Сертификаты лежат в томе `caddy_data`: пересоздание контейнера и перезагрузка
+сервера их не теряют, продление идёт автоматически. Посмотреть:
+
+```bash
+docker compose exec caddy ls /data/caddy/certificates
+```
+
+Принудительно перевыпустить (например, сменили домен):
+
+```bash
+docker compose down
+docker volume rm ${PROJECT_NAME:-language_flashcards}_caddy_data
+docker compose up -d
+```
+
+`Caddyfile` смонтирован только на чтение; после его правки: `docker compose restart caddy`.
 
 ## Остановка
 
@@ -338,6 +408,7 @@ cat backup_2026-11-30.sql | docker compose exec -T db psql -U "$DB_USER" -d "$DB
 ```bash
 docker compose logs -f api
 docker compose logs -f web
+docker compose logs -f caddy    # выпуск/продление сертификатов, ошибки ACME
 ```
 
 Смена `JWT_SECRET` разлогинивает всех: ранее выданные access-токены перестают

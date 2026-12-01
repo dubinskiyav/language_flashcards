@@ -1,0 +1,34 @@
+# Caddyfile
+# HTTPS-вход сайта: Caddy сам получает и продлевает сертификат Let's Encrypt,
+# редиректит http:// на https:// и проксирует запросы в контейнер web (nginx).
+#
+# APP_DOMAIN и ACME_EMAIL приходят из .env (см. docker-compose.yml, сервис caddy).
+# Правки этого файла применяются перезапуском: docker compose restart caddy
+
+# Глобальные настройки
+{
+	# Почта для Let's Encrypt: сюда придут уведомления об истечении сертификата
+	email {$ACME_EMAIL}
+}
+
+# Сайт. Для одного домена Caddy автоматически:
+#  - выпускает сертификат через ACME (проверка по портам 80/443);
+#  - включает редирект с http на https;
+#  - хранит сертификаты в томе caddy_data, поэтому перезапуски их не теряют.
+{$APP_DOMAIN} {
+	# Сжатие ответов (zstd/brotli там, где браузер умеет, иначе gzip).
+	# Статику nginx из web тоже отдаёт сжатой — здесь на случай прямых ответов.
+	encode zstd gzip
+
+	# Всё остальное — в web:80. nginx внутри уже сам раздаёт SPA и проксирует
+	# /api/ на api:3000, так что отдельных правил для API не нужно.
+	reverse_proxy web:80
+
+	# Заголовки безопасности. HSTS сообщает браузеру «по этому домену только https»;
+	# начинать с небольшого max-age безопасно, позже можно поднять до 31536000.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}

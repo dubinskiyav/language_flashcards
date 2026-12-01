@@ -100,7 +100,9 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
     ports:
-      - "${WEB_PORT_EXTERNAL:-80}:80"
+      # Сайт наружу отдаёт caddy на 80/443, а web слушает только localhost — это
+      # порт для отладки в обход HTTPS: curl http://127.0.0.1:8080/healthz
+      - "127.0.0.1:${WEB_PORT_EXTERNAL:-8080}:80"
     depends_on:
       api:
         condition: service_started
@@ -114,6 +116,39 @@ services:
       retries: 5
       start_period: 5s
 
+# --- HTTPS-вход -------------------------------------------------------------
+# Caddy: получает сертификат Let's Encrypt для APP_DOMAIN, редиректит http → https
+# и проксирует запросы в web. Занимает 80/443, поэтому web публикуется только
+# на 127.0.0.1 (см. выше).
+# Требования: A-запись APP_DOMAIN указывает на этот сервер, порты 80 и 443 открыты.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Задайте APP_DOMAIN в .env (например, flashcards.adubinskiy.ru)}
+      ACME_EMAIL: ${ACME_EMAIL:?Задайте ACME_EMAIL в .env (почта для Let's Encrypt)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Сертификаты и состояние Caddy — в томах, иначе при пересоздании контейнера
+      # сертификат запрашивался бы заново и упирался в лимиты Let's Encrypt.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_started
+    networks:
+      - backend
+    restart: unless-stopped
+
 networks:
   backend:
     driver: bridge
+
+volumes:
+  # Сертификаты Let's Encrypt (переживают пересоздание контейнера и перезагрузку)
+  caddy_data:
+  # Служебное состояние Caddy (автосохранённый конфиг из API)
+  caddy_config:
