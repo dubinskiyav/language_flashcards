@@ -10,6 +10,8 @@ RUN npm ci --no-audit --no-fund
 
 COPY apps/web/tsconfig.json apps/web/tsconfig.node.json apps/web/vite.config.ts apps/web/index.html ./
 COPY apps/web/src ./src
+# Без этого Vite не видит public/ и в dist не попадают favicon/apple-touch-icon.
+COPY apps/web/public ./public
 RUN npm run build
 
 # --- раздача статики и прокси на API ----------------------------------------
