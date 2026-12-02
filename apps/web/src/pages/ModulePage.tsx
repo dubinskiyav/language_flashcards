@@ -179,7 +179,6 @@ export function ModulePage() {
                   <textarea
                     value={draftRu}
                     onChange={(event) => setDraftRu(event.target.value)}
-                    maxLength={200}
                     rows={2}
                     aria-label="Термин по-русски"
                     autoFocus
@@ -188,7 +187,6 @@ export function ModulePage() {
                   <textarea
                     value={draftEn}
                     onChange={(event) => setDraftEn(event.target.value)}
-                    maxLength={200}
                     rows={2}
                     aria-label="Термин по-английски"
                     required
@@ -365,7 +363,6 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
           <textarea
             value={termRu}
             onChange={(event) => setTermRu(event.target.value)}
-            maxLength={200}
             rows={2}
             required
           />
@@ -375,7 +372,6 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
           <textarea
             value={termEn}
             onChange={(event) => setTermEn(event.target.value)}
-            maxLength={200}
             rows={2}
             required
           />
