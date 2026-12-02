@@ -25,6 +25,7 @@ import {
   setCurrentCard,
 } from '@/src/db/progress.repo';
 import { FlashCard } from '@/src/study/FlashCard';
+import type { FlashCardHandle } from '@/src/study/FlashCard';
 import { onStudyCardsRefreshRequested, onStudyProgressResetRequested } from '@/src/study/studyEvents';
 import { buildRound } from '@/src/study/queue';
 import { DEFAULT_STUDY_SETTINGS } from '@/src/study/settings';
@@ -58,11 +59,20 @@ export default function StudyScreen() {
   const [queue, setQueue] = useState<StoredCard[]>([]);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  /** Меняется на каждой новой карточке: пересоздаёт FlashCard и сбрасывает её скролл. */
+  const [viewKey, setViewKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const pan = useRef(new Animated.ValueXY()).current;
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
   const isRefreshingRef = useRef(false);
+
+  /** Прокрутка текста активной стороны: экран двигает её жестами, без ScrollView. */
+  const cardRef = useRef<FlashCardHandle>(null);
+  /** Текущий жест прокручивает текст, а не свайпает карточку. */
+  const scrollModeRef = useRef(false);
+  /** Смещение пальца на прошлом событии — чтобы считать приращение прокрутки. */
+  const lastDyRef = useRef(0);
 
   /**
    * Собирает состояние экрана из карточек, уже лежащих в SQLite, и сохранённого
@@ -94,6 +104,7 @@ export default function StudyScreen() {
     const currentCardId = await findCurrentCardId(targetModuleId);
     const round = buildRound(moduleCards, learned, DEFAULT_STUDY_SETTINGS.order, currentCardId);
 
+    setViewKey((value) => value + 1);
     setCards(moduleCards);
     setLearnedIds(learned);
     setUnlearnedIds(unlearned);
@@ -194,6 +205,7 @@ export default function StudyScreen() {
 
       const nextCard = nextQueue[nextIndex] ?? null;
 
+      setViewKey((value) => value + 1);
       setLearnedIds(nextLearned);
       setUnlearnedIds(nextUnlearned);
       setQueue(nextQueue);
@@ -220,10 +232,28 @@ export default function StudyScreen() {
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) =>
           Math.abs(gesture.dy) > 8 || Math.abs(gesture.dx) > 8,
+        onPanResponderGrant: (_event, gesture) => {
+          // Жест листает текст, только если в эту сторону есть что прокручивать;
+          // у края текста тот же жест становится свайпом-ответом.
+          scrollModeRef.current = cardRef.current?.canScroll(gesture.dy) ?? false;
+          lastDyRef.current = gesture.dy;
+        },
         onPanResponderMove: (_event, gesture) => {
+          if (scrollModeRef.current) {
+            cardRef.current?.scrollBy(gesture.dy - lastDyRef.current);
+            lastDyRef.current = gesture.dy;
+            return;
+          }
+
           pan.setValue({ x: gesture.dx * 0.15, y: gesture.dy });
         },
         onPanResponderRelease: (_event, gesture) => {
+          if (scrollModeRef.current) {
+            scrollModeRef.current = false;
+            cardRef.current?.endScroll(gesture.vy);
+            return;
+          }
+
           if (gesture.dy < -SWIPE_THRESHOLD) {
             swipe('up');
             return;
@@ -240,7 +270,13 @@ export default function StudyScreen() {
             useNativeDriver: true,
           }).start();
         },
-        onPanResponderTerminate: () => {
+        onPanResponderTerminate: (_event, gesture) => {
+          if (scrollModeRef.current) {
+            scrollModeRef.current = false;
+            cardRef.current?.endScroll(gesture.vy);
+            return;
+          }
+
           Animated.spring(pan, {
             toValue: { x: 0, y: 0 },
             friction: 6,
@@ -434,6 +470,8 @@ export default function StudyScreen() {
                 },
               ]}>
               <FlashCard
+                key={`${card.id}-${viewKey}`}
+                ref={cardRef}
                 front={frontTerm}
                 back={backTerm}
                 flipped={flipped}
