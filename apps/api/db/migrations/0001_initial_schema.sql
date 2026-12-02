@@ -15,18 +15,21 @@ SET search_path = main, public;
 CREATE TABLE student (
     student_id            UUID        NOT NULL DEFAULT gen_random_uuid(),
     student_login         TEXT        NOT NULL,
+    student_email         TEXT        NOT NULL,
     student_password_hash TEXT        NOT NULL,
     student_nickname      TEXT,
     student_extra_data    BYTEA,
     student_created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     student_updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT student_pk PRIMARY KEY (student_id),
-    CONSTRAINT student_login_uq UNIQUE (student_login)
+    CONSTRAINT student_login_uq UNIQUE (student_login),
+    CONSTRAINT student_email_uq UNIQUE (student_email)
 );
 
 COMMENT ON TABLE student IS 'Пользователи (студенты)';
 COMMENT ON COLUMN student.student_id IS 'Первичный ключ';
 COMMENT ON COLUMN student.student_login IS 'Логин, уникальный, регистрозависимый';
+COMMENT ON COLUMN student.student_email IS 'Email, уникальный';
 COMMENT ON COLUMN student.student_password_hash IS 'Хэш пароля (argon2id)';
 COMMENT ON COLUMN student.student_nickname IS 'Ник';
 COMMENT ON COLUMN student.student_extra_data IS 'Произвольные данные';
