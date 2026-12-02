@@ -15,6 +15,9 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      // Системная кнопка «назад» возвращает на ту вкладку, откуда пришли
+      // (например, из «Помощи» — на экран изучения), а не на первую вкладку.
+      backBehavior="history"
       tabBar={(props) => <StudyTabBar {...props} />}
       screenOptions={{
         tabBarActiveTintColor: colors.tint,

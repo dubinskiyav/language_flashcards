@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
+import { Toast } from '@/src/components/Toast';
+import type { ToastHandle } from '@/src/components/Toast';
 import type { StoredCard } from '@/src/db/cards.repo';
 import { getModule } from '@/src/db/modules.repo';
 import {
@@ -64,6 +66,8 @@ export default function StudyScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const pan = useRef(new Animated.ValueXY()).current;
+  /** Подтверждения действий («Карточки обновлены»). */
+  const toastRef = useRef<ToastHandle>(null);
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
   const isRefreshingRef = useRef(false);
 
@@ -325,7 +329,8 @@ export default function StudyScreen() {
   /**
    * Кнопка «Перечитать с сервера»: скачивает свежий снимок карточек модуля.
    * Новые и изменённые карточки возвращаются в «Осталось», остальные карточки
-   * и их прогресс не меняются.
+   * и их прогресс не меняются. Об успехе сообщаем тостом — иначе экран внешне
+   * не меняется, и нажатие выглядит как «ничего не произошло».
    */
   const refreshCards = useCallback(() => {
     if (moduleId === undefined || status !== 'authenticated' || isRefreshingRef.current) {
@@ -344,6 +349,9 @@ export default function StudyScreen() {
         }
 
         await showCards(moduleId, outcome.cards);
+        toastRef.current?.show('Карточки пересчитаны с сервера');
+      } catch (error) {
+        Alert.alert('Ошибка', describeError(error, 'Не удалось перечитать карточки'));
       } finally {
         isRefreshingRef.current = false;
       }
@@ -388,15 +396,9 @@ export default function StudyScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View
         style={[styles.header, { paddingTop: insets.top + 6, borderBottomColor: colors.border }]}>
-        <Pressable onPress={goBackToModules} hitSlop={10} style={styles.headerSide}>
-          <Text style={[styles.headerBack, { color: colors.tint }]}>‹ Модули</Text>
-        </Pressable>
-
         <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.text }]}>
           {title ?? 'Изучение'}
         </Text>
-
-        <View style={styles.headerSide} />
       </View>
 
       {phase === 'loading' && (
@@ -505,6 +507,8 @@ export default function StudyScreen() {
           </View>
         </View>
       )}
+
+      <Toast ref={toastRef} />
     </View>
   );
 }
@@ -514,21 +518,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
     paddingHorizontal: 12,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerSide: {
-    minWidth: 84,
-  },
-  headerBack: {
-    fontSize: 16,
-  },
   headerTitle: {
-    flex: 1,
     fontSize: 17,
     fontWeight: '600',
     textAlign: 'center',
