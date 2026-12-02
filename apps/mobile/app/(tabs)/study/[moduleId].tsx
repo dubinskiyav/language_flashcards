@@ -33,13 +33,14 @@ import { TrophyView } from '@/src/study/TrophyView';
 import { ensureCardsLoaded, refreshCardsFromServer } from '@/src/sync/cards.sync';
 import { describeError } from '@/src/utils/errors';
 
-/** Смещение, после которого жест считается свайпом. */
+/** Смещение по вертикали, после которого жест считается свайпом. */
 const SWIPE_THRESHOLD = 90;
-/** Куда уезжает карточка при свайпе. */
-const SWIPE_DISTANCE = 520;
 
 /** `loading` — читаем карточки, `study` — показываем карточку, `finished` — кубок. */
 type Phase = 'loading' | 'guest' | 'error' | 'empty' | 'study' | 'finished';
+
+/** Направление свайпа: вверх — выучил, вниз — не выучил. */
+type SwipeDirection = 'up' | 'down';
 
 export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
@@ -60,7 +61,6 @@ export default function StudyScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const pan = useRef(new Animated.ValueXY()).current;
-  const isSwipingRef = useRef(false);
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
   const isRefreshingRef = useRef(false);
 
@@ -156,7 +156,7 @@ export default function StudyScreen() {
 
   /** Записывает ответ и переходит к следующей карточке или к новому кругу. */
   const finishSwipe = useCallback(
-    (direction: 'left' | 'right') => {
+    (direction: SwipeDirection) => {
       if (moduleId === undefined) {
         return;
       }
@@ -167,7 +167,7 @@ export default function StudyScreen() {
         return;
       }
 
-      const answer = direction === 'right' ? 'learned' : 'unlearned';
+      const answer = direction === 'up' ? 'learned' : 'unlearned';
       const nextLearned = new Set(learnedIds);
       const nextUnlearned = new Set(unlearnedIds);
 
@@ -206,23 +206,11 @@ export default function StudyScreen() {
     [cards, index, learnedIds, moduleId, queue, unlearnedIds],
   );
 
+  /** Свайп: карточка исчезает сразу, без анимации улёта. */
   const swipe = useCallback(
-    (direction: 'left' | 'right') => {
-      if (isSwipingRef.current) {
-        return;
-      }
-
-      isSwipingRef.current = true;
-
-      Animated.timing(pan, {
-        toValue: { x: direction === 'right' ? SWIPE_DISTANCE : -SWIPE_DISTANCE, y: 0 },
-        duration: 200,
-        useNativeDriver: true,
-      }).start(() => {
-        pan.setValue({ x: 0, y: 0 });
-        isSwipingRef.current = false;
-        finishSwipe(direction);
-      });
+    (direction: SwipeDirection) => {
+      pan.setValue({ x: 0, y: 0 });
+      finishSwipe(direction);
     },
     [finishSwipe, pan],
   );
@@ -231,18 +219,18 @@ export default function StudyScreen() {
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) =>
-          Math.abs(gesture.dx) > 8 || Math.abs(gesture.dy) > 8,
+          Math.abs(gesture.dy) > 8 || Math.abs(gesture.dx) > 8,
         onPanResponderMove: (_event, gesture) => {
-          pan.setValue({ x: gesture.dx, y: gesture.dy * 0.15 });
+          pan.setValue({ x: gesture.dx * 0.15, y: gesture.dy });
         },
         onPanResponderRelease: (_event, gesture) => {
-          if (gesture.dx > SWIPE_THRESHOLD) {
-            swipe('right');
+          if (gesture.dy < -SWIPE_THRESHOLD) {
+            swipe('up');
             return;
           }
 
-          if (gesture.dx < -SWIPE_THRESHOLD) {
-            swipe('left');
+          if (gesture.dy > SWIPE_THRESHOLD) {
+            swipe('down');
             return;
           }
 
@@ -336,21 +324,16 @@ export default function StudyScreen() {
   );
   const remainingCount = Math.max(cards.length - learnedCount - unlearnedCount, 0);
 
-  const cardRotation = pan.x.interpolate({
-    inputRange: [-SWIPE_DISTANCE, 0, SWIPE_DISTANCE],
-    outputRange: ['-12deg', '0deg', '12deg'],
-    extrapolate: 'clamp',
-  });
-
-  const learnedOpacity = pan.x.interpolate({
-    inputRange: [0, SWIPE_THRESHOLD],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-
-  const unlearnedOpacity = pan.x.interpolate({
+  // Подсказки появляются по мере свайпа: вверх — «выучена», вниз — «не выучена».
+  const learnedOpacity = pan.y.interpolate({
     inputRange: [-SWIPE_THRESHOLD, 0],
     outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
+  const unlearnedOpacity = pan.y.interpolate({
+    inputRange: [0, SWIPE_THRESHOLD],
+    outputRange: [0, 1],
     extrapolate: 'clamp',
   });
 
@@ -447,11 +430,7 @@ export default function StudyScreen() {
               style={[
                 styles.swipeArea,
                 {
-                  transform: [
-                    { translateX: pan.x },
-                    { translateY: pan.y },
-                    { rotate: cardRotation },
-                  ],
+                  transform: [{ translateX: pan.x }, { translateY: pan.y }],
                 },
               ]}>
               <FlashCard
@@ -464,14 +443,18 @@ export default function StudyScreen() {
 
             <Animated.View
               pointerEvents="none"
-              style={[styles.badge, styles.badgeLearned, { opacity: learnedOpacity }]}>
-              <Text style={styles.badgeText}>ВЫУЧЕНА</Text>
+              style={[styles.badgeRow, styles.badgeRowTop, { opacity: learnedOpacity }]}>
+              <View style={[styles.badge, styles.badgeLearned]}>
+                <Text style={styles.badgeText}>ВЫУЧЕНА</Text>
+              </View>
             </Animated.View>
 
             <Animated.View
               pointerEvents="none"
-              style={[styles.badge, styles.badgeUnlearned, { opacity: unlearnedOpacity }]}>
-              <Text style={styles.badgeText}>НЕ ВЫУЧЕНА</Text>
+              style={[styles.badgeRow, styles.badgeRowBottom, { opacity: unlearnedOpacity }]}>
+              <View style={[styles.badge, styles.badgeUnlearned]}>
+                <Text style={styles.badgeText}>НЕ ВЫУЧЕНА</Text>
+              </View>
             </Animated.View>
           </View>
         </View>
@@ -527,19 +510,27 @@ const styles = StyleSheet.create({
   swipeArea: {
     width: '100%',
   },
-  badge: {
+  badgeRow: {
     position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  badgeRowTop: {
     top: 16,
+  },
+  badgeRowBottom: {
+    bottom: 16,
+  },
+  badge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
   badgeLearned: {
-    right: 16,
     backgroundColor: '#34c759',
   },
   badgeUnlearned: {
-    left: 16,
     backgroundColor: '#ff3b30',
   },
   badgeText: {
