@@ -218,7 +218,7 @@ export default function StudyScreen() {
     [cards, index, learnedIds, moduleId, queue, unlearnedIds],
   );
 
-  /** Свайп: карточка исчезает сразу, без анимации улёта. */
+  /** Ответ на карточку свайпом или нажатием на счётчик: без анимации улёта. */
   const swipe = useCallback(
     (direction: SwipeDirection) => {
       pan.setValue({ x: 0, y: 0 });
@@ -464,6 +464,8 @@ export default function StudyScreen() {
             unlearned={unlearnedCount}
             remaining={remainingCount}
             learned={learnedCount}
+            onUnlearnedPress={() => swipe('down')}
+            onLearnedPress={() => swipe('up')}
           />
 
           <View style={styles.deck}>

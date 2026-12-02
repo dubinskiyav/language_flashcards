@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -14,28 +14,78 @@ interface StudyCountersProps {
   remaining: number;
   /** Сколько карточек изучено. */
   learned: number;
+  /** Нажатие на «Не изучено»: то же, что свайп вниз. */
+  onUnlearnedPress?: () => void;
+  /** Нажатие на «Изучено»: то же, что свайп вверх. */
+  onLearnedPress?: () => void;
+}
+
+interface CounterProps {
+  value: number;
+  label: string;
+  color: string;
+  /** Подпись для скринридера у нажимаемого счётчика. */
+  accessibilityLabel?: string;
+  /** Без обработчика счётчик остаётся обычной цифрой (например, «Осталось»). */
+  onPress?: () => void;
+}
+
+/** Один счётчик: цифра и подпись, при нажатии — кнопка с ответом. */
+function Counter({ value, label, color, accessibilityLabel, onPress }: CounterProps) {
+  const colors = Colors[useColorScheme()];
+
+  const content = (
+    <>
+      <Text style={[styles.value, { color }]}>{value}</Text>
+      <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
+    </>
+  );
+
+  if (onPress === undefined) {
+    return <View style={styles.item}>{content}</View>;
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.item, { opacity: pressed ? 0.5 : 1 }]}>
+      {content}
+    </Pressable>
+  );
 }
 
 /** Верхняя строка модуля: «Не изучено — Осталось — Изучено». */
-export function StudyCounters({ unlearned, remaining, learned }: StudyCountersProps) {
+export function StudyCounters({
+  unlearned,
+  remaining,
+  learned,
+  onUnlearnedPress,
+  onLearnedPress,
+}: StudyCountersProps) {
   const colors = Colors[useColorScheme()];
 
   return (
     <View style={styles.row}>
-      <View style={styles.item}>
-        <Text style={[styles.value, { color: UNLEARNED_COLOR }]}>{unlearned}</Text>
-        <Text style={[styles.label, { color: colors.muted }]}>Не изучено</Text>
-      </View>
+      <Counter
+        value={unlearned}
+        label="Не изучено"
+        color={UNLEARNED_COLOR}
+        accessibilityLabel="Не изучено, отметить карточку как невыученную"
+        onPress={onUnlearnedPress}
+      />
 
-      <View style={styles.item}>
-        <Text style={[styles.value, { color: colors.text }]}>{remaining}</Text>
-        <Text style={[styles.label, { color: colors.muted }]}>Осталось</Text>
-      </View>
+      <Counter value={remaining} label="Осталось" color={colors.text} />
 
-      <View style={styles.item}>
-        <Text style={[styles.value, { color: LEARNED_COLOR }]}>{learned}</Text>
-        <Text style={[styles.label, { color: colors.muted }]}>Изучено</Text>
-      </View>
+      <Counter
+        value={learned}
+        label="Изучено"
+        color={LEARNED_COLOR}
+        accessibilityLabel="Изучено, отметить карточку как выученную"
+        onPress={onLearnedPress}
+      />
     </View>
   );
 }
