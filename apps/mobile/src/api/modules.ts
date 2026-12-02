@@ -1,7 +1,7 @@
 import { apiRequest } from './http';
 import type { Module } from './types';
 
-/** Свои модули и публичные модули других студентов (свежие сверху). */
+/** Модули текущего студента (свежие сверху); чужие не возвращаются. */
 export function fetchModules(): Promise<Module[]> {
   return apiRequest<Module[]>('/modules');
 }

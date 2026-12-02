@@ -25,9 +25,9 @@ export class ModuleService {
     try {
       const result = await this.database.query<ModuleRow>(
         `INSERT INTO module (module_student_id, module_title, module_description, module_is_public)
-         VALUES ($1, $2, $3, $4)
+         VALUES ($1, $2, $3, false)
          RETURNING ${MODULE_COLUMNS}, 0 AS card_count`,
-        [studentId, dto.title, dto.description ?? null, dto.isPublic ?? false],
+        [studentId, dto.title, dto.description ?? null],
       );
 
       return mapModuleRow(result.rows[0]!, studentId);
@@ -40,12 +40,16 @@ export class ModuleService {
     }
   }
 
-  /** Свои модули + чужие публичные; новые изменения — выше. */
+  /**
+   * Модули студента: чужие не показываются вообще, флаг `module_is_public`
+   * пока не используется (когда появится общий каталог — здесь вернётся
+   * условие `OR m.module_is_public`). Новые изменения — выше.
+   */
   async list(studentId: string): Promise<ModuleDto[]> {
     const result = await this.database.query<ModuleRow>(
       `SELECT ${MODULE_VIEW_COLUMNS_M}
          FROM module m
-        WHERE m.module_student_id = $1 OR m.module_is_public
+        WHERE m.module_student_id = $1
         ORDER BY m.module_updated_at DESC, m.module_id`,
       [studentId],
     );
@@ -53,20 +57,20 @@ export class ModuleService {
     return result.rows.map((row) => mapModuleRow(row, studentId));
   }
 
-  async findVisible(moduleId: string, studentId: string): Promise<ModuleDto> {
-    return mapModuleRow(await this.requireVisibleRow(moduleId, studentId), studentId);
+  async findOwned(moduleId: string, studentId: string): Promise<ModuleDto> {
+    return mapModuleRow(await this.requireOwnedRow(moduleId, studentId), studentId);
   }
 
   /**
-   * Строка модуля, доступного студенту (свой или публичный).
-   * @throws NotFoundException если модуля нет или он чужой и приватный
+   * Строка модуля студента. Чужой модуль неотличим от несуществующего.
+   * @throws NotFoundException если модуля нет или он принадлежит другому студенту
    */
-  async requireVisibleRow(moduleId: string, studentId: string): Promise<ModuleRow> {
+  async requireOwnedRow(moduleId: string, studentId: string): Promise<ModuleRow> {
     const result = await this.database.query<ModuleRow>(
       `SELECT ${MODULE_VIEW_COLUMNS_M}
          FROM module m
         WHERE m.module_id = $1
-          AND (m.module_student_id = $2 OR m.module_is_public)`,
+          AND m.module_student_id = $2`,
       [moduleId, studentId],
     );
     const row = result.rows[0];
@@ -92,7 +96,6 @@ export class ModuleService {
                     WHEN $4::boolean THEN $5::text
                     ELSE module_description
                   END,
-                  module_is_public = COALESCE($6::boolean, module_is_public),
                   module_updated_at = now()
             WHERE module_id = $1
               AND module_student_id = $2
@@ -108,7 +111,6 @@ export class ModuleService {
           dto.title ?? null,
           descriptionProvided,
           dto.description ?? null,
-          dto.isPublic ?? null,
         ],
       );
       const row = result.rows[0];

@@ -26,7 +26,7 @@ export class SyncController {
   @ApiOperation({ summary: 'Полный список модулей для офлайн-синхронизации' })
   @ApiOkResponse({
     type: SyncModulesDto,
-    description: 'Свои модули и публичные модули других студентов',
+    description: 'Модули текущего студента (свежие сверху)',
   })
   modules(@CurrentStudent() student: AuthenticatedStudent): Promise<SyncModulesDto> {
     return this.sync.modules(student.studentId);

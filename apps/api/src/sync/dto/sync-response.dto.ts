@@ -14,7 +14,7 @@ export class SyncModulesDto {
 
   @ApiProperty({
     type: [ModuleDto],
-    description: 'Свои модули и публичные модули других студентов',
+    description: 'Модули текущего студента (свежие сверху)',
   })
   modules!: ModuleDto[];
 }

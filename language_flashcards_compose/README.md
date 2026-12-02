@@ -277,9 +277,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/students/me/email-verifica
 # Создать модуль
 curl -s -X POST $API/modules -H "Authorization: Bearer $ACCESS" \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Фрукты","description":"Базовые слова","isPublic":false}'
+  -d '{"title":"Фрукты","description":"Базовые слова"}'
 
-# Список: свои + публичные других студентов
+# Список: только модули текущего студента
 curl -s $API/modules -H "Authorization: Bearer $ACCESS"
 
 # Добавить карточку (позиция считается на сервере)
@@ -299,7 +299,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $API/cards/<cardId> \
 Особенности:
 
 - название модуля уникально в рамках автора: повтор даёт `409`;
-- чужие приватные модули неотличимы от несуществующих — `404`;
+- модули видны только своему автору: чужой модуль (и его карточки) неотличим от
+  несуществующего — `404`. Флаг `isPublic` в схеме оставлен на будущее (общий
+  каталог), сейчас он ни на что не влияет и в запросах не принимается;
 - `card_position` выдаёт сервер (`COALESCE(MAX(card_position)+1, 0)`) под
   блокировкой строки модуля, поэтому параллельные вставки не конфликтуют;
 - изменения карточек поднимают `module_updated_at` модуля — по нему клиент
@@ -308,7 +310,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $API/cards/<cardId> \
 ### Синхронизация (офлайн-клиент)
 
 ```bash
-# Все модули: свои + публичные других студентов
+# Все модули текущего студента
 curl -s $API/sync -H "Authorization: Bearer $ACCESS"
 
 # Все карточки конкретного модуля по порядку

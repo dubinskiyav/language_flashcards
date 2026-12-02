@@ -79,14 +79,12 @@ export interface Card {
 export interface CreateModuleRequest {
   title: string;
   description?: string | null;
-  isPublic?: boolean;
 }
 
 /** Тело `PATCH /modules/:moduleId`: отсутствие поля — не менять, `null` — очистить. */
 export interface UpdateModuleRequest {
   title?: string;
   description?: string | null;
-  isPublic?: boolean;
 }
 
 export interface CreateCardRequest {

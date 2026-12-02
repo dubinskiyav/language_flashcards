@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 function trimString({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -28,9 +28,4 @@ export class UpdateModuleDto {
   @IsString({ message: 'description должна быть строкой или null' })
   @MaxLength(2000, { message: 'description длиннее 2000 символов' })
   description?: string | null;
-
-  @ApiPropertyOptional({ example: true, description: 'Доступен другим студентам' })
-  @IsOptional()
-  @IsBoolean({ message: 'isPublic должен быть boolean' })
-  isPublic?: boolean;
 }

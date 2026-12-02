@@ -20,7 +20,7 @@ export class ModuleDto {
   })
   description!: string | null;
 
-  @ApiProperty({ example: false, description: 'Доступен другим студентам' })
+  @ApiProperty({ example: false, description: 'Зарезервировано: пока модули видны только автору' })
   isPublic!: boolean;
 
   @ApiProperty({ example: 12, description: 'Количество карточек' })

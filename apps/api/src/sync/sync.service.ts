@@ -20,7 +20,7 @@ export class SyncService {
     private readonly module: ModuleService,
   ) {}
 
-  /** Свои модули + публичные модули других студентов. */
+  /** Модули студента (только свои) с временной меткой сервера. */
   async modules(studentId: string): Promise<SyncModulesDto> {
     const [modules, serverTime] = await Promise.all([
       this.module.list(studentId),
@@ -36,7 +36,7 @@ export class SyncService {
    * @throws NotFoundException если модуля нет или он чужой и приватный
    */
   async cards(moduleId: string, studentId: string): Promise<SyncCardsDto> {
-    await this.module.requireVisibleRow(moduleId, studentId);
+    await this.module.requireOwnedRow(moduleId, studentId);
 
     const [result, serverTime] = await Promise.all([
       this.database.query<CardRow>(

@@ -20,7 +20,7 @@ export class CardService {
 
   /** Карточки модуля по порядку; доступ — как к самому модулю. */
   async list(moduleId: string, studentId: string): Promise<CardDto[]> {
-    await this.module.requireVisibleRow(moduleId, studentId);
+    await this.module.requireOwnedRow(moduleId, studentId);
 
     const result = await this.database.query<CardRow>(
       `SELECT ${CARD_COLUMNS}

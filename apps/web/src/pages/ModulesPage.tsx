@@ -9,7 +9,7 @@ import type { CreateModuleRequest } from '../api/types';
 import { describeError } from '../utils/errors';
 import { cardsCountLabel } from '../utils/plural';
 
-/** Свои и публичные модули; создание — в раскрывающейся форме. */
+/** Модули текущего студента; создание — в раскрывающейся форме. */
 export function ModulesPage() {
   const [filter, setFilter] = useState('');
   const [creating, setCreating] = useState(false);

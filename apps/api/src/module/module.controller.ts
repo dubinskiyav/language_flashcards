@@ -51,21 +51,21 @@ export class ModuleController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Модули: свои и публичные других студентов' })
+  @ApiOperation({ summary: 'Модули текущего студента (только свои)' })
   @ApiOkResponse({ type: [ModuleDto], description: 'Список модулей' })
   list(@CurrentStudent() student: AuthenticatedStudent): Promise<ModuleDto[]> {
     return this.module.list(student.studentId);
   }
 
   @Get(':moduleId')
-  @ApiOperation({ summary: 'Модуль с числом карточек (свой или публичный)' })
+  @ApiOperation({ summary: 'Модуль с числом карточек (только свой)' })
   @ApiOkResponse({ type: ModuleDto, description: 'Модуль' })
-  @ApiNotFoundResponse({ description: 'Модуль не найден или недоступен' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден или принадлежит другому студенту' })
   findOne(
     @CurrentStudent() student: AuthenticatedStudent,
     @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
   ): Promise<ModuleDto> {
-    return this.module.findVisible(moduleId, student.studentId);
+    return this.module.findOwned(moduleId, student.studentId);
   }
 
   @Patch(':moduleId')

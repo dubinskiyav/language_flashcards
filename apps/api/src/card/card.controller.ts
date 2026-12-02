@@ -39,9 +39,9 @@ export class CardController {
   constructor(private readonly card: CardService) {}
 
   @Get('modules/:moduleId/cards')
-  @ApiOperation({ summary: 'Карточки модуля по порядку (свой или публичный модуль)' })
+  @ApiOperation({ summary: 'Карточки модуля по порядку (только свой модуль)' })
   @ApiOkResponse({ type: [CardDto], description: 'Список карточек' })
-  @ApiNotFoundResponse({ description: 'Модуль не найден или недоступен' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден или принадлежит другому студенту' })
   list(
     @CurrentStudent() student: AuthenticatedStudent,
     @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
