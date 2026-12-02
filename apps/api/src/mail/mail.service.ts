@@ -4,6 +4,14 @@ import { createTransport, type Transporter } from 'nodemailer';
 import { AppConfigService } from '../config/app-config.service.js';
 
 /**
+ * Предел ожидания SMTP (подключение, приветствие, сокет).
+ *
+ * По умолчанию nodemailer ждёт до двух минут: при недоступном SMTP запрос
+ * регистрации висел бы всё это время. Десяти секунд хватает с запасом.
+ */
+const SMTP_TIMEOUT_MS = 10_000;
+
+/**
  * Отправка писем через SMTP.
  *
  * Если `SMTP_HOST` не задан (локальная разработка без Mailpit), письмо не
@@ -27,6 +35,9 @@ export class MailService implements OnModuleDestroy {
               config.smtpUser === ''
                 ? undefined
                 : { user: config.smtpUser, pass: config.smtpPassword },
+            connectionTimeout: SMTP_TIMEOUT_MS,
+            greetingTimeout: SMTP_TIMEOUT_MS,
+            socketTimeout: SMTP_TIMEOUT_MS,
           });
   }
 
