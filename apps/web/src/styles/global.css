@@ -58,7 +58,6 @@ a {
 
 .app-main {
   width: 100%;
-  max-width: 960px;
   margin: 0 auto;
   padding: 24px;
 }
@@ -447,9 +446,10 @@ a {
 }
 
 .card-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--color-border);
 }
@@ -465,11 +465,10 @@ a {
 }
 
 .card-terms {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
 }
 
 .card-arrow {
@@ -477,19 +476,22 @@ a {
 }
 
 .card-term {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   white-space: pre-line;
 }
 
 .card-row-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-left: auto;
 }
 
 .card-row-form {
   display: flex;
-  flex: 1;
+  grid-column: 2 / -1;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
@@ -499,6 +501,7 @@ a {
 .card-row-form textarea {
   flex: 1 1 160px;
   min-width: 120px;
+  max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -535,5 +538,18 @@ a {
 
   .app-main {
     padding: 16px;
+  }
+
+  .card-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .card-terms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
 }
