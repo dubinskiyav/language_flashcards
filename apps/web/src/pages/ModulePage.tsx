@@ -146,7 +146,6 @@ export function ModulePage() {
 
       <p className="module-meta">
         <span className="badge">{cardsCountLabel(flashcardModule.cardCount)}</span>
-        {flashcardModule.isPublic && <span className="badge badge-public">публичный</span>}
         {!isOwner && <span className="badge">чужой модуль — только чтение</span>}
       </p>
 

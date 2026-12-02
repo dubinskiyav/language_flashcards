@@ -9,7 +9,7 @@ import { moduleKeys } from '../api/queryKeys';
 import type { Module, UpdateModuleRequest } from '../api/types';
 import { describeError } from '../utils/errors';
 
-/** Редактирование модуля: название, описание, доступ для других студентов. */
+/** Редактирование модуля: название и описание. */
 export function ModuleEditPage() {
   const { moduleId = '' } = useParams<{ moduleId: string }>();
   const moduleQuery = useQuery({
@@ -70,7 +70,6 @@ function EditModuleForm({ module }: { module: Module }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState(module.title);
   const [description, setDescription] = useState(module.description ?? '');
-  const [isPublic, setIsPublic] = useState(module.isPublic);
 
   const updateMutation = useMutation({
     mutationFn: (input: UpdateModuleRequest) => updateModule(module.id, input),
@@ -96,7 +95,6 @@ function EditModuleForm({ module }: { module: Module }) {
     updateMutation.mutate({
       title: trimmedTitle,
       description: trimmedDescription.length === 0 ? null : trimmedDescription,
-      isPublic,
     });
   }
 
@@ -121,14 +119,6 @@ function EditModuleForm({ module }: { module: Module }) {
           rows={4}
           placeholder="Необязательно"
         />
-      </label>
-      <label className="field-checkbox">
-        <input
-          type="checkbox"
-          checked={isPublic}
-          onChange={(event) => setIsPublic(event.target.checked)}
-        />
-        <span>Доступен другим студентам</span>
       </label>
       {updateMutation.isError && (
         <p className="form-error" role="alert">

@@ -6,26 +6,11 @@ import Colors from '@/constants/Colors';
 import type { Module } from '@/src/api/types';
 import { cardsCountLabel } from '@/src/utils/plural';
 
-const BADGE_LABELS = {
-  owner: 'мой',
-  public: 'публичный',
-  private: 'приватный',
-} as const;
-
-function badgeOf(module: Module): keyof typeof BADGE_LABELS {
-  if (module.isOwner) {
-    return 'owner';
-  }
-
-  return module.isPublic ? 'public' : 'private';
-}
-
-/** Строка списка модулей: название, описание, число карточек и доступ. */
+/** Строка списка модулей: название, описание и число карточек. */
 export function ModuleListItem({ module }: { module: Module }) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const router = useRouter();
-  const badge = badgeOf(module);
 
   return (
     <Pressable
@@ -50,9 +35,6 @@ export function ModuleListItem({ module }: { module: Module }) {
         <Text style={[styles.metaText, { color: colors.muted }]}>
           {cardsCountLabel(module.cardCount)}
         </Text>
-        <View style={[styles.badge, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.badgeText, { color: colors.muted }]}>{BADGE_LABELS[badge]}</Text>
-        </View>
       </View>
     </Pressable>
   );
@@ -80,13 +62,5 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 13,
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  badgeText: {
-    fontSize: 12,
   },
 });

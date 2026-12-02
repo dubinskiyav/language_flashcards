@@ -100,8 +100,6 @@ export function ModulesPage() {
                 )}
                 <span className="module-card-meta">
                   <span className="badge">{cardsCountLabel(item.cardCount)}</span>
-                  {item.isPublic && <span className="badge badge-public">публичный</span>}
-                  {item.isOwner && <span className="badge badge-own">мой</span>}
                 </span>
               </Link>
             </li>
@@ -121,7 +119,6 @@ interface CreateModuleFormProps {
 function CreateModuleForm({ pending, error, onCreate }: CreateModuleFormProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [isPublic, setIsPublic] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,7 +133,6 @@ function CreateModuleForm({ pending, error, onCreate }: CreateModuleFormProps) {
     onCreate({
       title: trimmedTitle,
       description: trimmedDescription.length === 0 ? null : trimmedDescription,
-      isPublic,
     });
   }
 
@@ -162,14 +158,6 @@ function CreateModuleForm({ pending, error, onCreate }: CreateModuleFormProps) {
           rows={3}
           placeholder="Необязательно"
         />
-      </label>
-      <label className="field-checkbox">
-        <input
-          type="checkbox"
-          checked={isPublic}
-          onChange={(event) => setIsPublic(event.target.checked)}
-        />
-        <span>Доступен другим студентам</span>
       </label>
       {error !== null && (
         <p className="form-error" role="alert">
