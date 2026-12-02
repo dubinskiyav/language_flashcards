@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import type { ComponentRef } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -105,52 +106,64 @@ interface CardFaceProps {
 
 /**
  * Сторона карточки: короткий текст стоит по центру, длинный прокручивается.
- * Прокрутка ручная (без ScrollView): экран двигает текст тем же PanResponder,
- * поэтому нативный перехват жеста не мешает свайпу у краёв текста.
+ * Жесты ScrollView отключены, прокруткой управляет экран тем же PanResponder,
+ * что и свайпом: иначе нативный скролл перехватывает жест и блокирует ответ.
  */
 const CardFace = forwardRef<FlashCardHandle, CardFaceProps>(function CardFace(
   { text, color, onPress },
   ref,
 ) {
-  const [overflowing, setOverflowing] = useState(false);
-  const offset = useRef(new Animated.Value(0)).current;
-  const offsetValue = useRef(0);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
   const contentHeight = useRef(0);
   const viewportHeight = useRef(0);
   const maxScroll = useRef(0);
-  const animation = useRef<Animated.CompositeAnimation | null>(null);
+  const inertiaFrame = useRef<number | null>(null);
 
-  useEffect(() => () => animation.current?.stop(), []);
+  useEffect(
+    () => () => {
+      if (inertiaFrame.current !== null) {
+        cancelAnimationFrame(inertiaFrame.current);
+      }
+    },
+    [],
+  );
 
-  /** Останавливает инерцию, чтобы палец снова управлял текстом. */
-  function stopAnimation(): void {
-    animation.current?.stop();
-    animation.current = null;
+  /** Ограничивает прокрутку размерами текста. */
+  function clampScroll(value: number): number {
+    return Math.min(Math.max(value, 0), maxScroll.current);
   }
 
-  /** Ставит прокрутку в допустимых границах и запоминает её значение. */
-  function applyOffset(value: number): void {
-    const clamped = Math.min(Math.max(value, 0), maxScroll.current);
+  /** Ставит текст на позицию: сам ScrollView жесты не принимает. */
+  function scrollToPosition(value: number): void {
+    const target = clampScroll(value);
 
-    offsetValue.current = clamped;
-    offset.setValue(-clamped);
+    scrollY.current = target;
+    scrollRef.current?.scrollTo({ y: target, animated: false });
   }
 
   /** Пересчитывает, помещается ли текст, и подрезает прокрутку по границам. */
   function measure(): void {
     maxScroll.current = Math.max(contentHeight.current - viewportHeight.current, 0);
-    setOverflowing(maxScroll.current > 1);
-    applyOffset(offsetValue.current);
+    scrollY.current = clampScroll(scrollY.current);
   }
 
-  function handleViewportLayout(event: LayoutChangeEvent): void {
+  function handleLayout(event: LayoutChangeEvent): void {
     viewportHeight.current = event.nativeEvent.layout.height;
     measure();
   }
 
-  function handleContentLayout(event: LayoutChangeEvent): void {
-    contentHeight.current = event.nativeEvent.layout.height;
+  function handleContentSizeChange(_width: number, height: number): void {
+    contentHeight.current = height;
     measure();
+  }
+
+  /** Останавливает инерцию, чтобы палец снова управлял текстом. */
+  function cancelInertia(): void {
+    if (inertiaFrame.current !== null) {
+      cancelAnimationFrame(inertiaFrame.current);
+      inertiaFrame.current = null;
+    }
   }
 
   useImperativeHandle(ref, () => ({
@@ -160,21 +173,21 @@ const CardFace = forwardRef<FlashCardHandle, CardFaceProps>(function CardFace(
       }
 
       if (dy > 0) {
-        return offsetValue.current > 1;
+        return scrollY.current > 1;
       }
 
       if (dy < 0) {
-        return offsetValue.current < maxScroll.current - 1;
+        return scrollY.current < maxScroll.current - 1;
       }
 
       return false;
     },
     scrollBy(dy) {
-      stopAnimation();
-      applyOffset(offsetValue.current - dy);
+      cancelInertia();
+      scrollToPosition(scrollY.current - dy);
     },
     endScroll(velocityY) {
-      stopAnimation();
+      cancelInertia();
 
       if (maxScroll.current <= 1) {
         return;
@@ -182,34 +195,44 @@ const CardFace = forwardRef<FlashCardHandle, CardFaceProps>(function CardFace(
 
       // Доводим прокрутку по инерции, но не дальше 200px за жест.
       const momentum = Math.max(Math.min(-velocityY * 0.25, 200), -200);
-      const target = Math.min(Math.max(offsetValue.current + momentum, 0), maxScroll.current);
+      const from = scrollY.current;
+      const to = clampScroll(from + momentum);
 
-      if (Math.abs(target - offsetValue.current) < 1) {
+      if (Math.abs(to - from) < 1) {
         return;
       }
 
-      offsetValue.current = target;
-      animation.current = Animated.timing(offset, {
-        toValue: -target,
-        duration: 280,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      });
-      animation.current.start();
+      const startedAt = Date.now();
+      const duration = 260;
+
+      // Своя анимация вместо scrollTo({ animated: true }): её можно прервать
+      // касанием и она не уезжает дальше границ текста.
+      const step = () => {
+        const progress = Math.min((Date.now() - startedAt) / duration, 1);
+        const eased = 1 - (1 - progress) ** 3;
+
+        scrollToPosition(from + (to - from) * eased);
+        inertiaFrame.current = progress < 1 ? requestAnimationFrame(step) : null;
+      };
+
+      inertiaFrame.current = requestAnimationFrame(step);
     },
   }));
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.clip, { justifyContent: overflowing ? 'flex-start' : 'center' }]}
-      onLayout={handleViewportLayout}>
-      <Animated.View
-        style={[styles.content, { transform: [{ translateY: offset }] }]}
-        onLayout={handleContentLayout}>
+    <ScrollView
+      ref={scrollRef}
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      onLayout={handleLayout}
+      onContentSizeChange={handleContentSizeChange}
+      scrollEnabled={false}
+      overScrollMode="never"
+      showsVerticalScrollIndicator={false}>
+      <Pressable onPress={onPress} style={styles.tapArea}>
         <Text style={[styles.term, { color }]}>{text}</Text>
-      </Animated.View>
-    </Pressable>
+      </Pressable>
+    </ScrollView>
   );
 });
 
@@ -228,13 +251,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     backfaceVisibility: 'hidden',
   },
-  clip: {
+  scroll: {
     flex: 1,
-    borderRadius: 18,
-    overflow: 'hidden',
   },
-  content: {
-    flexShrink: 0,
+  scrollContent: {
+    flexGrow: 1,
+  },
+  tapArea: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 24,
     paddingVertical: 16,
   },

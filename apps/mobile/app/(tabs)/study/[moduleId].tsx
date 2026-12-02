@@ -67,10 +67,10 @@ export default function StudyScreen() {
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
   const isRefreshingRef = useRef(false);
 
-  /** Прокрутка текста активной стороны: экран двигает её жестами, без ScrollView. */
+  /** Прокрутка текста активной стороны: экран двигает её теми же жестами, что и свайп. */
   const cardRef = useRef<FlashCardHandle>(null);
-  /** Текущий жест прокручивает текст, а не свайпает карточку. */
-  const scrollModeRef = useRef(false);
+  /** Текущий жест прокручивает текст, а не свайпает карточку (null — ещё не решено). */
+  const scrollModeRef = useRef<boolean | null>(null);
   /** Смещение пальца на прошлом событии — чтобы считать приращение прокрутки. */
   const lastDyRef = useRef(0);
 
@@ -232,13 +232,19 @@ export default function StudyScreen() {
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) =>
           Math.abs(gesture.dy) > 8 || Math.abs(gesture.dx) > 8,
-        onPanResponderGrant: (_event, gesture) => {
-          // Жест листает текст, только если в эту сторону есть что прокручивать;
-          // у края текста тот же жест становится свайпом-ответом.
-          scrollModeRef.current = cardRef.current?.canScroll(gesture.dy) ?? false;
-          lastDyRef.current = gesture.dy;
+        onPanResponderGrant: () => {
+          // Режим жеста решается на первом движении: в grant у PanResponder
+          // gesture.dy ещё всегда 0, по нему нельзя понять направление.
+          scrollModeRef.current = null;
+          lastDyRef.current = 0;
         },
         onPanResponderMove: (_event, gesture) => {
+          if (scrollModeRef.current === null) {
+            // Жест листает текст, только если в эту сторону есть что прокручивать;
+            // у края текста тот же жест становится свайпом-ответом.
+            scrollModeRef.current = cardRef.current?.canScroll(gesture.dy) ?? false;
+          }
+
           if (scrollModeRef.current) {
             cardRef.current?.scrollBy(gesture.dy - lastDyRef.current);
             lastDyRef.current = gesture.dy;
