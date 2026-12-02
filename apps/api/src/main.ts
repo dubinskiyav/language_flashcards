@@ -2,6 +2,7 @@ import 'reflect-metadata';
 
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module.js';
@@ -9,8 +10,12 @@ import { AppConfigService } from './config/app-config.service.js';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(AppConfigService);
+
+  // В prod перед API стоит nginx, в dev — прокси Vite: реальный IP клиента
+  // приходит в X-Forwarded-For. Без этого rate limit считал бы всех одним IP.
+  app.set('trust proxy', 1);
 
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(

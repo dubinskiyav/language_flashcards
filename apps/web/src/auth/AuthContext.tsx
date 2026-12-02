@@ -9,7 +9,7 @@ import {
   register as registerRequest,
 } from '../api/auth';
 import { setSessionExpiredHandler } from '../api/http';
-import { updateProfile as updateProfileRequest } from '../api/students';
+import { fetchMe as fetchMeRequest, updateProfile as updateProfileRequest } from '../api/students';
 import type {
   ChangePasswordRequest,
   LoginRequest,
@@ -28,6 +28,8 @@ interface AuthContextValue {
   register: (input: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
   saveProfile: (input: UpdateStudentRequest) => Promise<void>;
+  /** Перечитать профиль с сервера (например, после подтверждения email). */
+  reloadStudent: () => Promise<void>;
   changePassword: (input: ChangePasswordRequest) => Promise<void>;
 }
 
@@ -91,6 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStudent(updated);
   }, []);
 
+  const reloadStudent = useCallback(async () => {
+    const profile = await fetchMeRequest();
+    setStudent(profile);
+  }, []);
+
   const changePassword = useCallback(async (input: ChangePasswordRequest) => {
     const response = await changePasswordRequest(input);
     setStudent(response.student);
@@ -98,8 +105,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, student, login, register, logout, saveProfile, changePassword }),
-    [status, student, login, register, logout, saveProfile, changePassword],
+    () => ({
+      status,
+      student,
+      login,
+      register,
+      logout,
+      saveProfile,
+      reloadStudent,
+      changePassword,
+    }),
+    [status, student, login, register, logout, saveProfile, reloadStudent, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

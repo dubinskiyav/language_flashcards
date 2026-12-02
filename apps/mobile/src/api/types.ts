@@ -7,6 +7,9 @@
 export interface Student {
   id: string;
   login: string;
+  email: string;
+  /** Момент подтверждения email; null — адрес ещё не подтверждён. */
+  emailVerifiedAt: string | null;
   nickname: string | null;
   createdAt: string;
   updatedAt: string;

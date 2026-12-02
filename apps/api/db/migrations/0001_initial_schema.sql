@@ -13,28 +13,34 @@ SET search_path = main, public;
 -- student (пользователи)
 -- ---------------------------------------------------------------------------
 CREATE TABLE student (
-    student_id            UUID        NOT NULL DEFAULT gen_random_uuid(),
-    student_login         TEXT        NOT NULL,
-    student_email         TEXT        NOT NULL,
-    student_password_hash TEXT        NOT NULL,
-    student_nickname      TEXT,
-    student_extra_data    BYTEA,
-    student_created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    student_updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    student_id                UUID        NOT NULL DEFAULT gen_random_uuid(),
+    student_login             TEXT        NOT NULL,
+    student_email             TEXT        NOT NULL,
+    student_email_verified_at TIMESTAMPTZ,
+    student_password_hash     TEXT        NOT NULL,
+    student_nickname          TEXT,
+    student_extra_data        BYTEA,
+    student_created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    student_updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT student_pk PRIMARY KEY (student_id),
-    CONSTRAINT student_login_uq UNIQUE (student_login),
-    CONSTRAINT student_email_uq UNIQUE (student_email)
+    CONSTRAINT student_login_uq UNIQUE (student_login)
 );
+
+-- Email уникален без учёта регистра: проверка в приложении нормализует значение,
+-- но index по lower() страхует от дублей при прямых вставках в SQL.
+CREATE UNIQUE INDEX student_email_uq ON student (lower(student_email));
 
 COMMENT ON TABLE student IS 'Пользователи (студенты)';
 COMMENT ON COLUMN student.student_id IS 'Первичный ключ';
 COMMENT ON COLUMN student.student_login IS 'Логин, уникальный, регистрозависимый';
-COMMENT ON COLUMN student.student_email IS 'Email, уникальный';
+COMMENT ON COLUMN student.student_email IS 'Email, уникальный без учёта регистра';
+COMMENT ON COLUMN student.student_email_verified_at IS 'Момент подтверждения email; NULL — адрес не подтверждён';
 COMMENT ON COLUMN student.student_password_hash IS 'Хэш пароля (argon2id)';
 COMMENT ON COLUMN student.student_nickname IS 'Ник';
 COMMENT ON COLUMN student.student_extra_data IS 'Произвольные данные';
 COMMENT ON COLUMN student.student_created_at IS 'Момент создания записи';
 COMMENT ON COLUMN student.student_updated_at IS 'Момент последнего изменения';
+COMMENT ON INDEX student_email_uq IS 'Уникальность email без учёта регистра';
 
 -- ---------------------------------------------------------------------------
 -- module (модули карточек)
@@ -117,12 +123,39 @@ COMMENT ON COLUMN refresh_token.refresh_token_revoked_at IS 'Момент отз
 COMMENT ON COLUMN refresh_token.refresh_token_created_at IS 'Момент выдачи токена';
 
 -- ---------------------------------------------------------------------------
+-- email_verification_token (подтверждение email при регистрации)
+-- ---------------------------------------------------------------------------
+CREATE TABLE email_verification_token (
+    email_verification_token_hash       TEXT        NOT NULL,
+    email_verification_token_student_id UUID        NOT NULL,
+    email_verification_token_email      TEXT        NOT NULL,
+    email_verification_token_expires_at TIMESTAMPTZ NOT NULL,
+    email_verification_token_consumed_at TIMESTAMPTZ,
+    email_verification_token_created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT email_verification_token_pk PRIMARY KEY (email_verification_token_hash),
+    CONSTRAINT email_verification_token_student_fk FOREIGN KEY (email_verification_token_student_id)
+        REFERENCES student (student_id) ON DELETE CASCADE
+);
+
+CREATE INDEX email_verification_token_student_email_idx
+    ON email_verification_token (email_verification_token_student_id, lower(email_verification_token_email));
+
+COMMENT ON TABLE email_verification_token IS 'Одноразовые токены подтверждения email; хранится только хэш';
+COMMENT ON COLUMN email_verification_token.email_verification_token_hash IS 'SHA-256 hex от токена из письма (первичный ключ)';
+COMMENT ON COLUMN email_verification_token.email_verification_token_student_id IS 'Студент → student.student_id';
+COMMENT ON COLUMN email_verification_token.email_verification_token_email IS 'Адрес, на который отправлено письмо (cooldown — по адресу, а не по студенту)';
+COMMENT ON COLUMN email_verification_token.email_verification_token_expires_at IS 'Срок действия ссылки';
+COMMENT ON COLUMN email_verification_token.email_verification_token_consumed_at IS 'Момент использования; NULL — токен ещё действует';
+COMMENT ON COLUMN email_verification_token.email_verification_token_created_at IS 'Момент выдачи токена (для cooldown повторной отправки)';
+
+-- ---------------------------------------------------------------------------
 -- Откат: удаляем таблицы в порядке, обратном зависимостям по FK.
 -- SET search_path нужен потому, что down выполняется в отдельной сессии.
 -- ---------------------------------------------------------------------------
 -- migrate:down
 SET search_path = main, public;
 
+DROP TABLE IF EXISTS email_verification_token;
 DROP TABLE IF EXISTS refresh_token;
 DROP TABLE IF EXISTS card;
 DROP TABLE IF EXISTS module;

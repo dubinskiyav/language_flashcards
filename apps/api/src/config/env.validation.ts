@@ -17,7 +17,25 @@ export interface EnvironmentVariables {
   JWT_ACCESS_TTL_SECONDS: number;
   /** Время жизни refresh-токена в днях. */
   REFRESH_TOKEN_TTL_DAYS: number;
+  /** Базовый URL веб-приложения: из него собирается ссылка подтверждения email. */
+  WEB_APP_URL: string;
+  /** Время жизни ссылки подтверждения email в часах. */
+  EMAIL_VERIFICATION_TTL_HOURS: number;
+  /** Минимальный интервал между письмами на один адрес в секундах. */
+  EMAIL_RESEND_COOLDOWN_SECONDS: number;
+  /** SMTP-сервер. Пусто — письма не отправляются, а пишутся в лог (локальная разработка). */
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  /** true — TLS с первого пакета (обычно порт 465); false — STARTTLS при наличии. */
+  SMTP_SECURE: boolean;
+  SMTP_USER: string;
+  SMTP_PASSWORD: string;
+  /** Отправитель в письмах, формат: Language Flashcards <no-reply@example.com>. */
+  MAIL_FROM: string;
 }
+
+const DEFAULT_WEB_APP_URL = 'http://localhost:5173';
+const DEFAULT_MAIL_FROM = 'Language Flashcards <no-reply@localhost>';
 
 /** Минимальная длина секрета: короткий секрет подбирается офлайн. */
 const MIN_JWT_SECRET_LENGTH = 32;
@@ -36,6 +54,34 @@ function readInt(name: string, value: unknown, fallback: number): number {
   }
 
   return parsed;
+}
+
+function readString(value: unknown, fallback: string): string {
+  if (value === undefined || value === null) {
+    return fallback;
+  }
+
+  const trimmed = String(value).trim();
+
+  return trimmed === '' ? fallback : trimmed;
+}
+
+function readBool(name: string, value: unknown, fallback: boolean): boolean {
+  if (value === undefined || value === null || value === '') {
+    return fallback;
+  }
+
+  const normalized = String(value).trim().toLowerCase();
+
+  if (normalized === 'true' || normalized === '1') {
+    return true;
+  }
+
+  if (normalized === 'false' || normalized === '0') {
+    return false;
+  }
+
+  throw new Error(`Переменная ${name} должна быть true или false, получено: ${String(value)}`);
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {
@@ -62,6 +108,25 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
     );
   }
 
+  const webAppUrl = readString(raw.WEB_APP_URL, DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
+
+  try {
+    // Проверяем формат сразу: битая ссылка обнаружится при старте, а не в письме.
+    new URL(webAppUrl);
+  } catch {
+    throw new Error(
+      `Переменная WEB_APP_URL должна быть абсолютным URL (например, https://flashcards.example.com), получено: ${webAppUrl}`,
+    );
+  }
+
+  const smtpHostRaw = typeof raw.SMTP_HOST === 'string' ? raw.SMTP_HOST.trim() : '';
+  const smtpUser = typeof raw.SMTP_USER === 'string' ? raw.SMTP_USER.trim() : '';
+  const smtpPassword = typeof raw.SMTP_PASSWORD === 'string' ? raw.SMTP_PASSWORD : '';
+
+  if (smtpHostRaw !== '' && (smtpUser === '') !== (smtpPassword === '')) {
+    throw new Error('Переменные SMTP_USER и SMTP_PASSWORD задаются вместе (или обе пусты для анонимного SMTP)');
+  }
+
   return {
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: readInt('PORT', raw.PORT, 3000),
@@ -71,5 +136,18 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
     JWT_SECRET: jwtSecret,
     JWT_ACCESS_TTL_SECONDS: readInt('JWT_ACCESS_TTL_SECONDS', raw.JWT_ACCESS_TTL_SECONDS, 900),
     REFRESH_TOKEN_TTL_DAYS: readInt('REFRESH_TOKEN_TTL_DAYS', raw.REFRESH_TOKEN_TTL_DAYS, 30),
+    WEB_APP_URL: webAppUrl,
+    EMAIL_VERIFICATION_TTL_HOURS: readInt('EMAIL_VERIFICATION_TTL_HOURS', raw.EMAIL_VERIFICATION_TTL_HOURS, 24),
+    EMAIL_RESEND_COOLDOWN_SECONDS: readInt(
+      'EMAIL_RESEND_COOLDOWN_SECONDS',
+      raw.EMAIL_RESEND_COOLDOWN_SECONDS,
+      60,
+    ),
+    SMTP_HOST: smtpHostRaw,
+    SMTP_PORT: readInt('SMTP_PORT', raw.SMTP_PORT, 1025),
+    SMTP_SECURE: readBool('SMTP_SECURE', raw.SMTP_SECURE, false),
+    SMTP_USER: smtpUser,
+    SMTP_PASSWORD: smtpPassword,
+    MAIL_FROM: readString(raw.MAIL_FROM, DEFAULT_MAIL_FROM),
   };
 }

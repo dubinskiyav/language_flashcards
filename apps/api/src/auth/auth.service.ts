@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 
+import { EmailVerificationService } from '../email-verification/email-verification.service.js';
 import { mapStudentRow } from '../student/student.mapper.js';
 import { StudentService } from '../student/student.service.js';
 import { AuthResponseDto } from './dto/auth-response.dto.js';
@@ -12,13 +13,20 @@ import { TokenService } from './token.service.js';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly student: StudentService,
     private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
-  /** @throws ConflictException если логин занят */
+  /**
+   * Регистрация сразу выдаёт сессию (пользователь может работать), но email
+   * остаётся неподтверждённым — клиент показывает баннер и предлагает ссылку.
+   * @throws ConflictException если логин или email заняты
+   */
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
     const passwordHash = await this.passwords.hash(dto.password);
     const student = await this.student.create({
@@ -31,6 +39,17 @@ export class AuthService {
       studentId: student.id,
       login: student.login,
     });
+
+    try {
+      await this.emailVerification.sendToStudent(student.id);
+    } catch (error) {
+      // Аккаунт уже создан: сбой почты не должен ломать регистрацию,
+      // письмо можно запросить повторно из профиля.
+      this.logger.error(
+        `Не удалось отправить письмо подтверждения на ${student.email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
 
     return { student, tokens };
   }

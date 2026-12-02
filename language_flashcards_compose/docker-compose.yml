@@ -59,6 +59,24 @@ services:
     # Запуск: docker compose run --rm migrate up  (явно указанный сервис работает и без --profile)
     profiles: ["tools"]
 
+# --- Почта (локальный SMTP для писем подтверждения email) -------------------
+# Mailpit принимает письма от API и показывает их в веб-интерфейсе; наружу
+# порты не публикуются (только 127.0.0.1 — для отладки с сервера).
+# API отправляет письма на mailpit:1025 (SMTP_HOST/SMTP_PORT в .env).
+  mailpit:
+    image: axllent/mailpit:v1.34
+    environment:
+      # Сколько писем хранить в памяти (старые вытесняются)
+      MP_MAX_MESSAGES: ${MAILPIT_MAX_MESSAGES:-5000}
+    ports:
+      # Веб-интерфейс: http://127.0.0.1:8025
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+      # SMTP: нужен только при отправке писем с хоста (локальный запуск API)
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+    networks:
+      - backend
+    restart: unless-stopped
+
 # --- Приложения -------------------------------------------------------------
 # API: Dockerfile лежит в apps/api, но контекст — корень репозитория,
 # чтобы скопировать пакет целиком (package.json, src, tsconfig).
@@ -77,6 +95,17 @@ services:
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
       # Пусто — CORS разрешён для любых origin'ов. На сервере задать список через запятую.
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # Подтверждение email: ссылка в письме ведёт на сайт, а не на API
+      WEB_APP_URL: ${WEB_APP_URL:?Задайте WEB_APP_URL в .env (например, https://flashcards.adubinskiy.ru)}
+      EMAIL_VERIFICATION_TTL_HOURS: ${EMAIL_VERIFICATION_TTL_HOURS:-24}
+      EMAIL_RESEND_COOLDOWN_SECONDS: ${EMAIL_RESEND_COOLDOWN_SECONDS:-60}
+      # SMTP: по умолчанию — Mailpit из этого compose
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: "${MAIL_FROM:-Language Flashcards <no-reply@localhost>}"
     ports:
       # API нужен только внутри сети backend: web проксирует /api/ через nginx.
       # Наружу не публикуем — порт доступен лишь с самого сервера (для отладки).
@@ -84,6 +113,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     networks:
       - backend
     restart: unless-stopped

@@ -43,6 +43,30 @@ export async function register(input: RegisterRequest): Promise<AuthResponse> {
 }
 
 /**
+ * Подтверждение email по токену из письма. Ссылка одноразовая: повторный
+ * переход вернёт 400 «недействительна или истекла».
+ */
+export async function verifyEmail(token: string): Promise<void> {
+  await apiRequest<void>('/auth/verify-email', {
+    method: 'POST',
+    body: { token },
+    auth: false,
+  });
+}
+
+/**
+ * Повторная отправка письма по адресу. Сервер не раскрывает, зарегистрирован
+ * ли адрес; 429 — письмо отправлено недавно (cooldown).
+ */
+export async function resendEmailVerification(email: string): Promise<void> {
+  await apiRequest<void>('/auth/verify-email/resend', {
+    method: 'POST',
+    body: { email },
+    auth: false,
+  });
+}
+
+/**
  * Смена пароля. Сервер отзывает все прежние refresh-токены и возвращает новую
  * пару: текущая вкладка остаётся в системе, остальные сессии завершаются.
  */

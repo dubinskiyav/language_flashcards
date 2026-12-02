@@ -8,7 +8,7 @@ PostgreSQL, API (NestJS), web (React + Vite за nginx), HTTPS-вход Caddy
 
 ```
 language_flashcards_compose/
-├─ docker-compose.yml          # сервисы (db, migrate, api, web, caddy)
+├─ docker-compose.yml          # сервисы (db, migrate, api, web, caddy, mailpit)
 ├─ Caddyfile                   # HTTPS: сертификат Let's Encrypt и проксирование на web
 ├─ .env.example                # шаблон переменных окружения
 ├─ db/
@@ -36,6 +36,12 @@ cp db/postgresql.conf.example db/postgresql.conf
    - `DB_PASSWORD` — задать свой пароль;
    - `PG_DATA_DIR` — каталог на хосте для данных PostgreSQL
      (на сервере — вне репозитория, например `/srv/docker/postgres/data`);
+   - `WEB_APP_URL` — адрес сайта (например, `https://flashcards.adubinskiy.ru`):
+     из него собирается ссылка в письме подтверждения email, без него API
+     не стартует;
+   - `SMTP_HOST`/`SMTP_PORT` — по умолчанию письма принимает Mailpit этого
+     compose (`mailpit:1025`, интерфейс — `http://127.0.0.1:8025`); для
+     production укажите реальный SMTP и `SMTP_USER`/`SMTP_PASSWORD`;
    - `JWT_SECRET` — в шаблоне уже лежит готовое случайное значение, так что
      API запустится и без правок. На сервере его лучше заменить своим:
      `sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env`
@@ -131,6 +137,20 @@ Swagger: `http://localhost:3000/api/docs`.
   по умолчанию 3000; наружу не открывается;
 - `CORS_ORIGINS` — список origin'ов через запятую; пусто — разрешены любые;
 - `DB_POOL_MAX` — размер пула соединений `pg`;
+- `WEB_APP_URL` — базовый URL сайта (например, `https://flashcards.adubinskiy.ru`).
+  Из него собирается ссылка в письме подтверждения email, поэтому API без этой
+  переменной не запустится (`${WEB_APP_URL:?...}`);
+- `EMAIL_VERIFICATION_TTL_HOURS` — срок жизни ссылки подтверждения, по умолчанию 24;
+- `EMAIL_RESEND_COOLDOWN_SECONDS` — минимальный интервал между письмами на один
+  адрес, по умолчанию 60;
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` — SMTP для
+  писем. По умолчанию — сервис `mailpit` этого compose (`SMTP_HOST=mailpit`,
+  порт 1025). Для production укажите реальный SMTP (Resend, Yandex 360 и т.п.)
+  и заполните логин/пароль; при пустом `SMTP_HOST` письма не отправляются, а
+  ссылка пишется в лог API;
+- `MAIL_FROM` — отправитель писем (`Language Flashcards <no-reply@...>`);
+- `MAILPIT_HTTP_PORT` (по умолчанию 8025) и `MAILPIT_SMTP_PORT` (1025) — порты
+  Mailpit на `127.0.0.1` хоста: веб-интерфейс писем и SMTP для локального API;
 - `JWT_SECRET` — секрет подписи access-токенов (HS256), не короче 32 символов.
   В `.env.example` уже лежит готовое случайное значение, поэтому копирование
   шаблона даёт рабочий конфиг; на сервере значение лучше заменить своим:
@@ -178,6 +198,48 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/auth/logout \
 - при каждом `refresh` токен ротируется; повторное использование уже
   использованного refresh-токена отзывает **все** токены студента и даёт 401;
 - пароли хэшируются Argon2id (19 MiB, t=2, p=1).
+
+### Подтверждение email
+
+Регистрация (`POST /auth/register`) по-прежнему сразу возвращает пару токенов,
+но email в профиле остаётся неподтверждённым (`emailVerifiedAt: null`) — сайт
+показывает баннер и предлагает подтвердить адрес. Письмо уходит автоматически.
+
+```bash
+# Подтверждение по токену из письма (ссылка ведёт на сайт: /verify-email?token=...)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/auth/verify-email \
+  -H 'Content-Type: application/json' -d '{"token":"<token из письма>"}'   # 204
+
+# Повторная отправка письма (адрес не раскрывается: 202 и для незарегистрированного)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/auth/verify-email/resend \
+  -H 'Content-Type: application/json' -d '{"email":"student@example.com"}' # 202
+
+# Повторная отправка для текущего авторизованного студента (кнопка в профиле)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/students/me/email-verification \
+  -H "Authorization: Bearer $ACCESS"                                      # 202
+```
+
+Особенности:
+
+- токен — 32 случайных байта в base64url; в таблице `email_verification_token`
+  хранится только его SHA-256, ссылка одноразовая и живёт
+  `EMAIL_VERIFICATION_TTL_HOURS` часов (по умолчанию 24);
+- при повторной отправке прежние ссылки аннулируются, а между письмами на один
+  адрес выдерживается `EMAIL_RESEND_COOLDOWN_SECONDS` (по умолчанию 60 секунд);
+  нарушение даёт `429` с `retryAfterSeconds` в теле;
+- при смене email через `PATCH /students/me` адрес помечается неподтверждённым
+  (`emailVerifiedAt: null`) и письмо уходит на новый адрес; если адрес не
+  изменился, метка подтверждения сохраняется;
+- письма принимает сервис `mailpit` — веб-интерфейс `http://127.0.0.1:8025`
+  (на сервере — через SSH-туннель: `ssh -L 8025:127.0.0.1:8025 <сервер>`).
+  В production замените `SMTP_HOST`/`SMTP_USER`/`SMTP_PASSWORD` на реальный SMTP
+  и настройте SPF/DKIM/DMARC для домена отправки;
+- лимиты запросов (in-memory на процесс API, ключ — IP клиента, для писем ещё и
+  адрес): регистрация — 5 за 10 минут, вход — 10 в минуту, повторная отправка
+  письма — 5 за 10 минут, подтверждение — 20 за 10 минут. За прокси реальный IP
+  берётся из `X-Forwarded-For` (`trust proxy`), поэтому все клиенты не сливаются
+  в один счётчик. При горизонтальном масштабировании счётчики нужно вынести в
+  Redis.
 
 ### Модули и карточки
 
@@ -255,7 +317,18 @@ CORS_ORIGINS=http://localhost:5173
 # можно скопировать значение из apps/api/.env.example или сгенерировать своё:
 # openssl rand -base64 48
 JWT_SECRET=<значение из apps/api/.env.example>
+# ссылка в письме ведёт на dev-сервер Vite
+WEB_APP_URL=http://localhost:5173
+# письма — в Mailpit из compose (порт проброшен на 127.0.0.1:1025).
+# Если Mailpit не запущен, оставьте SMTP_HOST пустым: ссылка будет в логе API.
+SMTP_HOST=localhost
+SMTP_PORT=1025
+MAIL_FROM=Language Flashcards <no-reply@localhost>
 ```
+
+Письма подтверждения email удобно смотреть в Mailpit (`docker compose up -d mailpit`,
+интерфейс — `http://127.0.0.1:8025`); при пустом `SMTP_HOST` ссылка пишется в лог
+API (`SMTP не настроен: ... Ссылка: ...`).
 
 Проверки (`typecheck`, `build`) — в корневом [README.md](../README.md).
 

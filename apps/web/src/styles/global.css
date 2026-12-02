@@ -248,6 +248,31 @@ a {
 
 /* --- Профиль -------------------------------------------------------------- */
 
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  border: 1px solid #f0d9a8;
+  border-radius: var(--radius);
+  background: #fdf7e6;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.email-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid #f0d9a8;
+  border-radius: var(--radius);
+  background: #fdf7e6;
+  font-size: 0.95rem;
+}
+
 .details {
   display: grid;
   grid-template-columns: max-content 1fr;

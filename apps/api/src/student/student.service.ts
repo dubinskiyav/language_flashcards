@@ -36,6 +36,29 @@ export class StudentService {
     return result.rows[0] ?? null;
   }
 
+  /** Поиск без учёта регистра: email нормализуется при регистрации и правке профиля. */
+  async findByEmail(email: string): Promise<StudentDto | null> {
+    const result = await this.database.query<StudentRow>(
+      `SELECT ${STUDENT_COLUMNS} FROM student WHERE lower(student_email) = lower($1)`,
+      [email],
+    );
+
+    return result.rows[0] === undefined ? null : mapStudentRow(result.rows[0]);
+  }
+
+  /** @returns false, если студента нет (удалён между проверками) */
+  async markEmailVerified(studentId: string): Promise<boolean> {
+    const result = await this.database.query(
+      `UPDATE student
+          SET student_email_verified_at = COALESCE(student_email_verified_at, now()),
+              student_updated_at = now()
+        WHERE student_id = $1`,
+      [studentId],
+    );
+
+    return (result.rowCount ?? 0) > 0;
+  }
+
   /** Хэш пароля текущего студента: нужен для подтверждения при смене пароля. */
   async findPasswordHashById(studentId: string): Promise<string | null> {
     const result = await this.database.query<{ student_password_hash: string }>(
@@ -103,6 +126,14 @@ export class StudentService {
     if (input.email !== undefined) {
       values.push(input.email);
       assignments.push(`student_email = $${values.length}`);
+      // Метка относилась к прежнему адресу: если адрес изменился, нужно подтвердить
+      // новый. Все выражения SET видят старую строку, поэтому сравнение корректно.
+      assignments.push(
+        `student_email_verified_at = CASE
+             WHEN lower(student_email) IS DISTINCT FROM lower($${values.length}) THEN NULL
+             ELSE student_email_verified_at
+           END`,
+      );
     }
 
     if (input.nickname !== undefined) {

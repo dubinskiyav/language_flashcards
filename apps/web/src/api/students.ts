@@ -12,3 +12,11 @@ export function updateProfile(input: UpdateStudentRequest): Promise<Student> {
     body: input,
   });
 }
+
+/**
+ * Повторная отправка письма подтверждения на текущий email.
+ * 429 — письмо уже отправлено (cooldown), см. `ApiError.body.retryAfterSeconds`.
+ */
+export async function resendMyEmailVerification(): Promise<void> {
+  await apiRequest<void>('/students/me/email-verification', { method: 'POST' });
+}

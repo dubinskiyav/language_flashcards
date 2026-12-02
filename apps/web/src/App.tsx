@@ -54,6 +54,12 @@ export function App() {
         </nav>
       </header>
       <main className="app-main">
+        {student !== null && student.emailVerifiedAt === null && (
+          <p className="email-banner">
+            Email не подтверждён.{' '}
+            <Link to="/profile">Подтвердите адрес в профиле</Link> — на него отправлено письмо.
+          </p>
+        )}
         <Outlet />
       </main>
       {status === 'loading' && <p className="muted app-status">Восстанавливаем сессию…</p>}

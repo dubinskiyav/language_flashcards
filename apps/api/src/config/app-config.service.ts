@@ -40,6 +40,43 @@ export class AppConfigService {
     return this.config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
   }
 
+  get webAppUrl(): string {
+    return this.config.get('WEB_APP_URL', { infer: true });
+  }
+
+  get emailVerificationTtlHours(): number {
+    return this.config.get('EMAIL_VERIFICATION_TTL_HOURS', { infer: true });
+  }
+
+  get emailResendCooldownSeconds(): number {
+    return this.config.get('EMAIL_RESEND_COOLDOWN_SECONDS', { infer: true });
+  }
+
+  /** Пустая строка — SMTP не настроен: письма выводятся в лог. */
+  get smtpHost(): string {
+    return this.config.get('SMTP_HOST', { infer: true });
+  }
+
+  get smtpPort(): number {
+    return this.config.get('SMTP_PORT', { infer: true });
+  }
+
+  get smtpSecure(): boolean {
+    return this.config.get('SMTP_SECURE', { infer: true });
+  }
+
+  get smtpUser(): string {
+    return this.config.get('SMTP_USER', { infer: true });
+  }
+
+  get smtpPassword(): string {
+    return this.config.get('SMTP_PASSWORD', { infer: true });
+  }
+
+  get mailFrom(): string {
+    return this.config.get('MAIL_FROM', { infer: true });
+  }
+
   get corsOrigins(): string[] {
     const raw = this.config.get('CORS_ORIGINS', { infer: true });
 

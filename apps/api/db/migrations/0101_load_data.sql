@@ -10,11 +10,21 @@
 SET search_path = main, public;
 
 -- Студент: если логин уже занят, пароль не перезаписываем.
-INSERT INTO student (student_id, student_login, student_email, student_password_hash, student_nickname)
+-- Демо-аккаунт сразу считается подтверждённым (student_email_verified_at),
+-- чтобы после сидирования не требовалось открывать письмо.
+INSERT INTO student (
+    student_id,
+    student_login,
+    student_email,
+    student_email_verified_at,
+    student_password_hash,
+    student_nickname
+)
 VALUES (
     'a1111111-1111-4111-8111-000000000001',
     'dubinskiyav',
     'dubinskiyav@example.com',
+    now(),
     '$argon2id$v=19$m=19456,t=2,p=1$L2Wn1DYTqF0pj7eXCuHe6w$dmJo1Y0LbH86sZ6Bt+u35If6AO96WSWf76KI3eX+2vA',
     'Дубинский'
 )

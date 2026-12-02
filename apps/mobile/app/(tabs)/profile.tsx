@@ -62,6 +62,12 @@ export default function ProfileScreen() {
             {student.nickname ?? student.login}
           </Text>
           <Text style={[styles.muted, { color: colors.muted }]}>Логин: {student.login}</Text>
+          <Text style={[styles.muted, { color: colors.muted }]}>{student.email}</Text>
+          {student.emailVerifiedAt === null && (
+            <Text style={[styles.muted, { color: colors.muted }]}>
+              Email не подтверждён — подтвердите его в веб-версии (профиль).
+            </Text>
+          )}
 
           <Pressable
             onPress={() => void handleSignOut()}

@@ -8,6 +8,8 @@ export interface Student {
   id: string;
   login: string;
   email: string;
+  /** Момент подтверждения email; null — адрес ещё не подтверждён. */
+  emailVerifiedAt: string | null;
   nickname: string | null;
   createdAt: string;
   updatedAt: string;
@@ -99,4 +101,6 @@ export interface ApiErrorBody {
   statusCode: number;
   message?: string | string[];
   error?: string;
+  /** Для 429: через сколько секунд можно повторить запрос. */
+  retryAfterSeconds?: number;
 }

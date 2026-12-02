@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 
 import { AppConfigModule } from './config/app-config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EmailVerificationModule } from './email-verification/email-verification.module.js';
 import { HealthModule } from './health/health.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { StudentModule } from './student/student.module.js';
@@ -14,6 +16,8 @@ import { SyncModule } from './sync/sync.module.js';
   imports: [
     AppConfigModule,
     DatabaseModule,
+    MailModule,
+    EmailVerificationModule,
     SecurityModule,
     HealthModule,
     StudentModule,

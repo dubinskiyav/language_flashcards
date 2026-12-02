@@ -8,8 +8,17 @@ export class StudentDto {
   @ApiProperty({ example: 'student', description: 'Логин, регистрозависимый' })
   login!: string;
 
-  @ApiProperty({ example: 'student@example.com', description: 'Email, уникальный' })
+  @ApiProperty({ example: 'student@example.com', description: 'Email, уникальный без учёта регистра' })
   email!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: null,
+    description: 'Момент подтверждения email; null — адрес не подтверждён',
+  })
+  emailVerifiedAt!: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: 'Иван', description: 'Ник' })
   nickname!: string | null;
