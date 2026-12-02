@@ -11,6 +11,7 @@ import {
 } from './student.mapper.js';
 
 const STUDENT_LOGIN_UQ = 'student_login_uq';
+const STUDENT_EMAIL_UQ = 'student_email_uq';
 
 @Injectable()
 export class StudentService {
@@ -58,24 +59,29 @@ export class StudentService {
     return (result.rowCount ?? 0) > 0;
   }
 
-  /** @throws ConflictException если логин уже занят */
+  /** @throws ConflictException если логин или email уже заняты */
   async create(input: {
     login: string;
+    email: string;
     passwordHash: string;
     nickname: string | null;
   }): Promise<StudentDto> {
     try {
       const result = await this.database.query<StudentRow>(
-        `INSERT INTO student (student_login, student_password_hash, student_nickname)
-         VALUES ($1, $2, $3)
+        `INSERT INTO student (student_login, student_email, student_password_hash, student_nickname)
+         VALUES ($1, $2, $3, $4)
          RETURNING ${STUDENT_COLUMNS}`,
-        [input.login, input.passwordHash, input.nickname],
+        [input.login, input.email, input.passwordHash, input.nickname],
       );
 
       return mapStudentRow(result.rows[0]!);
     } catch (error) {
       if (isUniqueViolation(error, STUDENT_LOGIN_UQ)) {
         throw new ConflictException('Логин уже занят');
+      }
+
+      if (isUniqueViolation(error, STUDENT_EMAIL_UQ)) {
+        throw new ConflictException('Email уже занят');
       }
 
       throw error;

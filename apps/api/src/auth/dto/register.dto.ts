@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({
@@ -15,6 +15,15 @@ export class RegisterDto {
   @MaxLength(64, { message: 'login длиннее 64 символов' })
   @Matches(/^[A-Za-z0-9_.-]+$/, { message: 'login: только латиница, цифры, _ . -' })
   login!: string;
+
+  @ApiProperty({ example: 'student@example.com', maxLength: 254, description: 'Email, уникальный' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsString({ message: 'email должен быть строкой' })
+  @MaxLength(254, { message: 'email длиннее 254 символов' })
+  @IsEmail({}, { message: 'email имеет неверный формат' })
+  email!: string;
 
   @ApiProperty({ example: 'correct-horse-battery', minLength: 8, maxLength: 128 })
   @IsString({ message: 'password должен быть строкой' })

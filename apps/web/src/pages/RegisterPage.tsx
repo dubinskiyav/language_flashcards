@@ -9,6 +9,7 @@ import { PasswordField } from '../components/PasswordField';
 export function RegisterPage() {
   const { status, register } = useAuth();
   const [loginValue, setLoginValue] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +28,7 @@ export function RegisterPage() {
       const trimmedNickname = nickname.trim();
       await register({
         login: loginValue.trim(),
+        email: email.trim(),
         password,
         nickname: trimmedNickname.length === 0 ? null : trimmedNickname,
       });
@@ -54,6 +56,19 @@ export function RegisterPage() {
             autoFocus
           />
           <small className="hint">От 3 до 64 символов: латиница, цифры, _ . -</small>
+        </label>
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            maxLength={254}
+            placeholder="student@example.com"
+            required
+          />
+          <small className="hint">Уникальный, другим студентам не показывается</small>
         </label>
         <PasswordField
           label="Пароль"

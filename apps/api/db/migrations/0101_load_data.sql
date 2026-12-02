@@ -10,10 +10,11 @@
 SET search_path = main, public;
 
 -- Студент: если логин уже занят, пароль не перезаписываем.
-INSERT INTO student (student_id, student_login, student_password_hash, student_nickname)
+INSERT INTO student (student_id, student_login, student_email, student_password_hash, student_nickname)
 VALUES (
     'a1111111-1111-4111-8111-000000000001',
     'dubinskiyav',
+    'dubinskiyav@example.com',
     '$argon2id$v=19$m=19456,t=2,p=1$L2Wn1DYTqF0pj7eXCuHe6w$dmJo1Y0LbH86sZ6Bt+u35If6AO96WSWf76KI3eX+2vA',
     'Дубинский'
 )

@@ -23,6 +23,7 @@ export class AuthService {
     const passwordHash = await this.passwords.hash(dto.password);
     const student = await this.student.create({
       login: dto.login,
+      email: dto.email,
       passwordHash,
       nickname: dto.nickname ?? null,
     });

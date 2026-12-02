@@ -149,7 +149,7 @@ API=http://localhost:3000/api/v1
 
 # Регистрация: сразу возвращает student + пару токенов
 curl -s -X POST $API/auth/register -H 'Content-Type: application/json' \
-  -d '{"login":"student","password":"correct-horse-battery","nickname":"Иван"}'
+  -d '{"login":"student","email":"student@example.com","password":"correct-horse-battery","nickname":"Иван"}'
 
 # Вход
 curl -s -X POST $API/auth/login -H 'Content-Type: application/json' \

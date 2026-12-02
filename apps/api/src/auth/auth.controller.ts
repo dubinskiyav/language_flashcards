@@ -29,7 +29,7 @@ export class AuthController {
   @Post('register')
   @ApiOperation({ summary: 'Регистрация; сразу выдаёт пару токенов' })
   @ApiCreatedResponse({ type: AuthResponseDto, description: 'Студент создан' })
-  @ApiConflictResponse({ description: 'Логин уже занят' })
+  @ApiConflictResponse({ description: 'Логин или email уже заняты' })
   register(@Body() dto: RegisterDto): Promise<AuthResponseDto> {
     return this.auth.register(dto);
   }

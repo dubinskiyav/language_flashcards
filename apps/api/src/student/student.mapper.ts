@@ -4,6 +4,7 @@ import type { StudentDto } from './dto/student.dto.js';
 export interface StudentRow {
   student_id: string;
   student_login: string;
+  student_email: string;
   student_nickname: string | null;
   student_created_at: Date;
   student_updated_at: Date;
@@ -18,6 +19,7 @@ export interface StudentWithPasswordRow extends StudentRow {
 export const STUDENT_COLUMNS = [
   'student_id',
   'student_login',
+  'student_email',
   'student_nickname',
   'student_created_at',
   'student_updated_at',
@@ -27,6 +29,7 @@ export function mapStudentRow(row: StudentRow): StudentDto {
   return {
     id: row.student_id,
     login: row.student_login,
+    email: row.student_email,
     nickname: row.student_nickname,
     createdAt: row.student_created_at.toISOString(),
     updatedAt: row.student_updated_at.toISOString(),

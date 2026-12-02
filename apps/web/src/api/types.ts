@@ -7,6 +7,7 @@
 export interface Student {
   id: string;
   login: string;
+  email: string;
   nickname: string | null;
   createdAt: string;
   updatedAt: string;
@@ -32,6 +33,7 @@ export interface LoginRequest {
 
 export interface RegisterRequest {
   login: string;
+  email: string;
   password: string;
   nickname?: string | null;
 }

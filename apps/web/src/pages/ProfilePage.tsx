@@ -78,6 +78,8 @@ export function ProfilePage() {
       <dl className="details">
         <dt>Логин</dt>
         <dd>{student.login}</dd>
+        <dt>Email</dt>
+        <dd>{student.email}</dd>
         <dt>ID</dt>
         <dd className="mono">{student.id}</dd>
         <dt>Создан</dt>
