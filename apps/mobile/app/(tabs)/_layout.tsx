@@ -37,6 +37,19 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="help"
+        options={{
+          title: 'Помощь',
+          tabBarIcon: ({ color }) => (
+            <SymbolView
+              name={{ ios: 'questionmark.circle', android: 'help', web: 'help' }}
+              tintColor={color}
+              size={26}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Профиль',

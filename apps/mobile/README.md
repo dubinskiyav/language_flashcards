@@ -26,8 +26,9 @@ npm run typecheck      # tsc --noEmit
 ```
 app/                     # маршруты expo-router
   _layout.tsx            # AuthProvider + Stack
-  (tabs)/_layout.tsx     # нижние вкладки: «Модули» и «Профиль»
+  (tabs)/_layout.tsx     # нижние вкладки: «Модули», «Помощь» и «Профиль»
   (tabs)/index.tsx       # список модулей (FlatList, pull-to-refresh)
+  (tabs)/help.tsx        # справка: где добавлять модули/карточки, смысл свайпов
   (tabs)/profile.tsx     # профиль / вход-выход
   (tabs)/study/[moduleId].tsx # изучение карточек: свайпы, счётчики, действия в нижнем меню
   login.tsx              # вход по логину и паролю

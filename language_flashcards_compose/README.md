@@ -395,6 +395,43 @@ curl -sI https://flashcards.adubinskiy.ru/ | head -n 1    # 200 — сайт п�
 - `WEB_PORT_EXTERNAL` — порт на `127.0.0.1` для отладки, по умолчанию 8080.
   Наружу он не открывается: снаружи сайт доступен только через Caddy.
 
+### APK для Android
+
+Кнопка «Скачать для Android» на главной ведёт на `/downloads/language-flashcards.apk`.
+Каталог `downloads` (или `APK_DIR` из `.env`) монтируется в `web` как
+`/usr/share/nginx/html/downloads:ro`, поэтому **пересборка и перезапуск
+контейнеров для обновления APK не нужны** — nginx читает файл с диска на каждый
+запрос:
+
+```bash
+cd apps/mobile/android
+./gradlew.bat assembleRelease        # Windows; на Linux/macOS — ./gradlew
+scp -i ~/keys/rsa/key -o IdentitiesOnly=yes \
+  app/build/outputs/apk/release/language-flashcards.apk \
+  root@flashcards.adubinskiy.ru:/opt/language_flashcards/language_flashcards_compose/downloads/
+
+# проверка: файл на месте и раздаётся с нужным типом
+curl -sI https://flashcards.adubinskiy.ru/downloads/language-flashcards.apk | head -n 3
+# HTTP/2 200, content-type: application/vnd.android.package-archive
+```
+
+Особенности:
+
+- `APK_DIR` в `.env` должен указывать на тот же каталог, куда идёт `scp`
+  (по умолчанию `./downloads`); сверить, что видит контейнер:
+  `docker compose exec web ls -l /usr/share/nginx/html/downloads`;
+- `location /downloads/` отдаёт `expires 1h`, а имя файла не меняется — браузер
+  может отдать копию из кэша; для проверки конкретной сборки открывайте
+  `/downloads/language-flashcards.apk?v=2` и следите за `Last-Modified`;
+- при выпуске новой сборки поднимайте `versionCode` и `versionName` в
+  `apps/mobile/android/app/build.gradle` — иначе Android считает APK той же
+  версией (обновление поверх возможно, но «Обновить» не показывается);
+- release подписывается `signingConfigs.debug` (`apps/mobile/android/app/debug.keystore`):
+  обновления поверх установленного приложения проходят только с тем же ключом,
+  поэтому ключ нельзя терять/менять;
+- перезапуск контейнеров нужен только при изменении кода API/web
+  (`docker compose up -d --build api`), сам APK к ним отношения не имеет.
+
 ### Разработка web без Docker
 
 Нужны Node.js 24+ и запущенный API на `http://localhost:3000`:
