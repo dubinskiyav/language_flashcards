@@ -6,8 +6,9 @@ import { useAuth } from '../auth/AuthContext';
 import { PasswordField } from '../components/PasswordField';
 
 export function ProfilePage() {
-  const { student, saveNickname, changePassword } = useAuth();
+  const { student, saveProfile, changePassword } = useAuth();
   const [nickname, setNickname] = useState(student?.nickname ?? '');
+  const [email, setEmail] = useState(student?.email ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,11 +29,23 @@ export function ProfilePage() {
     event.preventDefault();
     setError(null);
     setSaved(false);
+
+    const trimmedEmail = email.trim();
+    const trimmedNickname = nickname.trim();
+
+    if (trimmedEmail.length === 0) {
+      setError('Email обязателен');
+      return;
+    }
+
     setSaving(true);
 
     try {
-      const trimmed = nickname.trim();
-      await saveNickname(trimmed.length === 0 ? null : trimmed);
+      await saveProfile({
+        email: trimmedEmail,
+        nickname: trimmedNickname.length === 0 ? null : trimmedNickname,
+      });
+      setEmail(trimmedEmail);
       setSaved(true);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Не удалось сохранить');
@@ -78,8 +91,6 @@ export function ProfilePage() {
       <dl className="details">
         <dt>Логин</dt>
         <dd>{student.login}</dd>
-        <dt>Email</dt>
-        <dd>{student.email}</dd>
         <dt>ID</dt>
         <dd className="mono">{student.id}</dd>
         <dt>Создан</dt>
@@ -87,6 +98,19 @@ export function ProfilePage() {
       </dl>
 
       <form className="form" onSubmit={handleSubmit}>
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            maxLength={254}
+            placeholder="student@example.com"
+            required
+          />
+          <small className="hint">Уникальный, другим студентам не показывается</small>
+        </label>
         <label className="field">
           <span>Ник</span>
           <input

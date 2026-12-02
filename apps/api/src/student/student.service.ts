@@ -88,24 +88,49 @@ export class StudentService {
     }
   }
 
-  /** `nickname === undefined` — не менять; `null` — очистить. */
+  /**
+   * Частичное обновление профиля: поля, которых нет в `input`, не меняются,
+   * `nickname: null` очищает ник.
+   * @throws ConflictException если новый email уже занят
+   */
   async updateProfile(
     studentId: string,
-    nickname: string | null | undefined,
+    input: { email?: string; nickname?: string | null },
   ): Promise<StudentDto | null> {
-    if (nickname === undefined) {
+    const assignments: string[] = [];
+    const values: unknown[] = [studentId];
+
+    if (input.email !== undefined) {
+      values.push(input.email);
+      assignments.push(`student_email = $${values.length}`);
+    }
+
+    if (input.nickname !== undefined) {
+      values.push(input.nickname);
+      assignments.push(`student_nickname = $${values.length}`);
+    }
+
+    if (assignments.length === 0) {
       return this.findById(studentId);
     }
 
-    const result = await this.database.query<StudentRow>(
-      `UPDATE student
-          SET student_nickname = $2,
-              student_updated_at = now()
-        WHERE student_id = $1
-        RETURNING ${STUDENT_COLUMNS}`,
-      [studentId, nickname],
-    );
+    try {
+      const result = await this.database.query<StudentRow>(
+        `UPDATE student
+            SET ${assignments.join(', ')},
+                student_updated_at = now()
+          WHERE student_id = $1
+          RETURNING ${STUDENT_COLUMNS}`,
+        values,
+      );
 
-    return result.rows[0] === undefined ? null : mapStudentRow(result.rows[0]);
+      return result.rows[0] === undefined ? null : mapStudentRow(result.rows[0]);
+    } catch (error) {
+      if (isUniqueViolation(error, STUDENT_EMAIL_UQ)) {
+        throw new ConflictException('Email уже занят');
+      }
+
+      throw error;
+    }
   }
 }

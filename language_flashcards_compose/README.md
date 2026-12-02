@@ -158,6 +158,10 @@ curl -s -X POST $API/auth/login -H 'Content-Type: application/json' \
 # Профиль (подставьте accessToken из ответа)
 curl -s $API/students/me -H "Authorization: Bearer $ACCESS"
 
+# Частичное обновление профиля: email и/или ник (nickname: null очищает ник)
+curl -s -X PATCH $API/students/me -H "Authorization: Bearer $ACCESS" \
+  -H 'Content-Type: application/json' -d '{"email":"new@example.com","nickname":"Иван"}'
+
 # Обновление пары токенов; старый refresh-токен при этом отзывается
 curl -s -X POST $API/auth/refresh -H 'Content-Type: application/json' \
   -d '{"refreshToken":"..."}'

@@ -43,6 +43,12 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+/** Тело `PATCH /students/me`: отсутствие поля — не менять, `nickname: null` — очистить. */
+export interface UpdateStudentRequest {
+  email?: string;
+  nickname?: string | null;
+}
+
 /** Модуль карточек (ответ `GET /modules`, `/modules/:id`). */
 export interface Module {
   id: string;

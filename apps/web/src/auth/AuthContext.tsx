@@ -9,12 +9,13 @@ import {
   register as registerRequest,
 } from '../api/auth';
 import { setSessionExpiredHandler } from '../api/http';
-import { updateNickname as updateNicknameRequest } from '../api/students';
+import { updateProfile as updateProfileRequest } from '../api/students';
 import type {
   ChangePasswordRequest,
   LoginRequest,
   RegisterRequest,
   Student,
+  UpdateStudentRequest,
 } from '../api/types';
 import { restoreSession } from './session';
 
@@ -26,7 +27,7 @@ interface AuthContextValue {
   login: (input: LoginRequest) => Promise<void>;
   register: (input: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
-  saveNickname: (nickname: string | null) => Promise<void>;
+  saveProfile: (input: UpdateStudentRequest) => Promise<void>;
   changePassword: (input: ChangePasswordRequest) => Promise<void>;
 }
 
@@ -85,8 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous');
   }, []);
 
-  const saveNickname = useCallback(async (nickname: string | null) => {
-    const updated = await updateNicknameRequest(nickname);
+  const saveProfile = useCallback(async (input: UpdateStudentRequest) => {
+    const updated = await updateProfileRequest(input);
     setStudent(updated);
   }, []);
 
@@ -97,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, student, login, register, logout, saveNickname, changePassword }),
-    [status, student, login, register, logout, saveNickname, changePassword],
+    () => ({ status, student, login, register, logout, saveProfile, changePassword }),
+    [status, student, login, register, logout, saveProfile, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

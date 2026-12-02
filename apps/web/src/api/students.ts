@@ -1,14 +1,14 @@
 import { apiRequest } from './http';
-import type { Student } from './types';
+import type { Student, UpdateStudentRequest } from './types';
 
 export function fetchMe(): Promise<Student> {
   return apiRequest<Student>('/students/me');
 }
 
-/** `null` очищает ник (см. PATCH /students/me). */
-export function updateNickname(nickname: string | null): Promise<Student> {
+/** Частичное обновление: `nickname: null` очищает ник (см. PATCH /students/me). */
+export function updateProfile(input: UpdateStudentRequest): Promise<Student> {
   return apiRequest<Student>('/students/me', {
     method: 'PATCH',
-    body: { nickname },
+    body: input,
   });
 }
