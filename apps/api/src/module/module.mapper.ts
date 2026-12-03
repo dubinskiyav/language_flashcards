@@ -13,6 +13,10 @@ export interface ModuleRow {
   module_updated_at: Date;
   /** COUNT(*) в PostgreSQL — bigint, `pg` отдаёт строкой. */
   card_count: string | number;
+  /** Сколько карточек модуля студент отметил выученными (COUNT — bigint). */
+  learned_card_count: string | number;
+  /** Последнее сохранение прогресса (в т.ч. просто открытие изучения); null — прогресса нет. */
+  progress_updated_at: Date | null;
 }
 
 const MODULE_COLUMN_NAMES = [
@@ -34,11 +38,21 @@ export const MODULE_COLUMNS = MODULE_COLUMN_NAMES.join(', ');
 export const MODULE_COLUMNS_M = MODULE_COLUMN_NAMES.map((column) => `m.${column}`).join(', ');
 
 /**
- * Колонки модуля + число карточек.
+ * Колонки модуля + число карточек и сводка прогресса студента-владельца.
  * `m` — обязательный алиас таблицы `module` в запросе.
+ * Прогресс берётся по `m.module_student_id`: модуль отдаётся только владельцу.
  */
 export const MODULE_VIEW_COLUMNS_M = `${MODULE_COLUMNS_M},
-  (SELECT COUNT(*) FROM card c WHERE c.card_module_id = m.module_id) AS card_count`;
+  (SELECT COUNT(*) FROM card c WHERE c.card_module_id = m.module_id) AS card_count,
+  (SELECT COUNT(*)
+     FROM card_progress p
+    WHERE p.card_progress_student_id = m.module_student_id
+      AND p.card_progress_module_id = m.module_id
+      AND p.card_progress_is_learned) AS learned_card_count,
+  (SELECT MAX(p.card_progress_updated_at)
+     FROM card_progress p
+    WHERE p.card_progress_student_id = m.module_student_id
+      AND p.card_progress_module_id = m.module_id) AS progress_updated_at`;
 
 export function mapModuleRow(row: ModuleRow, studentId: string): ModuleDto {
   return {
@@ -48,6 +62,9 @@ export function mapModuleRow(row: ModuleRow, studentId: string): ModuleDto {
     description: row.module_description,
     isPublic: row.module_is_public,
     cardCount: Number(row.card_count),
+    learnedCardCount: Number(row.learned_card_count),
+    progressUpdatedAt:
+      row.progress_updated_at === null ? null : row.progress_updated_at.toISOString(),
     sourceLanguageCode: row.module_source_language_code,
     targetLanguageCode: row.module_target_language_code,
     isOwner: row.module_student_id === studentId,

@@ -71,6 +71,10 @@ export interface Module {
   description: string | null;
   isPublic: boolean;
   cardCount: number;
+  /** Сколько карточек модуля выучено текущим студентом. */
+  learnedCardCount: number;
+  /** Последнее сохранение прогресса (включая открытие изучения); null — прогресса нет. */
+  progressUpdatedAt: string | null;
   sourceLanguageCode: string;
   targetLanguageCode: string;
   isOwner: boolean;

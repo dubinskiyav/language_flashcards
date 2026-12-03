@@ -50,7 +50,9 @@ export class ModuleService {
            module_source_language_code, module_target_language_code
          )
          VALUES ($1, $2, $3, false, $4, $5)
-         RETURNING ${MODULE_COLUMNS}, 0 AS card_count`,
+         RETURNING ${MODULE_COLUMNS}, 0 AS card_count,
+                   0 AS learned_card_count,
+                   NULL::timestamptz AS progress_updated_at`,
         [studentId, dto.title, dto.description ?? null, source, target],
       );
 
@@ -150,7 +152,16 @@ export class ModuleService {
          SELECT u.module_id, u.module_student_id, u.module_title, u.module_description,
                 u.module_is_public, u.module_source_language_code,
                 u.module_target_language_code, u.module_created_at, u.module_updated_at,
-                (SELECT COUNT(*) FROM card c WHERE c.card_module_id = u.module_id) AS card_count
+                (SELECT COUNT(*) FROM card c WHERE c.card_module_id = u.module_id) AS card_count,
+                (SELECT COUNT(*)
+                   FROM card_progress p
+                  WHERE p.card_progress_student_id = u.module_student_id
+                    AND p.card_progress_module_id = u.module_id
+                    AND p.card_progress_is_learned) AS learned_card_count,
+                (SELECT MAX(p.card_progress_updated_at)
+                   FROM card_progress p
+                  WHERE p.card_progress_student_id = u.module_student_id
+                    AND p.card_progress_module_id = u.module_id) AS progress_updated_at
            FROM updated u`,
         [
           moduleId,

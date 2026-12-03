@@ -454,6 +454,23 @@ a {
   font-size: 0.8rem;
 }
 
+/* Дата последнего прогресса: справа-снизу карточки модуля. */
+.module-progress {
+  align-self: flex-end;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.module-progress-complete {
+  color: #15803d;
+}
+
+.module-progress-partial {
+  color: #b91c1c;
+}
+
 .module-meta {
   display: flex;
   flex-wrap: wrap;

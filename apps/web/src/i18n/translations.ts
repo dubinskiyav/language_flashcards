@@ -129,6 +129,8 @@ const ru = {
   'modules.create': 'Создать модуль',
   'modules.sourceLanguage': 'Исходный язык',
   'modules.targetLanguage': 'Язык перевода',
+  'modules.progressComplete': 'Выучен полностью',
+  'modules.progressPartial': 'Выучен частично',
 
   'module.title': 'Модуль',
   'module.notFound': 'Модуль не найден или недоступен',
@@ -334,6 +336,8 @@ const en: Record<TranslationKey, string> = {
   'modules.create': 'Create module',
   'modules.sourceLanguage': 'Source language',
   'modules.targetLanguage': 'Target language',
+  'modules.progressComplete': 'Fully learned',
+  'modules.progressPartial': 'Partially learned',
 
   'module.title': 'Module',
   'module.notFound': 'Module not found or unavailable',

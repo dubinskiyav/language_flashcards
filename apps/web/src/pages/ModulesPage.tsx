@@ -20,7 +20,7 @@ export function ModulesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { student } = useAuth();
-  const { t, cardsCount } = useI18n();
+  const { t, cardsCount, formatDate } = useI18n();
   const languagesQuery = useLanguages();
   const modulesQuery = useQuery({ queryKey: moduleKeys.list(), queryFn: fetchModules });
 
@@ -99,23 +99,46 @@ export function ModulesPage() {
 
       {visible.length > 0 && (
         <ul className="module-list">
-          {visible.map((item) => (
-            <li className="module-list-item" key={item.id}>
-              <Link className="module-card" to={`/modules/${item.id}`}>
-                <span className="module-card-title">{item.title}</span>
-                {item.description !== null && (
-                  <span className="module-card-description">{item.description}</span>
-                )}
-                <span className="module-card-meta">
-                  <span className="badge">{pairLabel(item, languages, t)}</span>
-                  <span className="badge">{cardsCount(item.cardCount)}</span>
-                </span>
-              </Link>
-              <Link className="button module-study-button" to={`/modules/${item.id}/study`}>
-                {t('modules.study')}
-              </Link>
-            </li>
-          ))}
+          {visible.map((item) => {
+            // Полностью выучен — все карточки отмечены; иначе любой сохранённый
+            // прогресс (включая открытие изучения) считается начатым модулем.
+            const progressComplete =
+              item.cardCount > 0 && item.learnedCardCount >= item.cardCount;
+
+            return (
+              <li className="module-list-item" key={item.id}>
+                <Link className="module-card" to={`/modules/${item.id}`}>
+                  <span className="module-card-title">{item.title}</span>
+                  {item.description !== null && (
+                    <span className="module-card-description">{item.description}</span>
+                  )}
+                  <span className="module-card-meta">
+                    <span className="badge">{pairLabel(item, languages, t)}</span>
+                    <span className="badge">{cardsCount(item.cardCount)}</span>
+                  </span>
+                  {item.progressUpdatedAt !== null && (
+                    <span
+                      className={`module-progress ${
+                        progressComplete
+                          ? 'module-progress-complete'
+                          : 'module-progress-partial'
+                      }`}
+                      title={t(
+                        progressComplete
+                          ? 'modules.progressComplete'
+                          : 'modules.progressPartial',
+                      )}
+                    >
+                      {formatDate(item.progressUpdatedAt)}
+                    </span>
+                  )}
+                </Link>
+                <Link className="button module-study-button" to={`/modules/${item.id}/study`}>
+                  {t('modules.study')}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

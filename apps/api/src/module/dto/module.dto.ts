@@ -26,6 +26,18 @@ export class ModuleDto {
   @ApiProperty({ example: 12, description: 'Количество карточек' })
   cardCount!: number;
 
+  @ApiProperty({ example: 5, description: 'Сколько карточек модуля выучено текущим студентом' })
+  learnedCardCount!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Когда последний раз сохранялся прогресс модуля (включая открытие изучения); null — прогресса нет',
+  })
+  progressUpdatedAt!: string | null;
+
   @ApiProperty({ example: 'ru', description: 'Исходный язык модуля (ISO 639-1)' })
   sourceLanguageCode!: string;
 
