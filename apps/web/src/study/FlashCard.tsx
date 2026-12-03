@@ -207,7 +207,7 @@ export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardP
       style={{ transform: `translateY(${dragY}px)` }}
       role="button"
       tabIndex={0}
-      aria-label="Карточка. Нажмите, чтобы перевернуть; свайп вверх — выучено, вниз — не выучено"
+      aria-label="Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishGesture}
@@ -219,14 +219,14 @@ export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardP
         style={{ opacity: learnedOpacity }}
         aria-hidden="true"
       >
-        ВЫУЧЕНА
+        ИЗУЧЕНО
       </span>
       <span
         className="study-swipe-badge study-swipe-badge-unlearned"
         style={{ opacity: unlearnedOpacity }}
         aria-hidden="true"
       >
-        НЕ ВЫУЧЕНА
+        НЕ ИЗУЧЕНО
       </span>
 
       <div className={`study-flashcard-inner${flipped ? ' is-flipped' : ''}`}>

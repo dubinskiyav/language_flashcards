@@ -20,7 +20,6 @@ import { DEFAULT_STUDY_SETTINGS } from '../study/settings';
 import { StudyCounters } from '../study/StudyCounters';
 import { TrophyView } from '../study/TrophyView';
 import { describeError } from '../utils/errors';
-import { cardsCountLabel } from '../utils/plural';
 
 /** Экран изучения модуля: карточки, прогресс и ответы свайпом. */
 export function StudyPage() {
@@ -114,12 +113,7 @@ export function StudyPage() {
       </p>
 
       <div className="study-page-header">
-        <div>
-          <h1>{module.title}</h1>
-          <p className="study-page-subtitle">
-            {cardsCountLabel(cards.length)} · прогресс сохраняется на сервере
-          </p>
-        </div>
+        <h1>{module.title}</h1>
         <Link className="button button-secondary" to={`/modules/${module.id}`}>
           К модулю
         </Link>
@@ -400,7 +394,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               onClick={() => answer('down')}
               disabled={busy}
             >
-              Не выучено
+              Не изучено
             </button>
             <button
               type="button"
@@ -408,13 +402,9 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               onClick={() => answer('up')}
               disabled={busy}
             >
-              Выучено
+              Изучено
             </button>
           </div>
-
-          <p className="study-hint muted">
-            Свайп вверх — «выучено», вниз — «не выучено». Нажмите на карточку, чтобы перевернуть.
-          </p>
         </>
       ) : (
         <TrophyView learned={learnedCount} total={cards.length} />
@@ -442,14 +432,6 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
           disabled={busy}
         >
           {pending === 'reset' ? 'Очищаем…' : 'Очистить прогресс'}
-        </button>
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => void handleRefresh()}
-          disabled={busy}
-        >
-          {pending === 'refresh' ? 'Обновляем…' : 'Перечитать с сервера'}
         </button>
       </div>
     </>
