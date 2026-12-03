@@ -158,12 +158,10 @@ export class ModuleService {
                   WHERE p.card_progress_student_id = u.module_student_id
                     AND p.card_progress_module_id = u.module_id
                     AND p.card_progress_is_learned) AS learned_card_count,
-                (SELECT MAX(p.card_progress_updated_at)
+                (SELECT MAX(p.card_progress_answered_at)
                    FROM card_progress p
                   WHERE p.card_progress_student_id = u.module_student_id
-                    AND p.card_progress_module_id = u.module_id
-                    AND (p.card_progress_is_learned OR p.card_progress_is_unlearned))
-                  AS progress_updated_at
+                    AND p.card_progress_module_id = u.module_id) AS progress_updated_at
            FROM updated u`,
         [
           moduleId,

@@ -62,6 +62,13 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE module ADD COLUMN module_source_language_code TEXT NOT NULL DEFAULT 'ru';
   ALTER TABLE module ADD COLUMN module_target_language_code TEXT NOT NULL DEFAULT 'en';
   `,
+  `
+  ALTER TABLE card_progress ADD COLUMN card_progress_answered_at TEXT;
+
+  UPDATE card_progress
+     SET card_progress_answered_at = card_progress_updated_at
+   WHERE card_progress_is_learned = 1 OR card_progress_is_unlearned = 1;
+  `,
 ];
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;

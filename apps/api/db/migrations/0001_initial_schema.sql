@@ -160,6 +160,7 @@ CREATE TABLE card_progress (
     card_progress_is_learned   BOOLEAN     NOT NULL DEFAULT false,
     card_progress_is_unlearned BOOLEAN     NOT NULL DEFAULT false,
     card_progress_is_current   BOOLEAN     NOT NULL DEFAULT false,
+    card_progress_answered_at  TIMESTAMPTZ,
     card_progress_extra_data   BYTEA,
     card_progress_created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     card_progress_updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -184,6 +185,7 @@ COMMENT ON COLUMN card_progress.card_progress_card_id IS 'Карточка → c
 COMMENT ON COLUMN card_progress.card_progress_is_learned IS 'Карточка отмечена выученной';
 COMMENT ON COLUMN card_progress.card_progress_is_unlearned IS 'Карточка отмечена невыученной в текущем круге';
 COMMENT ON COLUMN card_progress.card_progress_is_current IS 'Карточка показывалась последней: с неё продолжится изучение';
+COMMENT ON COLUMN card_progress.card_progress_answered_at IS 'Момент последнего ответа по карточке; NULL — ответов не было (карточку только открывали)';
 COMMENT ON COLUMN card_progress.card_progress_extra_data IS 'Произвольные данные';
 COMMENT ON COLUMN card_progress.card_progress_created_at IS 'Момент создания записи';
 COMMENT ON COLUMN card_progress.card_progress_updated_at IS 'Момент последнего изменения';

@@ -57,8 +57,9 @@ export async function findCurrentCardId(moduleId: string): Promise<string | null
 
 /**
  * Отмечает карточку текущей, не меняя отметку «выучена».
- * Время изменения (`card_progress_updated_at`) не обновляется: простой
- * просмотр не считается прогрессом — дата на карточке модуля это время ответа.
+ * `card_progress_updated_at` и `card_progress_answered_at` не обновляются:
+ * простой просмотр не считается прогрессом — дата на карточке модуля это
+ * время последнего ответа.
  */
 export async function setCurrentCard(moduleId: string, cardId: string): Promise<void> {
   const database = await getDatabase();
@@ -91,6 +92,9 @@ export type CardAnswer = 'learned' | 'unlearned';
  * `nextCardId === null` — круг закончен, текущей карточки нет.
  * `startNewRound` — начинается новый круг: прошлые отметки «не выучена»
  * сбрасываются, эти карточки снова попадают в «Осталось».
+ *
+ * `card_progress_answered_at` пишется при любом ответе и новым кругом
+ * не сбрасывается: дата на карточке модуля — время последнего ответа.
  */
 export async function saveCardAnswer(
   moduleId: string,
@@ -108,15 +112,17 @@ export async function saveCardAnswer(
     await database.runAsync(
       `INSERT INTO card_progress (
          card_progress_card_id, card_progress_module_id, card_progress_is_learned,
-         card_progress_is_unlearned, card_progress_is_current, card_progress_updated_at
-       ) VALUES (?, ?, ?, ?, 0, ?)
+         card_progress_is_unlearned, card_progress_is_current, card_progress_updated_at,
+         card_progress_answered_at
+       ) VALUES (?, ?, ?, ?, 0, ?, ?)
        ON CONFLICT(card_progress_card_id) DO UPDATE SET
          card_progress_module_id = excluded.card_progress_module_id,
          card_progress_is_learned = excluded.card_progress_is_learned,
          card_progress_is_unlearned = excluded.card_progress_is_unlearned,
          card_progress_is_current = 0,
-         card_progress_updated_at = excluded.card_progress_updated_at`,
-      [cardId, moduleId, isLearned, isUnlearned, updatedAt],
+         card_progress_updated_at = excluded.card_progress_updated_at,
+         card_progress_answered_at = excluded.card_progress_answered_at`,
+      [cardId, moduleId, isLearned, isUnlearned, updatedAt, updatedAt],
     );
 
     await database.runAsync(
@@ -159,9 +165,9 @@ export async function resetModuleProgress(moduleId: string): Promise<void> {
 }
 
 /**
- * Возвращает карточки в «Осталось»: снимает отметки «выучена» и «не выучена»,
- * не трогая остальные карточки модуля и текущую позицию изучения.
- * Время изменения не обновляется: сброс ответа не является ответом.
+ * Возвращает карточки в «Осталось»: снимает отметки «выучена» и «не выучена»
+ * и стирает дату ответа (карточка изменилась на сервере), не трогая остальные
+ * карточки модуля и текущую позицию изучения.
  */
 export async function resetCardsProgress(
   moduleId: string,
@@ -178,7 +184,8 @@ export async function resetCardsProgress(
       await database.runAsync(
         `UPDATE card_progress
             SET card_progress_is_learned = 0,
-                card_progress_is_unlearned = 0
+                card_progress_is_unlearned = 0,
+                card_progress_answered_at = NULL
           WHERE card_progress_module_id = ? AND card_progress_card_id = ?`,
         [moduleId, cardId],
       );

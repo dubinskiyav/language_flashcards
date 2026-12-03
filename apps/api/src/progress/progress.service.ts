@@ -50,8 +50,9 @@ export class ProgressService {
    * Запоминает карточку, которую студент видит последней.
    * `cardId: null` очищает текущую карточку.
    *
-   * `card_progress_updated_at` здесь не меняется: простой просмотр карточки
-   * не считается прогрессом, дата на карточке модуля — время последнего ответа.
+   * `card_progress_updated_at` и `card_progress_answered_at` здесь не меняются:
+   * простой просмотр карточки не считается прогрессом, дата на карточке
+   * модуля — время последнего ответа.
    */
   async setCurrent(moduleId: string, studentId: string, dto: SetCurrentCardDto): Promise<void> {
     const cardId = dto.cardId ?? null;
@@ -92,8 +93,9 @@ export class ProgressService {
    * `nextCardId === null` — круг закончен, текущей карточки нет.
    * `startNewRound` — новый круг: отметки «не выучена» сбрасываются.
    *
-   * `card_progress_updated_at` меняется только у карточки с ответом: дата
-   * на карточке модуля — время последнего ответа, а не просмотра.
+   * `card_progress_answered_at` пишется при любом ответе (включая «не выучена»)
+   * и новым кругом не сбрасывается: дата на карточке модуля — время последнего
+   * ответа, а не просмотра.
    */
   async saveAnswer(moduleId: string, studentId: string, dto: SaveCardAnswerDto): Promise<void> {
     const nextCardId = dto.nextCardId ?? null;
@@ -110,14 +112,16 @@ export class ProgressService {
       await client.query(
         `INSERT INTO card_progress (
            card_progress_student_id, card_progress_module_id, card_progress_card_id,
-           card_progress_is_learned, card_progress_is_unlearned, card_progress_is_current
-         ) VALUES ($1, $2, $3, $4, $5, false)
+           card_progress_is_learned, card_progress_is_unlearned, card_progress_is_current,
+           card_progress_answered_at
+         ) VALUES ($1, $2, $3, $4, $5, false, now())
          ON CONFLICT (card_progress_student_id, card_progress_card_id) DO UPDATE SET
            card_progress_module_id = excluded.card_progress_module_id,
            card_progress_is_learned = excluded.card_progress_is_learned,
            card_progress_is_unlearned = excluded.card_progress_is_unlearned,
            card_progress_is_current = false,
-           card_progress_updated_at = now()`,
+           card_progress_updated_at = now(),
+           card_progress_answered_at = now()`,
         [studentId, moduleId, dto.cardId, isLearned, !isLearned],
       );
 

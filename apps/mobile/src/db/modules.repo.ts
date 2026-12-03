@@ -26,8 +26,8 @@ interface ModuleRow {
  * `card_progress`. Прогресс в мобильном приложении живёт на устройстве,
  * поэтому дата и число выученных карточек не приходят с сервера.
  *
- * Дата прогресса считается только по карточкам с ответом: запись «студент
- * просто открыл карточку» прогрессом не считается.
+ * Дата прогресса — последний ответ по карточкам (`card_progress_answered_at`):
+ * запись «студент просто открыл карточку» прогрессом не считается.
  *
  * Джойн с `card` отбрасывает прогресс удалённых карточек: сверка карточек
  * заменяет таблицу `card` целиком, а строки прогресса при этом остаются.
@@ -50,12 +50,10 @@ const MODULE_COLUMNS = `
        AND card_progress.card_progress_is_learned = 1
   ) AS module_learned_card_count,
   (
-    SELECT MAX(card_progress.card_progress_updated_at)
+    SELECT MAX(card_progress.card_progress_answered_at)
       FROM card_progress
       JOIN card ON card.card_id = card_progress.card_progress_card_id
      WHERE card_progress.card_progress_module_id = module.module_id
-       AND (card_progress.card_progress_is_learned = 1
-            OR card_progress.card_progress_is_unlearned = 1)
   ) AS module_progress_updated_at,
   module_created_at,
   module_updated_at

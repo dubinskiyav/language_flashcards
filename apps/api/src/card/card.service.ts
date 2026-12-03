@@ -125,7 +125,8 @@ export class CardService {
               SET card_progress_is_learned = false,
                   card_progress_is_unlearned = false,
                   card_progress_is_current = false,
-                  card_progress_updated_at = now()
+                  card_progress_updated_at = now(),
+                  card_progress_answered_at = NULL
             WHERE card_progress_card_id = $1`,
           [cardId],
         );
