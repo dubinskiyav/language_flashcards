@@ -404,7 +404,7 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
             title="Перевести с русского на английский"
             aria-label="Перевести с русского на английский"
           >
-            {translating === 'toEn' ? '…' : '→'}
+            {translating === 'toEn' ? '…' : '>'}
           </button>
           <button
             type="button"
@@ -414,7 +414,7 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
             title="Перевести с английского на русский"
             aria-label="Перевести с английского на русский"
           >
-            {translating === 'toRu' ? '…' : '←'}
+            {translating === 'toRu' ? '…' : '<'}
           </button>
         </div>
         <label className="field">
