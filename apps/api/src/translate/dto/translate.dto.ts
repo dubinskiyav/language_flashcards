@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
-/** MyMemory принимает не больше 500 байт на один запрос. */
+/** Провайдер принимает не больше 500 символов за один запрос. */
 const MAX_TEXT_LENGTH = 500;
 /** Код языка по ISO 639-1: две строчные латинские буквы (ru, en, tr). */
 const LANGUAGE_CODE_PATTERN = /^[a-z]{2}$/;

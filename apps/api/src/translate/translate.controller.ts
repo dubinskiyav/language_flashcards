@@ -32,7 +32,7 @@ export class TranslateController {
   // 30 переводов в минуту с одного IP: кнопка нажимается вручную, этого хватает
   // с запасом, а лимит не даёт выжигать общую бесплатную квоту сервиса.
   @RateLimit({ windowMs: MINUTE_MS, max: 30 })
-  @ApiOperation({ summary: 'Перевести термин между языками из справочника (MyMemory)' })
+  @ApiOperation({ summary: 'Перевести термин между языками из справочника (Google, резерв — MyMemory)' })
   @ApiOkResponse({ type: TranslateResultDto, description: 'Перевод' })
   @ApiBadRequestResponse({
     description: 'Пустой или слишком длинный текст, совпадающие или неизвестные языки',

@@ -106,8 +106,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: "${MAIL_FROM:-Language Flashcards <no-reply@localhost>}"
-      # Перевод терминов: none — выключен, mymemory — бесплатный сервис без ключа.
-      TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-mymemory}
+      # Перевод терминов: none — выключен, google — бесплатный эндпоинт без ключа,
+      # mymemory — резервный сервис без ключа.
+      TRANSLATE_PROVIDER: ${TRANSLATE_PROVIDER:-google}
       MYMEMORY_EMAIL: ${MYMEMORY_EMAIL:-}
     ports:
       # API нужен только внутри сети backend: web проксирует /api/ через nginx.

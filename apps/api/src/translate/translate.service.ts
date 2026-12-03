@@ -10,20 +10,38 @@ import {
 import { AppConfigService } from '../config/app-config.service.js';
 import { LanguageService } from '../language/language.service.js';
 
-/** Бесплатный сервис перевода: ключ не нужен, есть суточная квота на IP. */
+/** Основной бесплатный движок: тот же перевод, что в словаре Chrome, ключ не нужен. */
+const GOOGLE_ENDPOINT = 'https://clients5.google.com/translate_a/t';
+/** Резервный сервис: ключ не нужен, но память пользовательская, качество ниже. */
 const MYMEMORY_ENDPOINT = 'https://api.mymemory.translated.net/get';
 const REQUEST_TIMEOUT_MS = 8_000;
 
+interface MyMemoryMatch {
+  segment?: unknown;
+  translation?: unknown;
+  quality?: unknown;
+  match?: unknown;
+}
+
 interface MyMemoryResponse {
-  responseData?: { translatedText?: unknown };
+  responseData?: { translatedText?: unknown; match?: unknown };
   responseStatus?: unknown;
   responseDetails?: unknown;
+  matches?: unknown;
 }
 
 /**
- * Перевод термина между любыми языками из справочника через MyMemory.
+ * Навигационные обрывки из чужих переводов («Ayrıntılar >>», «Подробнее >>»):
+ * MyMemory иногда выбирает такую запись с нулевым рейтингом вместо перевода.
+ */
+const JUNK_TRANSLATION = />>|<<|→/;
+
+/**
+ * Перевод термина между любыми языками из справочника.
  *
- * Кэша нет: каждый вызов — отдельный запрос к сервису, как и оговорено.
+ * Основной движок — бесплатный эндпоинт Google (ключ не нужен), резервный —
+ * MyMemory: у него пользовательская память с мусорными записями, поэтому ответ
+ * дополнительно проверяется. Кэша нет: каждый вызов — отдельный запрос.
  */
 @Injectable()
 export class TranslateService {
@@ -43,10 +61,76 @@ export class TranslateService {
     // пар и защищает от произвольных строк в langpair.
     await this.languages.assertSupported([from, to]);
 
-    if (this.config.translateProvider === 'none') {
+    const provider = this.config.translateProvider;
+
+    if (provider === 'none') {
       throw new ServiceUnavailableException('Перевод отключён на сервере');
     }
 
+    if (provider === 'google') {
+      try {
+        return await this.translateWithGoogle(text, from, to);
+      } catch (error) {
+        if (!(error instanceof ServiceUnavailableException)) {
+          throw error;
+        }
+
+        this.logger.warn(`Google: ${error.message}. Пробую MyMemory`);
+      }
+    }
+
+    return this.translateWithMyMemory(text, from, to);
+  }
+
+  /**
+   * Перевод через бесплатный эндпоинт Google (клиент словаря Chrome).
+   *
+   * Ответ — JSON-массив, где первый элемент является переводом целиком; для
+   * нескольких строк перевод приходит одной строкой с сохранёнными `\n`.
+   */
+  private async translateWithGoogle(text: string, from: string, to: string): Promise<string> {
+    const url = new URL(GOOGLE_ENDPOINT);
+    url.searchParams.set('client', 'dict-chrome-ex');
+    url.searchParams.set('sl', from);
+    url.searchParams.set('tl', to);
+    url.searchParams.set('q', text);
+
+    let response: Awaited<ReturnType<typeof fetch>>;
+
+    try {
+      response = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ServiceUnavailableException('Сервис перевода не отвечает, попробуйте позже');
+    }
+
+    if (!response.ok) {
+      this.logger.warn(`Google вернул HTTP ${response.status}`);
+      throw new ServiceUnavailableException('Ошибка сервиса перевода');
+    }
+
+    let payload: unknown;
+
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ServiceUnavailableException('Некорректный ответ сервиса перевода');
+    }
+
+    const translated = extractGoogleTranslation(payload);
+
+    if (translated === '') {
+      this.logger.warn('Google вернул пустой перевод');
+      throw new ServiceUnavailableException('Сервис перевода вернул пустой ответ');
+    }
+
+    return translated;
+  }
+
+  /** Перевод через MyMemory с отбраковкой мусорных записей пользовательской памяти. */
+  private async translateWithMyMemory(text: string, from: string, to: string): Promise<string> {
     const url = new URL(MYMEMORY_ENDPOINT);
     url.searchParams.set('q', text);
     url.searchParams.set('langpair', `${from}|${to}`);
@@ -81,7 +165,7 @@ export class TranslateService {
     }
 
     const raw = payload.responseData?.translatedText;
-    const translated = typeof raw === 'string' ? decodeEntities(raw).trim() : '';
+    let translated = typeof raw === 'string' ? decodeEntities(raw).trim() : '';
 
     // При исчерпании квоты MyMemory присылает предупреждение вместо перевода.
     if (translated === '' || /MYMEMORY WARNING/i.test(translated)) {
@@ -91,8 +175,198 @@ export class TranslateService {
       throw tooManyRequests();
     }
 
+    // MyMemory хранит пользовательские переводы и иногда выбирает мусорную
+    // запись с рейтингом 0 (например, «привет» -> «Ayrıntılar >>»), хотя в
+    // ответе есть точные совпадения с нормальным рейтингом.
+    if (isSuspicious(payload, text, to, translated)) {
+      const alternative = pickBestMatch(text, to, payload.matches);
+
+      if (alternative !== null) {
+        if (alternative.toLowerCase() !== translated.toLowerCase()) {
+          this.logger.warn(
+            `MyMemory: ненадёжный перевод «${translated}», взят вариант «${alternative}»`,
+          );
+          translated = alternative;
+        }
+      } else if (JUNK_TRANSLATION.test(translated)) {
+        // Замены нет — не подставляем пользователю обрывок чужого перевода.
+        this.logger.warn(`MyMemory: мусорный перевод «${translated}», замены нет`);
+        throw new ServiceUnavailableException(
+          'Сервис перевода вернул некорректный ответ, попробуйте ещё раз',
+        );
+      }
+    }
+
     return translated;
   }
+}
+
+/**
+ * Достаёт перевод из ответа Google.
+ *
+ * Обычно это `["deniz"]`. На всякий случай поддерживаем вложенные формы
+ * (`[["часть 1", "часть 2"]]`), где каждая часть — отдельное предложение.
+ */
+function extractGoogleTranslation(payload: unknown): string {
+  if (typeof payload === 'string') {
+    return payload.trim();
+  }
+
+  if (!Array.isArray(payload) || payload.length === 0) {
+    return '';
+  }
+
+  const first = payload[0];
+
+  if (typeof first === 'string') {
+    return first.trim();
+  }
+
+  if (!Array.isArray(first)) {
+    return '';
+  }
+
+  const parts: string[] = [];
+
+  for (const item of first) {
+    if (typeof item === 'string') {
+      parts.push(item);
+    } else if (Array.isArray(item) && typeof item[0] === 'string') {
+      parts.push(item[0]);
+    }
+  }
+
+  return parts.join(' ').trim();
+}
+
+/** Ответ похож на обрывок чужого перевода, а не на перевод термина. */
+function isSuspicious(
+  payload: MyMemoryResponse,
+  text: string,
+  to: string,
+  translated: string,
+): boolean {
+  if (JUNK_TRANSLATION.test(translated) || /^[-–—•*]\s/u.test(translated)) {
+    return true;
+  }
+
+  // Для русского перевода латиница — почти наверняка чужая запись.
+  if (!matchesScript(translated, to)) {
+    return true;
+  }
+
+  const best = firstMatch(payload.matches);
+  const quality = best === null ? Number.NaN : toNumber(best.quality);
+
+  // Точное совпадение (match = 1) с нулевым рейтингом — пользовательская
+  // запись, которой никто не подтвердил: доверять ей нельзя.
+  if (toNumber(payload.responseData?.match) === 1 && quality === 0) {
+    return true;
+  }
+
+  // Короткий термин, «переведённый» длинной фразой, — типичный мусор из памяти.
+  const inputWords = countWords(text);
+
+  return inputWords <= 2 && countWords(translated) >= inputWords + 3;
+}
+
+/**
+ * Лучшее точное совпадение из памяти сервиса.
+ *
+ * MyMemory хранит пользовательские переводы, поэтому первые записи могут быть
+ * мусором. Выбираем совпадение с тем же сегментом, подходящим алфавитом и
+ * близким числом слов, отдавая приоритет точности совпадения.
+ */
+function pickBestMatch(text: string, to: string, rawMatches: unknown): string | null {
+  if (!Array.isArray(rawMatches)) {
+    return null;
+  }
+
+  const target = normalize(text);
+  const inputWords = countWords(text);
+  let best: { translation: string; score: number } | null = null;
+
+  for (const item of rawMatches) {
+    if (typeof item !== 'object' || item === null) {
+      continue;
+    }
+
+    const match = item as MyMemoryMatch;
+    const segment = typeof match.segment === 'string' ? normalize(match.segment) : '';
+    const translation = typeof match.translation === 'string' ? match.translation.trim() : '';
+    const quality = toNumber(match.quality);
+
+    if (
+      segment !== target ||
+      translation === '' ||
+      !Number.isFinite(quality) ||
+      quality <= 0 ||
+      JUNK_TRANSLATION.test(translation) ||
+      /^[-–—•*]\s/u.test(translation) ||
+      !matchesScript(translation, to)
+    ) {
+      continue;
+    }
+
+    const matchScore = toNumber(match.match);
+    const score =
+      1000 +
+      (Number.isFinite(matchScore) ? matchScore * 100 : 0) -
+      Math.abs(countWords(translation) - inputWords) * 20 +
+      Math.min(quality, 100) / 100;
+
+    if (best === null || score > best.score) {
+      best = { translation, score };
+    }
+  }
+
+  return best === null ? null : decodeEntities(best.translation).trim();
+}
+
+function firstMatch(rawMatches: unknown): MyMemoryMatch | null {
+  return Array.isArray(rawMatches) && typeof rawMatches[0] === 'object' && rawMatches[0] !== null
+    ? (rawMatches[0] as MyMemoryMatch)
+    : null;
+}
+
+function toNumber(value: unknown): number {
+  if (typeof value === 'number') {
+    return value;
+  }
+
+  return typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
+}
+
+const LATIN = /\p{Script=Latin}/u;
+const CYRILLIC = /\p{Script=Cyrillic}/u;
+
+/** Грубая проверка, что перевод записан алфавитом целевого языка. */
+function matchesScript(translation: string, to: string): boolean {
+  if (to === 'ru') {
+    return !LATIN.test(translation) || CYRILLIC.test(translation);
+  }
+
+  if (to === 'en' || to === 'tr') {
+    return !CYRILLIC.test(translation);
+  }
+
+  return true;
+}
+
+/** Сравнение сегментов без учёта регистра, пробелов и обрамляющей пунктуации. */
+function normalize(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+}
+
+function countWords(value: string): number {
+  return value
+    .trim()
+    .split(/\s+/u)
+    .filter((word) => word !== '').length;
 }
 
 /** 429 в том же формате тела, что отдаёт `RateLimitGuard`. */

@@ -32,8 +32,12 @@ export interface EnvironmentVariables {
   SMTP_PASSWORD: string;
   /** Отправитель в письмах, формат: Language Flashcards <no-reply@example.com>. */
   MAIL_FROM: string;
-  /** Движок перевода терминов: none — выключен, mymemory — бесплатный сервис без ключа. */
-  TRANSLATE_PROVIDER: 'none' | 'mymemory';
+  /**
+   * Движок перевода терминов:
+   * none — выключен; google — бесплатный эндпоинт без ключа (основной),
+   * mymemory — бесплатный сервис без ключа (резерв).
+   */
+  TRANSLATE_PROVIDER: 'none' | 'google' | 'mymemory';
   /** Email для MyMemory: повышает дневную квоту; можно оставить пустым. */
   MYMEMORY_EMAIL: string;
 }
@@ -46,8 +50,8 @@ const MIN_JWT_SECRET_LENGTH = 32;
 
 const NODE_ENVIRONMENTS = ['development', 'production', 'test'] as const;
 
-const TRANSLATE_PROVIDERS = ['none', 'mymemory'] as const;
-const DEFAULT_TRANSLATE_PROVIDER = 'mymemory';
+const TRANSLATE_PROVIDERS = ['none', 'google', 'mymemory'] as const;
+const DEFAULT_TRANSLATE_PROVIDER = 'google';
 
 function readInt(name: string, value: unknown, fallback: number): number {
   if (value === undefined || value === null || value === '') {
