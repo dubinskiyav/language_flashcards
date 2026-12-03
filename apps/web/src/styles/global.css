@@ -758,11 +758,23 @@ button.study-counter:disabled {
 }
 
 .study-answer-button-unlearned {
-  background: #c62828;
+  border-color: rgb(198 40 40 / 26%);
+  background: rgb(198 40 40 / 8%);
+  color: #a11d1d;
+}
+
+.study-answer-button-unlearned:hover:not(:disabled) {
+  background: rgb(198 40 40 / 14%);
 }
 
 .study-answer-button-learned {
-  background: #2e7d32;
+  border-color: rgb(46 125 50 / 26%);
+  background: rgb(46 125 50 / 8%);
+  color: #246b29;
+}
+
+.study-answer-button-learned:hover:not(:disabled) {
+  background: rgb(46 125 50 / 14%);
 }
 
 .study-controls {
@@ -773,6 +785,17 @@ button.study-counter:disabled {
   padding-top: 14px;
   border-top: 1px solid var(--color-border);
   flex-wrap: wrap;
+}
+
+.study-reset-button {
+  border-color: rgb(179 38 30 / 28%);
+  background: rgb(179 38 30 / 5%);
+  color: #b3261e;
+}
+
+.study-reset-button:hover:not(:disabled) {
+  border-color: rgb(179 38 30 / 45%);
+  background: rgb(179 38 30 / 10%);
 }
 
 .study-error {

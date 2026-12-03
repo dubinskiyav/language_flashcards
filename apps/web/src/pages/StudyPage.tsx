@@ -114,9 +114,6 @@ export function StudyPage() {
 
       <div className="study-page-header">
         <h1>{module.title}</h1>
-        <Link className="button button-secondary" to={`/modules/${module.id}`}>
-          К модулю
-        </Link>
       </div>
 
       {cards.length === 0 ? (
@@ -427,7 +424,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       <div className="study-controls">
         <button
           type="button"
-          className="link-button link-danger"
+          className="button button-secondary study-reset-button"
           onClick={() => void handleReset()}
           disabled={busy}
         >
