@@ -11,6 +11,8 @@ export default {
     border: '#e3e3e8',
     muted: '#6b6b70',
     surface: '#f4f4f7',
+    success: '#15803d',
+    danger: '#b91c1c',
   },
   dark: {
     text: '#fff',
@@ -21,5 +23,7 @@ export default {
     border: '#2c2c2e',
     muted: '#9a9aa0',
     surface: '#1c1c1e',
+    success: '#4ade80',
+    danger: '#f87171',
   },
 };

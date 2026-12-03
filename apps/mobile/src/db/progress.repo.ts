@@ -55,7 +55,11 @@ export async function findCurrentCardId(moduleId: string): Promise<string | null
   return row?.card_progress_card_id ?? null;
 }
 
-/** Отмечает карточку текущей, не меняя отметку «выучена». */
+/**
+ * Отмечает карточку текущей, не меняя отметку «выучена».
+ * Время изменения (`card_progress_updated_at`) не обновляется: простой
+ * просмотр не считается прогрессом — дата на карточке модуля это время ответа.
+ */
 export async function setCurrentCard(moduleId: string, cardId: string): Promise<void> {
   const database = await getDatabase();
   const updatedAt = new Date().toISOString();
@@ -73,8 +77,7 @@ export async function setCurrentCard(moduleId: string, cardId: string): Promise<
        ) VALUES (?, ?, 0, 0, 1, ?)
        ON CONFLICT(card_progress_card_id) DO UPDATE SET
          card_progress_module_id = excluded.card_progress_module_id,
-         card_progress_is_current = 1,
-         card_progress_updated_at = excluded.card_progress_updated_at`,
+         card_progress_is_current = 1`,
       [cardId, moduleId, updatedAt],
     );
   });
@@ -129,8 +132,7 @@ export async function saveCardAnswer(
          ) VALUES (?, ?, 0, 1, ?)
          ON CONFLICT(card_progress_card_id) DO UPDATE SET
            card_progress_module_id = excluded.card_progress_module_id,
-           card_progress_is_current = 1,
-           card_progress_updated_at = excluded.card_progress_updated_at`,
+           card_progress_is_current = 1`,
         [nextCardId, moduleId, updatedAt],
       );
     }
@@ -159,6 +161,7 @@ export async function resetModuleProgress(moduleId: string): Promise<void> {
 /**
  * Возвращает карточки в «Осталось»: снимает отметки «выучена» и «не выучена»,
  * не трогая остальные карточки модуля и текущую позицию изучения.
+ * Время изменения не обновляется: сброс ответа не является ответом.
  */
 export async function resetCardsProgress(
   moduleId: string,
@@ -169,17 +172,15 @@ export async function resetCardsProgress(
   }
 
   const database = await getDatabase();
-  const updatedAt = new Date().toISOString();
 
   await database.withTransactionAsync(async () => {
     for (const cardId of cardIds) {
       await database.runAsync(
         `UPDATE card_progress
             SET card_progress_is_learned = 0,
-                card_progress_is_unlearned = 0,
-                card_progress_updated_at = ?
+                card_progress_is_unlearned = 0
           WHERE card_progress_module_id = ? AND card_progress_card_id = ?`,
-        [updatedAt, moduleId, cardId],
+        [moduleId, cardId],
       );
     }
   });

@@ -34,7 +34,7 @@ export class ModuleDto {
     format: 'date-time',
     nullable: true,
     description:
-      'Когда последний раз сохранялся прогресс модуля (включая открытие изучения); null — прогресса нет',
+      'Когда последний раз был ответ по карточкам модуля (простой просмотр не считается); null — ответов ещё не было',
   })
   progressUpdatedAt!: string | null;
 

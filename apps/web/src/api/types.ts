@@ -73,7 +73,7 @@ export interface Module {
   cardCount: number;
   /** Сколько карточек модуля выучено текущим студентом. */
   learnedCardCount: number;
-  /** Последнее сохранение прогресса (включая открытие изучения); null — прогресса нет. */
+  /** Время последнего ответа по карточкам модуля; null — ответов ещё не было. */
   progressUpdatedAt: string | null;
   sourceLanguageCode: string;
   targetLanguageCode: string;

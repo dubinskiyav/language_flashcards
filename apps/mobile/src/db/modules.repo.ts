@@ -13,10 +13,25 @@ interface ModuleRow {
   module_source_language_code: string;
   module_target_language_code: string;
   module_is_owner: number;
+  /** Выучено карточек — из локальной таблицы прогресса, не с сервера. */
+  module_learned_card_count: number;
+  /** Последнее изменение прогресса модуля; null — прогресса нет. */
+  module_progress_updated_at: string | null;
   module_created_at: string;
   module_updated_at: string;
 }
 
+/**
+ * Колонки модуля вместе с прогрессом, посчитанным по локальной таблице
+ * `card_progress`. Прогресс в мобильном приложении живёт на устройстве,
+ * поэтому дата и число выученных карточек не приходят с сервера.
+ *
+ * Дата прогресса считается только по карточкам с ответом: запись «студент
+ * просто открыл карточку» прогрессом не считается.
+ *
+ * Джойн с `card` отбрасывает прогресс удалённых карточек: сверка карточек
+ * заменяет таблицу `card` целиком, а строки прогресса при этом остаются.
+ */
 const MODULE_COLUMNS = `
   module_id,
   module_author_id,
@@ -27,6 +42,21 @@ const MODULE_COLUMNS = `
   module_source_language_code,
   module_target_language_code,
   module_is_owner,
+  (
+    SELECT COUNT(*)
+      FROM card_progress
+      JOIN card ON card.card_id = card_progress.card_progress_card_id
+     WHERE card_progress.card_progress_module_id = module.module_id
+       AND card_progress.card_progress_is_learned = 1
+  ) AS module_learned_card_count,
+  (
+    SELECT MAX(card_progress.card_progress_updated_at)
+      FROM card_progress
+      JOIN card ON card.card_id = card_progress.card_progress_card_id
+     WHERE card_progress.card_progress_module_id = module.module_id
+       AND (card_progress.card_progress_is_learned = 1
+            OR card_progress.card_progress_is_unlearned = 1)
+  ) AS module_progress_updated_at,
   module_created_at,
   module_updated_at
 `;
@@ -42,6 +72,8 @@ function mapModuleRow(row: ModuleRow): Module {
     sourceLanguageCode: row.module_source_language_code,
     targetLanguageCode: row.module_target_language_code,
     isOwner: row.module_is_owner === 1,
+    learnedCardCount: row.module_learned_card_count,
+    progressUpdatedAt: row.module_progress_updated_at,
     createdAt: row.module_created_at,
     updatedAt: row.module_updated_at,
   };

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -53,10 +53,14 @@ export default function ModulesScreen() {
     }
   }, [loadFromCache]);
 
-  // Сначала показываем локальные данные, даже если сети нет.
-  useEffect(() => {
-    void loadFromCache();
-  }, [loadFromCache]);
+  // Сначала показываем локальные данные, даже если сети нет. Перечитываем их
+  // и при каждом возвращении на экран: ответы на карточки меняют прогресс
+  // только в SQLite, а список остаётся смонтированным.
+  useFocusEffect(
+    useCallback(() => {
+      void loadFromCache();
+    }, [loadFromCache]),
+  );
 
   // Затем — фоновая сверка с сервером: после восстановления сессии и после входа.
   useEffect(() => {

@@ -100,8 +100,8 @@ export function ModulesPage() {
       {visible.length > 0 && (
         <ul className="module-list">
           {visible.map((item) => {
-            // Полностью выучен — все карточки отмечены; иначе любой сохранённый
-            // прогресс (включая открытие изучения) считается начатым модулем.
+            // Полностью выучен — все карточки отмечены; иначе любой ответ
+            // по модулю считается начатым (простого открытия недостаточно).
             const progressComplete =
               item.cardCount > 0 && item.learnedCardCount >= item.cardCount;
 

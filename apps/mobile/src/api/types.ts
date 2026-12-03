@@ -46,6 +46,14 @@ export interface Module {
   /** Язык перевода модуля (ISO 639-1). */
   targetLanguageCode: string;
   isOwner: boolean;
+  /**
+   * Сколько карточек модуля отмечено выученными. Считается по локальной
+   * таблице `card_progress` — прогресс в мобильном приложении хранится
+   * на устройстве, а не забирается с сервера.
+   */
+  learnedCardCount: number;
+  /** Время последнего ответа по карточкам модуля; null — ответов ещё не было. */
+  progressUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -49,6 +49,9 @@ export class ProgressService {
   /**
    * Запоминает карточку, которую студент видит последней.
    * `cardId: null` очищает текущую карточку.
+   *
+   * `card_progress_updated_at` здесь не меняется: простой просмотр карточки
+   * не считается прогрессом, дата на карточке модуля — время последнего ответа.
    */
   async setCurrent(moduleId: string, studentId: string, dto: SetCurrentCardDto): Promise<void> {
     const cardId = dto.cardId ?? null;
@@ -62,8 +65,7 @@ export class ProgressService {
 
       await client.query(
         `UPDATE card_progress
-            SET card_progress_is_current = false,
-                card_progress_updated_at = now()
+            SET card_progress_is_current = false
           WHERE card_progress_student_id = $1
             AND card_progress_module_id = $2
             AND card_progress_is_current`,
@@ -78,8 +80,7 @@ export class ProgressService {
            ) VALUES ($1, $2, $3, false, false, true)
            ON CONFLICT (card_progress_student_id, card_progress_card_id) DO UPDATE SET
              card_progress_module_id = excluded.card_progress_module_id,
-             card_progress_is_current = true,
-             card_progress_updated_at = now()`,
+             card_progress_is_current = true`,
           [studentId, moduleId, cardId],
         );
       }
@@ -90,6 +91,9 @@ export class ProgressService {
    * Записывает ответ по карточке и переносит отметку «текущая» на следующую.
    * `nextCardId === null` — круг закончен, текущей карточки нет.
    * `startNewRound` — новый круг: отметки «не выучена» сбрасываются.
+   *
+   * `card_progress_updated_at` меняется только у карточки с ответом: дата
+   * на карточке модуля — время последнего ответа, а не просмотра.
    */
   async saveAnswer(moduleId: string, studentId: string, dto: SaveCardAnswerDto): Promise<void> {
     const nextCardId = dto.nextCardId ?? null;
@@ -119,8 +123,7 @@ export class ProgressService {
 
       await client.query(
         `UPDATE card_progress
-            SET card_progress_is_current = false,
-                card_progress_updated_at = now()
+            SET card_progress_is_current = false
           WHERE card_progress_student_id = $1
             AND card_progress_module_id = $2
             AND card_progress_is_current`,
@@ -135,8 +138,7 @@ export class ProgressService {
            ) VALUES ($1, $2, $3, false, false, true)
            ON CONFLICT (card_progress_student_id, card_progress_card_id) DO UPDATE SET
              card_progress_module_id = excluded.card_progress_module_id,
-             card_progress_is_current = true,
-             card_progress_updated_at = now()`,
+             card_progress_is_current = true`,
           [studentId, moduleId, nextCardId],
         );
       }
@@ -146,8 +148,7 @@ export class ProgressService {
       if (dto.startNewRound === true) {
         await client.query(
           `UPDATE card_progress
-              SET card_progress_is_unlearned = false,
-                  card_progress_updated_at = now()
+              SET card_progress_is_unlearned = false
             WHERE card_progress_student_id = $1
               AND card_progress_module_id = $2`,
           [studentId, moduleId],

@@ -15,7 +15,7 @@ export interface ModuleRow {
   card_count: string | number;
   /** Сколько карточек модуля студент отметил выученными (COUNT — bigint). */
   learned_card_count: string | number;
-  /** Последнее сохранение прогресса (в т.ч. просто открытие изучения); null — прогресса нет. */
+  /** Время последнего ответа по карточкам модуля; null — ответов ещё не было. */
   progress_updated_at: Date | null;
 }
 
@@ -41,6 +41,8 @@ export const MODULE_COLUMNS_M = MODULE_COLUMN_NAMES.map((column) => `m.${column}
  * Колонки модуля + число карточек и сводка прогресса студента-владельца.
  * `m` — обязательный алиас таблицы `module` в запросе.
  * Прогресс берётся по `m.module_student_id`: модуль отдаётся только владельцу.
+ * Дата прогресса считается только по карточкам с ответом: запись «студент
+ * просто открыл карточку» прогрессом не считается.
  */
 export const MODULE_VIEW_COLUMNS_M = `${MODULE_COLUMNS_M},
   (SELECT COUNT(*) FROM card c WHERE c.card_module_id = m.module_id) AS card_count,
@@ -52,7 +54,9 @@ export const MODULE_VIEW_COLUMNS_M = `${MODULE_COLUMNS_M},
   (SELECT MAX(p.card_progress_updated_at)
      FROM card_progress p
     WHERE p.card_progress_student_id = m.module_student_id
-      AND p.card_progress_module_id = m.module_id) AS progress_updated_at`;
+      AND p.card_progress_module_id = m.module_id
+      AND (p.card_progress_is_learned OR p.card_progress_is_unlearned))
+    AS progress_updated_at`;
 
 export function mapModuleRow(row: ModuleRow, studentId: string): ModuleDto {
   return {
