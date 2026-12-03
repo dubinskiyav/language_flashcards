@@ -77,6 +77,15 @@ export class AppConfigService {
     return this.config.get('MAIL_FROM', { infer: true });
   }
 
+  get translateProvider(): EnvironmentVariables['TRANSLATE_PROVIDER'] {
+    return this.config.get('TRANSLATE_PROVIDER', { infer: true });
+  }
+
+  /** Пустая строка — запрос к MyMemory идёт без параметра `de` (базовая квота). */
+  get myMemoryEmail(): string {
+    return this.config.get('MYMEMORY_EMAIL', { infer: true });
+  }
+
   get corsOrigins(): string[] {
     const raw = this.config.get('CORS_ORIGINS', { infer: true });
 

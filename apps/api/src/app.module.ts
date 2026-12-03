@@ -12,6 +12,7 @@ import { ModuleModule } from './module/module.module.js';
 import { CardModule } from './card/card.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { SyncModule } from './sync/sync.module.js';
+import { TranslateModule } from './translate/translate.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { SyncModule } from './sync/sync.module.js';
     CardModule,
     ProgressModule,
     SyncModule,
+    TranslateModule,
   ],
 })
 export class AppModule {}

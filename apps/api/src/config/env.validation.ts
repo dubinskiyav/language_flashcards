@@ -32,6 +32,10 @@ export interface EnvironmentVariables {
   SMTP_PASSWORD: string;
   /** Отправитель в письмах, формат: Language Flashcards <no-reply@example.com>. */
   MAIL_FROM: string;
+  /** Движок перевода терминов: none — выключен, mymemory — бесплатный сервис без ключа. */
+  TRANSLATE_PROVIDER: 'none' | 'mymemory';
+  /** Email для MyMemory: повышает дневную квоту; можно оставить пустым. */
+  MYMEMORY_EMAIL: string;
 }
 
 const DEFAULT_WEB_APP_URL = 'http://localhost:5173';
@@ -41,6 +45,9 @@ const DEFAULT_MAIL_FROM = 'Language Flashcards <no-reply@localhost>';
 const MIN_JWT_SECRET_LENGTH = 32;
 
 const NODE_ENVIRONMENTS = ['development', 'production', 'test'] as const;
+
+const TRANSLATE_PROVIDERS = ['none', 'mymemory'] as const;
+const DEFAULT_TRANSLATE_PROVIDER = 'mymemory';
 
 function readInt(name: string, value: unknown, fallback: number): number {
   if (value === undefined || value === null || value === '') {
@@ -127,6 +134,12 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
     throw new Error('Переменные SMTP_USER и SMTP_PASSWORD задаются вместе (или обе пусты для анонимного SMTP)');
   }
 
+  const translateProvider = readString(raw.TRANSLATE_PROVIDER, DEFAULT_TRANSLATE_PROVIDER).toLowerCase();
+
+  if (!TRANSLATE_PROVIDERS.includes(translateProvider as EnvironmentVariables['TRANSLATE_PROVIDER'])) {
+    throw new Error(`Переменная TRANSLATE_PROVIDER должна быть одной из: ${TRANSLATE_PROVIDERS.join(', ')}`);
+  }
+
   return {
     NODE_ENV: nodeEnv as EnvironmentVariables['NODE_ENV'],
     PORT: readInt('PORT', raw.PORT, 3000),
@@ -149,5 +162,7 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
     SMTP_USER: smtpUser,
     SMTP_PASSWORD: smtpPassword,
     MAIL_FROM: readString(raw.MAIL_FROM, DEFAULT_MAIL_FROM),
+    TRANSLATE_PROVIDER: translateProvider as EnvironmentVariables['TRANSLATE_PROVIDER'],
+    MYMEMORY_EMAIL: typeof raw.MYMEMORY_EMAIL === 'string' ? raw.MYMEMORY_EMAIL.trim() : '',
   };
 }

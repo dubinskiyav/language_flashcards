@@ -7,6 +7,7 @@ import { createCard, deleteCard, fetchCards, updateCard } from '../api/cards';
 import { ApiError } from '../api/http';
 import { deleteModule, fetchModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
+import { translateText } from '../api/translate';
 import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
 import { describeError } from '../utils/errors';
 import { cardsCountLabel } from '../utils/plural';
@@ -335,6 +336,8 @@ interface AddCardFormProps {
 function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
   const [termRu, setTermRu] = useState('');
   const [termEn, setTermEn] = useState('');
+  const [translating, setTranslating] = useState<'toEn' | 'toRu' | null>(null);
+  const [translateError, setTranslateError] = useState<unknown>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -355,9 +358,34 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
     }
   }
 
+  async function handleTranslate(from: 'ru' | 'en') {
+    const source = (from === 'ru' ? termRu : termEn).trim();
+
+    if (source.length === 0 || translating !== null) {
+      return;
+    }
+
+    setTranslateError(null);
+    setTranslating(from === 'ru' ? 'toEn' : 'toRu');
+
+    try {
+      const { translated } = await translateText(source, from, from === 'ru' ? 'en' : 'ru');
+
+      if (from === 'ru') {
+        setTermEn(translated);
+      } else {
+        setTermRu(translated);
+      }
+    } catch (caught) {
+      setTranslateError(caught);
+    } finally {
+      setTranslating(null);
+    }
+  }
+
   return (
     <form className="form" onSubmit={handleSubmit}>
-      <div className="card-form-row">
+      <div className="card-form-row card-form-row--with-translate">
         <label className="field">
           <span>по-русски</span>
           <textarea
@@ -367,6 +395,28 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
             required
           />
         </label>
+        <div className="translate-buttons" role="group" aria-label="Перевод">
+          <button
+            type="button"
+            className="translate-button"
+            onClick={() => handleTranslate('ru')}
+            disabled={pending || translating !== null || termRu.trim() === ''}
+            title="Перевести с русского на английский"
+            aria-label="Перевести с русского на английский"
+          >
+            {translating === 'toEn' ? '…' : '→'}
+          </button>
+          <button
+            type="button"
+            className="translate-button"
+            onClick={() => handleTranslate('en')}
+            disabled={pending || translating !== null || termEn.trim() === ''}
+            title="Перевести с английского на русский"
+            aria-label="Перевести с английского на русский"
+          >
+            {translating === 'toRu' ? '…' : '←'}
+          </button>
+        </div>
         <label className="field">
           <span>по-английски</span>
           <textarea
@@ -377,6 +427,11 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
           />
         </label>
       </div>
+      {translateError !== null && (
+        <p className="form-error" role="alert">
+          {describeError(translateError, 'Не удалось перевести текст')}
+        </p>
+      )}
       {error !== null && (
         <p className="form-error" role="alert">
           {describeError(error, 'Не удалось добавить карточку')}
