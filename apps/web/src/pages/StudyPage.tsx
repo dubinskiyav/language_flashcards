@@ -12,7 +12,7 @@ import {
   setCurrentCard,
 } from '../api/progress';
 import { moduleKeys } from '../api/queryKeys';
-import type { Card, Module, ModuleProgress } from '../api/types';
+import type { Card, CardProgress, Module, ModuleProgress } from '../api/types';
 import { FlashCard } from '../study/FlashCard';
 import type { SwipeDirection } from '../study/FlashCard';
 import { buildRound } from '../study/queue';
@@ -20,6 +20,45 @@ import { DEFAULT_STUDY_SETTINGS } from '../study/settings';
 import { StudyCounters } from '../study/StudyCounters';
 import { TrophyView } from '../study/TrophyView';
 import { describeError } from '../utils/errors';
+
+/**
+ * Очередь сохранения прогресса по модулям. Она общая для всех сеансов экрана:
+ * если студент быстро вышел и снова открыл модуль, новые запросы не обгонят
+ * ещё не отправленные ответы предыдущего сеанса.
+ */
+const progressSaveChains = new Map<string, Promise<void>>();
+
+function enqueueProgressSave(moduleId: string, task: () => Promise<void>): Promise<void> {
+  const previous = progressSaveChains.get(moduleId) ?? Promise.resolve();
+  const next = previous.then(task);
+  const safeNext = next.catch(() => undefined);
+
+  progressSaveChains.set(moduleId, safeNext);
+
+  void safeNext.then(() => {
+    if (progressSaveChains.get(moduleId) === safeNext) {
+      progressSaveChains.delete(moduleId);
+    }
+  });
+
+  return next;
+}
+
+async function waitForProgressSaves(moduleId: string): Promise<void> {
+  let pending = progressSaveChains.get(moduleId);
+
+  // Пока ждём, в очередь может добавиться ещё один ответ — ждём и его тоже.
+  while (pending !== undefined) {
+    await pending;
+    const latest = progressSaveChains.get(moduleId);
+
+    if (latest === pending) {
+      return;
+    }
+
+    pending = latest;
+  }
+}
 
 /** Экран изучения модуля: карточки, прогресс и ответы свайпом. */
 export function StudyPage() {
@@ -42,9 +81,15 @@ export function StudyPage() {
   });
   const progressQuery = useQuery({
     queryKey: moduleKeys.progress(moduleId),
-    queryFn: () => fetchModuleProgress(moduleId),
+    // Повторный вход ждёт отправки уже нажатых ответов и читает сервер заново:
+    // сервер — источник истины, кэш не должен показывать старый прогресс.
+    queryFn: async () => {
+      await waitForProgressSaves(moduleId);
+      return fetchModuleProgress(moduleId);
+    },
     enabled,
-    staleTime: Infinity,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   async function reload(): Promise<void> {
@@ -72,7 +117,14 @@ export function StudyPage() {
 
   const error = moduleQuery.error ?? cardsQuery.error ?? progressQuery.error;
 
-  if (moduleQuery.isPending || cardsQuery.isPending || progressQuery.isPending) {
+  const waitingForProgress = !progressQuery.isFetchedAfterMount && progressQuery.isFetching;
+
+  if (
+    moduleQuery.isPending ||
+    cardsQuery.isPending ||
+    progressQuery.isPending ||
+    waitingForProgress
+  ) {
     return <p className="muted">Загружаем карточки…</p>;
   }
 
@@ -148,6 +200,32 @@ interface StudyState {
   phase: Phase;
 }
 
+/** Собирает прогресс для кэша из текущего состояния экрана. */
+function buildProgress(
+  moduleId: string,
+  cards: readonly Card[],
+  learned: ReadonlySet<string>,
+  unlearned: ReadonlySet<string>,
+  currentCardId: string | null,
+): ModuleProgress {
+  const updatedAt = new Date().toISOString();
+  const items: CardProgress[] = [];
+
+  for (const card of cards) {
+    const isLearned = learned.has(card.id);
+    const isUnlearned = !isLearned && unlearned.has(card.id);
+    const isCurrent = card.id === currentCardId;
+
+    if (!isLearned && !isUnlearned && !isCurrent) {
+      continue;
+    }
+
+    items.push({ cardId: card.id, isLearned, isUnlearned, isCurrent, updatedAt });
+  }
+
+  return { moduleId, currentCardId, cards: items };
+}
+
 /** Собирает состояние экрана из карточек и сохранённого прогресса. */
 function createStudyState(cards: readonly Card[], progress: ModuleProgress): StudyState {
   const learned = new Set<string>();
@@ -186,13 +264,14 @@ interface StudySessionProps {
 
 /** Один сеанс изучения модуля; пересоздаётся после перечитывания данных. */
 function StudySession({ module, cards, progress, onReload }: StudySessionProps) {
+  const queryClient = useQueryClient();
+  const progressKey = moduleKeys.progress(module.id);
   const [state, setState] = useState<StudyState>(() => createStudyState(cards, progress));
   const [viewKey, setViewKey] = useState(0);
   const [pending, setPending] = useState<PendingAction>(null);
   const [error, setError] = useState<string | null>(null);
 
   const stateRef = useRef(state);
-  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
   const pendingRef = useRef<PendingAction>(null);
   const didSyncCurrentRef = useRef(false);
 
@@ -209,17 +288,26 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     }
 
     didSyncCurrentRef.current = true;
-    const firstCard = stateRef.current.queue[0];
+    const current = stateRef.current;
+    const firstCard = current.queue[0];
 
     if (firstCard === undefined) {
       return;
     }
 
-    saveChainRef.current = saveChainRef.current
-      .then(() => setCurrentCard(module.id, firstCard.id))
-      .catch((saveError: unknown) => {
+    // Держим кэш прогресса в том же состоянии, что и экран: иначе повторный
+    // вход покажет устаревший снимок, хотя ответы уже сохранены на сервере.
+    queryClient.setQueryData(
+      progressKey,
+      buildProgress(module.id, cards, current.learned, current.unlearned, firstCard.id),
+    );
+
+    enqueueProgressSave(module.id, () => setCurrentCard(module.id, firstCard.id)).catch(
+      (saveError: unknown) => {
+        void queryClient.invalidateQueries({ queryKey: progressKey });
         setError(describeError(saveError, 'Не удалось сохранить текущую карточку'));
-      });
+      },
+    );
   }, [module.id]);
 
   function flip(): void {
@@ -278,20 +366,26 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       phase: nextCard === null ? 'finished' : 'study',
     });
 
+    // Сразу обновляем кэш, чтобы возврат на экран не показал старый прогресс
+    // и не ждал повторной загрузки с сервера.
+    queryClient.setQueryData(
+      progressKey,
+      buildProgress(module.id, cards, nextLearned, nextUnlearned, nextCard?.id ?? null),
+    );
+
     // Запросы идут строго по очереди: иначе поздний ответ мог бы перезаписать
     // более новый прогресс на сервере.
-    saveChainRef.current = saveChainRef.current
-      .then(() =>
-        saveCardAnswer(module.id, {
-          cardId: card.id,
-          answer: isLearned ? 'learned' : 'unlearned',
-          nextCardId: nextCard?.id ?? null,
-          startNewRound: startsNewRound,
-        }),
-      )
-      .catch((saveError: unknown) => {
-        setError(describeError(saveError, 'Не удалось сохранить ответ'));
-      });
+    enqueueProgressSave(module.id, () =>
+      saveCardAnswer(module.id, {
+        cardId: card.id,
+        answer: isLearned ? 'learned' : 'unlearned',
+        nextCardId: nextCard?.id ?? null,
+        startNewRound: startsNewRound,
+      }),
+    ).catch((saveError: unknown) => {
+      void queryClient.invalidateQueries({ queryKey: progressKey });
+      setError(describeError(saveError, 'Не удалось сохранить ответ'));
+    });
   }
 
   async function handleReset(): Promise<void> {
@@ -304,7 +398,14 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     setError(null);
 
     try {
+      // Сначала дожидаемся отправленных ответов, чтобы очистка была последней.
+      await waitForProgressSaves(module.id);
       await resetModuleProgress(module.id);
+      queryClient.setQueryData(progressKey, {
+        moduleId: module.id,
+        currentCardId: null,
+        cards: [],
+      });
       await onReload();
     } catch (resetError) {
       setError(describeError(resetError, 'Не удалось очистить прогресс'));
@@ -324,6 +425,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     setError(null);
 
     try {
+      await waitForProgressSaves(module.id);
       await onReload();
     } catch (reloadError) {
       setError(describeError(reloadError, 'Не удалось перечитать данные'));

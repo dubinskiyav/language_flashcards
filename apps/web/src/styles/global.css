@@ -788,14 +788,14 @@ button.study-counter:disabled {
 }
 
 .study-reset-button {
-  border-color: rgb(179 38 30 / 28%);
-  background: rgb(179 38 30 / 5%);
-  color: #b3261e;
+  border-color: rgb(47 111 235 / 28%);
+  background: rgb(47 111 235 / 5%);
+  color: var(--color-accent);
 }
 
 .study-reset-button:hover:not(:disabled) {
-  border-color: rgb(179 38 30 / 45%);
-  background: rgb(179 38 30 / 10%);
+  border-color: rgb(47 111 235 / 45%);
+  background: rgb(47 111 235 / 10%);
 }
 
 .study-error {
