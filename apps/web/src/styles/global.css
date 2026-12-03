@@ -473,7 +473,7 @@ a {
 .translate-buttons {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   /* Подпись поля (≈22px) + её отступ до textarea (6px) — стрелки на уровне полей. */
   padding-top: 28px;
 }
@@ -482,15 +482,16 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 4px;
   background: var(--color-surface);
   color: var(--color-accent);
   font: inherit;
-  font-size: 1.15rem;
+  font-size: 0.7rem;
+  line-height: 1;
   cursor: pointer;
 }
 
