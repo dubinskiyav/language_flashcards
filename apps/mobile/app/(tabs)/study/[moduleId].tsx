@@ -93,8 +93,15 @@ export default function StudyScreen() {
     const progress = await loadModuleProgress(targetModuleId);
     const learned = new Set<string>();
     const unlearned = new Set<string>();
+    const moduleCardIds = new Set(moduleCards.map((card) => card.id));
 
     for (const [cardId, state] of progress) {
+      // В прогрессе могли остаться удалённые карточки — они не участвуют
+      // ни в очереди, ни в счётчиках.
+      if (!moduleCardIds.has(cardId)) {
+        continue;
+      }
+
       if (state.isLearned) {
         learned.add(cardId);
         continue;
@@ -106,7 +113,13 @@ export default function StudyScreen() {
     }
 
     const currentCardId = await findCurrentCardId(targetModuleId);
-    const round = buildRound(moduleCards, learned, DEFAULT_STUDY_SETTINGS.order, currentCardId);
+    const round = buildRound(
+      moduleCards,
+      learned,
+      unlearned,
+      DEFAULT_STUDY_SETTINGS.order,
+      currentCardId,
+    );
 
     setViewKey((value) => value + 1);
     setCards(moduleCards);
@@ -198,13 +211,25 @@ export default function StudyScreen() {
       let nextIndex = index + 1;
       let startsNewRound = false;
 
-      // Круг закончился: следующий собирается только из невыученных, а счётчик
-      // «Не изучено» начинается заново с нуля — его цифры уходят в «Осталось».
+      // Круг закончился. Если в нём были отложенные карточки, начинаем новый:
+      // они снова становятся «Осталось», а счётчик «Не изучено» обнуляется.
+      // Если отложенных нет, все карточки выучены — показываем кубок.
       if (nextIndex >= queue.length) {
-        nextQueue = buildRound(cards, nextLearned, DEFAULT_STUDY_SETTINGS.order, null);
         nextIndex = 0;
-        nextUnlearned.clear();
-        startsNewRound = true;
+        startsNewRound = nextUnlearned.size > 0;
+
+        if (startsNewRound) {
+          nextUnlearned.clear();
+          nextQueue = buildRound(
+            cards,
+            nextLearned,
+            nextUnlearned,
+            DEFAULT_STUDY_SETTINGS.order,
+            null,
+          );
+        } else {
+          nextQueue = [];
+        }
       }
 
       const nextCard = nextQueue[nextIndex] ?? null;

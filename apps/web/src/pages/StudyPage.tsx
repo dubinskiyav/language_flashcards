@@ -193,7 +193,9 @@ type PendingAction = 'reset' | 'refresh' | null;
 
 interface StudyState {
   learned: ReadonlySet<string>;
+  /** Отложенные до следующего круга; в текущей очереди их нет. */
   unlearned: ReadonlySet<string>;
+  /** Карточки текущего круга — те, по которым ещё нет ответа. */
   queue: Card[];
   index: number;
   flipped: boolean;
@@ -230,8 +232,15 @@ function buildProgress(
 function createStudyState(cards: readonly Card[], progress: ModuleProgress): StudyState {
   const learned = new Set<string>();
   const unlearned = new Set<string>();
+  const moduleCardIds = new Set(cards.map((card) => card.id));
 
   for (const item of progress.cards) {
+    // В прогрессе могли остаться удалённые карточки — они не участвуют
+    // ни в очереди, ни в счётчиках.
+    if (!moduleCardIds.has(item.cardId)) {
+      continue;
+    }
+
     if (item.isLearned) {
       learned.add(item.cardId);
       continue;
@@ -242,7 +251,13 @@ function createStudyState(cards: readonly Card[], progress: ModuleProgress): Stu
     }
   }
 
-  const queue = buildRound(cards, learned, DEFAULT_STUDY_SETTINGS.order, progress.currentCardId);
+  const queue = buildRound(
+    cards,
+    learned,
+    unlearned,
+    DEFAULT_STUDY_SETTINGS.order,
+    progress.currentCardId,
+  );
 
   return {
     learned,
@@ -344,13 +359,25 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     let nextIndex = current.index + 1;
     let startsNewRound = false;
 
-    // Круг закончился: следующий собирается только из невыученных, а счётчик
-    // «Не изучено» начинается заново с нуля — его цифры уходят в «Осталось».
+    // Круг закончился. Если в нём были отложенные карточки, начинаем новый:
+    // они снова становятся «Осталось», а счётчик «Не изучено» обнуляется.
+    // Если отложенных нет, все карточки выучены — показываем кубок.
     if (nextIndex >= current.queue.length) {
-      nextQueue = buildRound(cards, nextLearned, DEFAULT_STUDY_SETTINGS.order, null);
       nextIndex = 0;
-      nextUnlearned.clear();
-      startsNewRound = true;
+      startsNewRound = nextUnlearned.size > 0;
+
+      if (startsNewRound) {
+        nextUnlearned.clear();
+        nextQueue = buildRound(
+          cards,
+          nextLearned,
+          nextUnlearned,
+          DEFAULT_STUDY_SETTINGS.order,
+          null,
+        );
+      } else {
+        nextQueue = [];
+      }
     }
 
     const nextCard = nextQueue[nextIndex] ?? null;

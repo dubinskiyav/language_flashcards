@@ -16,17 +16,24 @@ export function shuffle<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Круг карточек: только невыученные, в выбранном порядке.
+ * Круг карточек: только те, по которым в этом круге ещё нет ответа.
+ * Выученные и отложенные («Не изучено») уже отвечены, поэтому в текущую
+ * очередь не возвращаются. Отложенные карточки попадут в следующий круг,
+ * когда текущий закончится.
+ *
  * `startCardId` — карточка, которую студент видел последней: она ставится
  * первой, чтобы повторный вход продолжал с того же места.
  */
 export function buildRound(
   cards: readonly Card[],
   learnedIds: ReadonlySet<string>,
+  unlearnedIds: ReadonlySet<string>,
   order: StudyOrder,
   startCardId: string | null,
 ): Card[] {
-  const pending = cards.filter((card) => !learnedIds.has(card.id));
+  const pending = cards.filter(
+    (card) => !learnedIds.has(card.id) && !unlearnedIds.has(card.id),
+  );
 
   const ordered =
     order === 'sequential'
