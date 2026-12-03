@@ -20,7 +20,7 @@ export function ModulesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { student } = useAuth();
-  const { t, cardsCount, formatDate } = useI18n();
+  const { t, cardsCount, formatCompactDateTime } = useI18n();
   const languagesQuery = useLanguages();
   const modulesQuery = useQuery({ queryKey: moduleKeys.list(), queryFn: fetchModules });
 
@@ -132,7 +132,7 @@ export function ModulesPage() {
                           : 'modules.progressPartial',
                       )}
                     >
-                      {formatDate(item.progressUpdatedAt)}
+                      {formatCompactDateTime(item.progressUpdatedAt)}
                     </span>
                   )}
                 </Link>

@@ -41,6 +41,8 @@ export interface I18nContextValue {
   /** «1 карточка», «2 карточки», «1 card», «2 cards». */
   cardsCount: (count: number) => string;
   formatDate: (iso: string) => string;
+  /** «21:30 03 дек 2026»: время, затем день, месяц и год. */
+  formatCompactDateTime: (iso: string) => string;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -83,9 +85,35 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [locale],
   );
 
+  // Порядок частей задаём сами: Intl для ru/en ставит дату перед временем,
+  // а здесь нужен компактный вид «21:30 03 дек 2026».
+  const formatCompactDateTime = useCallback(
+    (iso: string): string => {
+      const parts = new Map(
+        new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'en-US', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        })
+          .formatToParts(new Date(iso))
+          .map((part) => [part.type, part.value]),
+      );
+
+      const month = (parts.get('month') ?? '').replace(/\.$/, '');
+
+      return `${parts.get('hour') ?? ''}:${parts.get('minute') ?? ''} ${
+        parts.get('day') ?? ''
+      } ${month} ${parts.get('year') ?? ''}`;
+    },
+    [locale],
+  );
+
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t, cardsCount, formatDate }),
-    [locale, setLocale, t, cardsCount, formatDate],
+    () => ({ locale, setLocale, t, cardsCount, formatDate, formatCompactDateTime }),
+    [locale, setLocale, t, cardsCount, formatDate, formatCompactDateTime],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
