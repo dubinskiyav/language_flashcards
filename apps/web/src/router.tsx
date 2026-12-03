@@ -9,6 +9,7 @@ import { ModulesPage } from './pages/ModulesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
+import { StudyPage } from './pages/StudyPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 export const router = createBrowserRouter([
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <ModulesPage /> },
           { path: 'modules/:moduleId', element: <ModulePage /> },
+          { path: 'modules/:moduleId/study', element: <StudyPage /> },
           { path: 'modules/:moduleId/edit', element: <ModuleEditPage /> },
           { path: 'profile', element: <ProfilePage /> },
         ],

@@ -92,7 +92,7 @@ export function ModulesPage() {
       {visible.length > 0 && (
         <ul className="module-list">
           {visible.map((item) => (
-            <li key={item.id}>
+            <li className="module-list-item" key={item.id}>
               <Link className="module-card" to={`/modules/${item.id}`}>
                 <span className="module-card-title">{item.title}</span>
                 {item.description !== null && (
@@ -101,6 +101,9 @@ export function ModulesPage() {
                 <span className="module-card-meta">
                   <span className="badge">{cardsCountLabel(item.cardCount)}</span>
                 </span>
+              </Link>
+              <Link className="button module-study-button" to={`/modules/${item.id}/study`}>
+                Изучать
               </Link>
             </li>
           ))}

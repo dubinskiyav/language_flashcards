@@ -1,0 +1,22 @@
+/**
+ * Настройки изучения. Как и в мобильном приложении, пока это константы:
+ * экран настроек появится позже и будет читать те же значения.
+ */
+
+/** Какая сторона карточки показывается первой. */
+export type StudySide = 'ru' | 'en';
+
+/** Порядок показа карточек в круге. */
+export type StudyOrder = 'sequential' | 'shuffled';
+
+export interface StudySettings {
+  side: StudySide;
+  order: StudyOrder;
+}
+
+export const DEFAULT_STUDY_SETTINGS: StudySettings = {
+  // Русская сторона — по умолчанию.
+  side: 'ru',
+  // Перемешанный порядок — по умолчанию.
+  order: 'shuffled',
+};

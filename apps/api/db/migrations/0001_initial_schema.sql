@@ -97,6 +97,47 @@ COMMENT ON COLUMN card.card_created_at IS 'Момент создания зап�
 COMMENT ON COLUMN card.card_updated_at IS 'Момент последнего изменения';
 
 -- ---------------------------------------------------------------------------
+-- card_progress (прогресс изучения карточек студентом)
+-- ---------------------------------------------------------------------------
+CREATE TABLE card_progress (
+    card_progress_id           UUID        NOT NULL DEFAULT gen_random_uuid(),
+    card_progress_student_id   UUID        NOT NULL,
+    card_progress_module_id    UUID        NOT NULL,
+    card_progress_card_id      UUID        NOT NULL,
+    card_progress_is_learned   BOOLEAN     NOT NULL DEFAULT false,
+    card_progress_is_unlearned BOOLEAN     NOT NULL DEFAULT false,
+    card_progress_is_current   BOOLEAN     NOT NULL DEFAULT false,
+    card_progress_extra_data   BYTEA,
+    card_progress_created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    card_progress_updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT card_progress_pk PRIMARY KEY (card_progress_id),
+    CONSTRAINT card_progress_student_card_uq UNIQUE (card_progress_student_id, card_progress_card_id),
+    CONSTRAINT card_progress_student_fk FOREIGN KEY (card_progress_student_id) REFERENCES student (student_id) ON DELETE CASCADE,
+    CONSTRAINT card_progress_module_fk FOREIGN KEY (card_progress_module_id) REFERENCES module (module_id) ON DELETE CASCADE,
+    CONSTRAINT card_progress_card_fk FOREIGN KEY (card_progress_card_id) REFERENCES card (card_id) ON DELETE CASCADE
+);
+
+-- Одна «текущая» карточка на студента в модуле.
+CREATE UNIQUE INDEX card_progress_current_uq ON card_progress (card_progress_student_id, card_progress_module_id) WHERE card_progress_is_current;
+
+-- Прогресс модуля читается и сбрасывается целиком.
+CREATE INDEX card_progress_student_module_idx ON card_progress (card_progress_student_id, card_progress_module_id);
+
+COMMENT ON TABLE card_progress IS 'Прогресс изучения карточек: состояние карточки для конкретного студента';
+COMMENT ON COLUMN card_progress.card_progress_id IS 'Первичный ключ';
+COMMENT ON COLUMN card_progress.card_progress_student_id IS 'Студент → student.student_id';
+COMMENT ON COLUMN card_progress.card_progress_module_id IS 'Модуль → module.module_id';
+COMMENT ON COLUMN card_progress.card_progress_card_id IS 'Карточка → card.card_id';
+COMMENT ON COLUMN card_progress.card_progress_is_learned IS 'Карточка отмечена выученной';
+COMMENT ON COLUMN card_progress.card_progress_is_unlearned IS 'Карточка отмечена невыученной в текущем круге';
+COMMENT ON COLUMN card_progress.card_progress_is_current IS 'Карточка показывалась последней: с неё продолжится изучение';
+COMMENT ON COLUMN card_progress.card_progress_extra_data IS 'Произвольные данные';
+COMMENT ON COLUMN card_progress.card_progress_created_at IS 'Момент создания записи';
+COMMENT ON COLUMN card_progress.card_progress_updated_at IS 'Момент последнего изменения';
+COMMENT ON INDEX card_progress_current_uq IS 'Только одна текущая карточка у студента в модуле';
+COMMENT ON INDEX card_progress_student_module_idx IS 'Выборка прогресса студента по модулю';
+
+-- ---------------------------------------------------------------------------
 -- refresh_token (токены обновления сеанса)
 -- ---------------------------------------------------------------------------
 CREATE TABLE refresh_token (
@@ -157,6 +198,7 @@ SET search_path = main, public;
 
 DROP TABLE IF EXISTS email_verification_token;
 DROP TABLE IF EXISTS refresh_token;
+DROP TABLE IF EXISTS card_progress;
 DROP TABLE IF EXISTS card;
 DROP TABLE IF EXISTS module;
 DROP TABLE IF EXISTS student;

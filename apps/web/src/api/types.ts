@@ -75,6 +75,33 @@ export interface Card {
   updatedAt: string;
 }
 
+/** Ответ студента по карточке: свайп вверх — learned, вниз — unlearned. */
+export type CardAnswer = 'learned' | 'unlearned';
+
+/** Состояние карточки в прогрессе изучения. */
+export interface CardProgress {
+  cardId: string;
+  isLearned: boolean;
+  isUnlearned: boolean;
+  isCurrent: boolean;
+  updatedAt: string;
+}
+
+/** Ответ `GET /modules/:moduleId/progress`. */
+export interface ModuleProgress {
+  moduleId: string;
+  currentCardId: string | null;
+  cards: CardProgress[];
+}
+
+/** Тело `POST /modules/:moduleId/progress/answers`. */
+export interface SaveCardAnswerRequest {
+  cardId: string;
+  answer: CardAnswer;
+  nextCardId: string | null;
+  startNewRound?: boolean;
+}
+
 /** Тело `POST /modules`. */
 export interface CreateModuleRequest {
   title: string;

@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 
 import { DatabaseService } from '../database/database.service.js';
 import { ModuleService } from '../module/module.service.js';
-import { CARD_COLUMNS, CARD_COLUMNS_C, mapCardRow, type CardRow } from './card.mapper.js';
+import { CARD_COLUMNS, mapCardRow, type CardRow } from './card.mapper.js';
 import type { CreateCardDto } from './dto/create-card.dto.js';
 import type { CardDto } from './dto/card.dto.js';
 import type { UpdateCardDto } from './dto/update-card.dto.js';
@@ -78,25 +78,54 @@ export class CardService {
     });
   }
 
-  /** @throws NotFoundException если карточки нет или её модуль принадлежит другому студенту */
+  /**
+   * Меняет термины карточки.
+   *
+   * Если термин действительно изменился, прогресс этой карточки у всех
+   * студентов сбрасывается: старая оценка относится к другому тексту.
+   *
+   * @throws NotFoundException если карточки нет или её модуль принадлежит другому студенту
+   */
   async update(cardId: string, studentId: string, dto: UpdateCardDto): Promise<CardDto> {
     return this.database.transaction(async (client) => {
-      const updated = await client.query<CardRow>(
-        `UPDATE card c
-            SET card_term_ru = COALESCE($3::text, c.card_term_ru),
-                card_term_en = COALESCE($4::text, c.card_term_en),
-                card_updated_at = now()
-           FROM module m
+      const target = await client.query<{ card_term_ru: string; card_term_en: string }>(
+        `SELECT c.card_term_ru, c.card_term_en
+           FROM card c
+           JOIN module m ON m.module_id = c.card_module_id
           WHERE c.card_id = $1
-            AND c.card_module_id = m.module_id
             AND m.module_student_id = $2
-        RETURNING ${CARD_COLUMNS_C}`,
-        [cardId, studentId, dto.termRu ?? null, dto.termEn ?? null],
+          FOR UPDATE OF c`,
+        [cardId, studentId],
       );
-      const row = updated.rows[0];
+      const previous = target.rows[0];
 
-      if (row === undefined) {
+      if (previous === undefined) {
         throw new NotFoundException(CARD_NOT_FOUND);
+      }
+
+      const termRu = dto.termRu ?? previous.card_term_ru;
+      const termEn = dto.termEn ?? previous.card_term_en;
+      const updated = await client.query<CardRow>(
+        `UPDATE card
+            SET card_term_ru = $2,
+                card_term_en = $3,
+                card_updated_at = now()
+          WHERE card_id = $1
+        RETURNING ${CARD_COLUMNS}`,
+        [cardId, termRu, termEn],
+      );
+      const row = updated.rows[0]!;
+
+      if (termRu !== previous.card_term_ru || termEn !== previous.card_term_en) {
+        await client.query(
+          `UPDATE card_progress
+              SET card_progress_is_learned = false,
+                  card_progress_is_unlearned = false,
+                  card_progress_is_current = false,
+                  card_progress_updated_at = now()
+            WHERE card_progress_card_id = $1`,
+          [cardId],
+        );
       }
 
       await this.touchModule(client, row.card_module_id);

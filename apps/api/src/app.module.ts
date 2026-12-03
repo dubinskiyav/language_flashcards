@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { StudentModule } from './student/student.module.js';
 import { ModuleModule } from './module/module.module.js';
 import { CardModule } from './card/card.module.js';
+import { ProgressModule } from './progress/progress.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
 @Module({
@@ -24,6 +25,7 @@ import { SyncModule } from './sync/sync.module.js';
     AuthModule,
     ModuleModule,
     CardModule,
+    ProgressModule,
     SyncModule,
   ],
 })
