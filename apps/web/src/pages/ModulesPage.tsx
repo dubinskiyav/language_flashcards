@@ -116,6 +116,9 @@ export function ModulesPage() {
                     <span className="badge">{pairLabel(item, languages, t)}</span>
                     <span className="badge">{cardsCount(item.cardCount)}</span>
                   </span>
+                </Link>
+                <Link className="button module-study-button" to={`/modules/${item.id}/study`}>
+                  <span>{t('modules.study')}</span>
                   {item.progressUpdatedAt !== null && (
                     <span
                       className={`module-progress ${
@@ -132,9 +135,6 @@ export function ModulesPage() {
                       {formatDate(item.progressUpdatedAt)}
                     </span>
                   )}
-                </Link>
-                <Link className="button module-study-button" to={`/modules/${item.id}/study`}>
-                  {t('modules.study')}
                 </Link>
               </li>
             );

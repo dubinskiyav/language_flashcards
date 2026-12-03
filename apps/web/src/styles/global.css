@@ -405,7 +405,11 @@ a {
 }
 
 .module-study-button {
+  display: flex;
   width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 3px 10px;
   border: 1px solid rgb(47 111 235 / 14%);
   border-radius: 6px;
@@ -454,13 +458,12 @@ a {
   font-size: 0.8rem;
 }
 
-/* Дата последнего прогресса: справа-снизу карточки модуля. */
+/* Дата последнего прогресса внутри кнопки «Изучать» (справа). */
 .module-progress {
-  align-self: flex-end;
-  margin-top: 2px;
   font-size: 0.8rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .module-progress-complete {
