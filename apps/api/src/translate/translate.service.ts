@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { AppConfigService } from '../config/app-config.service.js';
+import { LanguageService } from '../language/language.service.js';
 
 /** Бесплатный сервис перевода: ключ не нужен, есть суточная квота на IP. */
 const MYMEMORY_ENDPOINT = 'https://api.mymemory.translated.net/get';
@@ -20,7 +21,7 @@ interface MyMemoryResponse {
 }
 
 /**
- * Перевод термина между русским и английским через MyMemory.
+ * Перевод термина между любыми языками из справочника через MyMemory.
  *
  * Кэша нет: каждый вызов — отдельный запрос к сервису, как и оговорено.
  */
@@ -28,12 +29,19 @@ interface MyMemoryResponse {
 export class TranslateService {
   private readonly logger = new Logger(TranslateService.name);
 
-  constructor(private readonly config: AppConfigService) {}
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly languages: LanguageService,
+  ) {}
 
   async translate(text: string, from: string, to: string): Promise<string> {
     if (from === to) {
       throw new BadRequestException('Язык источника и перевода должны различаться');
     }
+
+    // Языки должны быть в справочнике: он же ограничивает набор поддерживаемых
+    // пар и защищает от произвольных строк в langpair.
+    await this.languages.assertSupported([from, to]);
 
     if (this.config.translateProvider === 'none') {
       throw new ServiceUnavailableException('Перевод отключён на сервере');

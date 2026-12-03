@@ -26,6 +26,12 @@ export class ModuleDto {
   @ApiProperty({ example: 12, description: 'Количество карточек' })
   cardCount!: number;
 
+  @ApiProperty({ example: 'ru', description: 'Исходный язык модуля (ISO 639-1)' })
+  sourceLanguageCode!: string;
+
+  @ApiProperty({ example: 'en', description: 'Язык перевода модуля (ISO 639-1)' })
+  targetLanguageCode!: string;
+
   @ApiProperty({ example: true, description: 'Модуль принадлежит текущему студенту' })
   isOwner!: boolean;
 

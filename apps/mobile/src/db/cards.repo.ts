@@ -3,22 +3,22 @@ import type { Card } from '@/src/api/types';
 import { getDatabase } from './client';
 
 /** Карточка в локальной базе: серверные даты для изучения не нужны. */
-export type StoredCard = Pick<Card, 'id' | 'moduleId' | 'termRu' | 'termEn' | 'position'>;
+export type StoredCard = Pick<Card, 'id' | 'moduleId' | 'termSource' | 'termTarget' | 'position'>;
 
 /** Строка таблицы `card`: имена полей = имя_таблицы_имя_поля. */
 interface CardRow {
   card_id: string;
   card_module_id: string;
-  card_term_ru: string;
-  card_term_en: string;
+  card_term_source: string;
+  card_term_target: string;
   card_position: number;
 }
 
 const CARD_COLUMNS = `
   card_id,
   card_module_id,
-  card_term_ru,
-  card_term_en,
+  card_term_source,
+  card_term_target,
   card_position
 `;
 
@@ -26,8 +26,8 @@ function mapCardRow(row: CardRow): StoredCard {
   return {
     id: row.card_id,
     moduleId: row.card_module_id,
-    termRu: row.card_term_ru,
-    termEn: row.card_term_en,
+    termSource: row.card_term_source,
+    termTarget: row.card_term_target,
     position: row.card_position,
   };
 }
@@ -60,9 +60,10 @@ export async function replaceCardsFromServer(
     for (const card of cards) {
       await database.runAsync(
         `INSERT INTO card (
-           card_id, card_module_id, card_term_ru, card_term_en, card_position, card_synced_at
+           card_id, card_module_id, card_term_source, card_term_target,
+           card_position, card_synced_at
          ) VALUES (?, ?, ?, ?, ?, ?)`,
-        [card.id, moduleId, card.termRu, card.termEn, card.position, syncedAt],
+        [card.id, moduleId, card.termSource, card.termTarget, card.position, syncedAt],
       );
     }
   });

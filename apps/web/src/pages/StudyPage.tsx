@@ -13,6 +13,7 @@ import {
 } from '../api/progress';
 import { moduleKeys } from '../api/queryKeys';
 import type { Card, CardProgress, Module, ModuleProgress } from '../api/types';
+import { useI18n } from '../i18n/I18nContext';
 import { FlashCard } from '../study/FlashCard';
 import type { SwipeDirection } from '../study/FlashCard';
 import { buildRound } from '../study/queue';
@@ -64,6 +65,7 @@ async function waitForProgressSaves(moduleId: string): Promise<void> {
 export function StudyPage() {
   const { moduleId = '' } = useParams<{ moduleId: string }>();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const [revision, setRevision] = useState(0);
   const enabled = moduleId !== '';
 
@@ -104,12 +106,12 @@ export function StudyPage() {
   if (!enabled) {
     return (
       <section className="page">
-        <h1>Изучение</h1>
+        <h1>{t('study.title')}</h1>
         <p className="form-error" role="alert">
-          Модуль не найден
+          {t('study.moduleNotFound')}
         </p>
         <p>
-          <Link to="/">← Ко всем модулям</Link>
+          <Link to="/">{t('common.backToModules')}</Link>
         </p>
       </section>
     );
@@ -125,7 +127,7 @@ export function StudyPage() {
     progressQuery.isPending ||
     waitingForProgress
   ) {
-    return <p className="muted">Загружаем карточки…</p>;
+    return <p className="muted">{t('study.loading')}</p>;
   }
 
   if (
@@ -139,16 +141,16 @@ export function StudyPage() {
     return (
       <section className="page study-page">
         <p className="breadcrumbs">
-          <Link to="/">← Ко всем модулям</Link>
+          <Link to="/">{t('common.backToModules')}</Link>
         </p>
-        <h1>Изучение</h1>
+        <h1>{t('study.title')}</h1>
         <p className="form-error" role="alert">
           {notFound
-            ? 'Модуль не найден или недоступен'
-            : describeError(error, 'Не удалось загрузить модуль')}
+            ? t('study.moduleNotFoundOrUnavailable')
+            : describeError(error, t('study.loadError'))}
         </p>
         <button type="button" className="button" onClick={() => void reload()}>
-          Повторить
+          {t('common.retry')}
         </button>
       </section>
     );
@@ -161,7 +163,7 @@ export function StudyPage() {
   return (
     <section className="page study-page">
       <p className="breadcrumbs">
-        <Link to="/">← Ко всем модулям</Link>
+        <Link to="/">{t('common.backToModules')}</Link>
       </p>
 
       <div className="study-page-header">
@@ -170,9 +172,9 @@ export function StudyPage() {
 
       {cards.length === 0 ? (
         <div className="study-empty">
-          <p className="muted">В модуле пока нет карточек.</p>
+          <p className="muted">{t('study.empty')}</p>
           <Link className="button button-secondary" to={`/modules/${module.id}`}>
-            Добавить карточки
+            {t('study.addCards')}
           </Link>
         </div>
       ) : (
@@ -280,6 +282,7 @@ interface StudySessionProps {
 /** Один сеанс изучения модуля; пересоздаётся после перечитывания данных. */
 function StudySession({ module, cards, progress, onReload }: StudySessionProps) {
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const progressKey = moduleKeys.progress(module.id);
   const [state, setState] = useState<StudyState>(() => createStudyState(cards, progress));
   const [viewKey, setViewKey] = useState(0);
@@ -320,7 +323,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     enqueueProgressSave(module.id, () => setCurrentCard(module.id, firstCard.id)).catch(
       (saveError: unknown) => {
         void queryClient.invalidateQueries({ queryKey: progressKey });
-        setError(describeError(saveError, 'Не удалось сохранить текущую карточку'));
+        setError(describeError(saveError, t('study.saveCurrentError')));
       },
     );
   }, [module.id]);
@@ -411,7 +414,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       }),
     ).catch((saveError: unknown) => {
       void queryClient.invalidateQueries({ queryKey: progressKey });
-      setError(describeError(saveError, 'Не удалось сохранить ответ'));
+      setError(describeError(saveError, t('study.saveAnswerError')));
     });
   }
 
@@ -435,7 +438,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       });
       await onReload();
     } catch (resetError) {
-      setError(describeError(resetError, 'Не удалось очистить прогресс'));
+      setError(describeError(resetError, t('study.resetError')));
     } finally {
       pendingRef.current = null;
       setPending(null);
@@ -455,7 +458,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       await waitForProgressSaves(module.id);
       await onReload();
     } catch (reloadError) {
-      setError(describeError(reloadError, 'Не удалось перечитать данные'));
+      setError(describeError(reloadError, t('study.refreshError')));
     } finally {
       pendingRef.current = null;
       setPending(null);
@@ -480,15 +483,15 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const frontTerm =
     card === null
       ? ''
-      : DEFAULT_STUDY_SETTINGS.side === 'ru'
-        ? card.termRu
-        : card.termEn;
+      : DEFAULT_STUDY_SETTINGS.side === 'source'
+        ? card.termSource
+        : card.termTarget;
   const backTerm =
     card === null
       ? ''
-      : DEFAULT_STUDY_SETTINGS.side === 'ru'
-        ? card.termEn
-        : card.termRu;
+      : DEFAULT_STUDY_SETTINGS.side === 'source'
+        ? card.termTarget
+        : card.termSource;
 
   return (
     <>
@@ -520,7 +523,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               onClick={() => answer('down')}
               disabled={busy}
             >
-              Не изучено
+              {t('study.unlearned')}
             </button>
             <button
               type="button"
@@ -528,7 +531,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               onClick={() => answer('up')}
               disabled={busy}
             >
-              Изучено
+              {t('study.learned')}
             </button>
           </div>
         </>
@@ -545,7 +548,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
             onClick={() => void handleRefresh()}
             disabled={busy}
           >
-            Перечитать прогресс
+            {t('study.refreshProgress')}
           </button>
         </div>
       )}
@@ -557,7 +560,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
           onClick={() => void handleReset()}
           disabled={busy}
         >
-          {pending === 'reset' ? 'Очищаем…' : 'Очистить прогресс'}
+          {pending === 'reset' ? t('study.resetting') : t('study.reset')}
         </button>
       </div>
     </>

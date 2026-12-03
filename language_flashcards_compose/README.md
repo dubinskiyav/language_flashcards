@@ -274,24 +274,24 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/students/me/email-verifica
 ### Модули и карточки
 
 ```bash
-# Создать модуль
+# Создать модуль (языковая пара необязательна — по умолчанию из профиля)
 curl -s -X POST $API/modules -H "Authorization: Bearer $ACCESS" \
   -H 'Content-Type: application/json' \
-  -d '{"title":"Фрукты","description":"Базовые слова"}'
+  -d '{"title":"Фрукты","description":"Базовые слова","sourceLanguageCode":"ru","targetLanguageCode":"tr"}'
 
 # Список: только модули текущего студента
 curl -s $API/modules -H "Authorization: Bearer $ACCESS"
 
 # Добавить карточку (позиция считается на сервере)
 curl -s -X POST $API/modules/<moduleId>/cards -H "Authorization: Bearer $ACCESS" \
-  -H 'Content-Type: application/json' -d '{"termRu":"яблоко","termEn":"apple"}'
+  -H 'Content-Type: application/json' -d '{"termSource":"яблоко","termTarget":"elma"}'
 
 # Карточки модуля по порядку
 curl -s $API/modules/<moduleId>/cards -H "Authorization: Bearer $ACCESS"
 
 # Изменить и удалить карточку
 curl -s -X PATCH $API/cards/<cardId> -H "Authorization: Bearer $ACCESS" \
-  -H 'Content-Type: application/json' -d '{"termEn":"apple (fruit)"}'
+  -H 'Content-Type: application/json' -d '{"termTarget":"elma (meyve)"}'
 curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $API/cards/<cardId> \
   -H "Authorization: Bearer $ACCESS"
 ```

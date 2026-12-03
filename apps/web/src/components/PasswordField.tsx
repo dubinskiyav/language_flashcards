@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { useI18n } from '../i18n/I18nContext';
+
 interface PasswordFieldProps {
   label: string;
   value: string;
@@ -25,8 +27,9 @@ export function PasswordField({
   autoFocus = false,
   hint,
 }: PasswordFieldProps) {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
-  const toggleLabel = visible ? 'Скрыть пароль' : 'Показать пароль';
+  const toggleLabel = visible ? t('password.hide') : t('password.show');
 
   return (
     <label className="field">

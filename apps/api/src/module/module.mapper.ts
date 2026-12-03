@@ -7,6 +7,8 @@ export interface ModuleRow {
   module_title: string;
   module_description: string | null;
   module_is_public: boolean;
+  module_source_language_code: string;
+  module_target_language_code: string;
   module_created_at: Date;
   module_updated_at: Date;
   /** COUNT(*) в PostgreSQL — bigint, `pg` отдаёт строкой. */
@@ -19,6 +21,8 @@ const MODULE_COLUMN_NAMES = [
   'module_title',
   'module_description',
   'module_is_public',
+  'module_source_language_code',
+  'module_target_language_code',
   'module_created_at',
   'module_updated_at',
 ] as const;
@@ -44,6 +48,8 @@ export function mapModuleRow(row: ModuleRow, studentId: string): ModuleDto {
     description: row.module_description,
     isPublic: row.module_is_public,
     cardCount: Number(row.card_count),
+    sourceLanguageCode: row.module_source_language_code,
+    targetLanguageCode: row.module_target_language_code,
     isOwner: row.module_student_id === studentId,
     createdAt: row.module_created_at.toISOString(),
     updatedAt: row.module_updated_at.toISOString(),

@@ -73,6 +73,8 @@ UI никогда не рендерит ответ сервера напряму
 | `module_description` | TEXT NULL | описание |
 | `module_is_public` | INTEGER | 0/1 |
 | `module_card_count` | INTEGER | число карточек |
+| `module_source_language_code` | TEXT | исходный язык модуля (ISO 639-1) |
+| `module_target_language_code` | TEXT | язык перевода модуля (ISO 639-1) |
 | `module_is_owner` | INTEGER | 0/1, модуль текущего студента |
 | `module_created_at` / `module_updated_at` | TEXT | ISO-время сервера |
 | `module_synced_at` | TEXT | когда строка получена с сервера |
@@ -85,7 +87,7 @@ UI никогда не рендерит ответ сервера напряму
 |---|---|---|
 | `card_id` | TEXT PK | id карточки на сервере |
 | `card_module_id` | TEXT | модуль |
-| `card_term_ru` / `card_term_en` | TEXT | стороны карточки |
+| `card_term_source` / `card_term_target` | TEXT | стороны карточки (языки модуля) |
 | `card_position` | INTEGER | порядок в модуле |
 | `card_synced_at` | TEXT | когда строка получена с сервера |
 

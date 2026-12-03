@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
+import { useI18n } from '../i18n/I18nContext';
+
 /** Смещение по вертикали, после которого жест считается свайпом. */
 const SWIPE_THRESHOLD = 90;
 /** Минимальное смещение, после которого жест перестаёт быть нажатием. */
@@ -40,6 +42,7 @@ interface Gesture {
  * есть куда скроллить — жест листает текст, иначе становится ответом.
  */
 export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardProps) {
+  const { t } = useI18n();
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const frontRef = useRef<HTMLDivElement>(null);
@@ -207,7 +210,7 @@ export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardP
       style={{ transform: `translateY(${dragY}px)` }}
       role="button"
       tabIndex={0}
-      aria-label="Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено"
+      aria-label={t('study.cardAria')}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishGesture}
@@ -219,14 +222,14 @@ export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardP
         style={{ opacity: learnedOpacity }}
         aria-hidden="true"
       >
-        ИЗУЧЕНО
+        {t('study.swipeLearned')}
       </span>
       <span
         className="study-swipe-badge study-swipe-badge-unlearned"
         style={{ opacity: unlearnedOpacity }}
         aria-hidden="true"
       >
-        НЕ ИЗУЧЕНО
+        {t('study.swipeUnlearned')}
       </span>
 
       <div className={`study-flashcard-inner${flipped ? ' is-flipped' : ''}`}>

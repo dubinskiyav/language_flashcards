@@ -32,9 +32,11 @@ export class TranslateController {
   // 30 переводов в минуту с одного IP: кнопка нажимается вручную, этого хватает
   // с запасом, а лимит не даёт выжигать общую бесплатную квоту сервиса.
   @RateLimit({ windowMs: MINUTE_MS, max: 30 })
-  @ApiOperation({ summary: 'Перевести термин между русским и английским (MyMemory)' })
+  @ApiOperation({ summary: 'Перевести термин между языками из справочника (MyMemory)' })
   @ApiOkResponse({ type: TranslateResultDto, description: 'Перевод' })
-  @ApiBadRequestResponse({ description: 'Пустой или слишком длинный текст, совпадающие языки' })
+  @ApiBadRequestResponse({
+    description: 'Пустой или слишком длинный текст, совпадающие или неизвестные языки',
+  })
   @ApiTooManyRequestsResponse({ description: 'Слишком много запросов или исчерпан дневной лимит' })
   @ApiServiceUnavailableResponse({ description: 'Сервис перевода недоступен или отключён' })
   async translateText(@Body() dto: TranslateDto): Promise<TranslateResultDto> {

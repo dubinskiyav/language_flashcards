@@ -4,7 +4,7 @@
  */
 
 /** Какая сторона карточки показывается первой. */
-export type StudySide = 'ru' | 'en';
+export type StudySide = 'source' | 'target';
 
 /** Порядок показа карточек в круге. */
 export type StudyOrder = 'sequential' | 'shuffled';
@@ -15,8 +15,8 @@ export interface StudySettings {
 }
 
 export const DEFAULT_STUDY_SETTINGS: StudySettings = {
-  // Русская сторона — по умолчанию.
-  side: 'ru',
+  // Исходная сторона карточки — по умолчанию.
+  side: 'source',
   // Перемешанный порядок — по умолчанию.
   order: 'shuffled',
 };

@@ -43,8 +43,8 @@ function isCardChanged(local: StoredCard | undefined, server: Card): boolean {
   }
 
   return (
-    local.termRu !== server.termRu ||
-    local.termEn !== server.termEn ||
+    local.termSource !== server.termSource ||
+    local.termTarget !== server.termTarget ||
     local.position !== server.position
   );
 }

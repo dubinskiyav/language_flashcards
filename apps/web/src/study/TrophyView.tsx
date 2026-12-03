@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 
-import { cardsCountLabel } from '../utils/plural';
+import { useI18n } from '../i18n/I18nContext';
 
 const CONFETTI_COLORS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#ff2d55', '#5e5ce6'];
 const CONFETTI_COUNT = 26;
@@ -38,6 +38,7 @@ interface TrophyViewProps {
 /** Финал модуля: кубок, салют и кнопка возврата. */
 export function TrophyView({ learned, total }: TrophyViewProps) {
   const pieces = useMemo(createConfetti, []);
+  const { t } = useI18n();
 
   return (
     <div className="study-trophy">
@@ -64,12 +65,10 @@ export function TrophyView({ learned, total }: TrophyViewProps) {
       <div className="study-trophy-icon" aria-hidden="true">
         🏆
       </div>
-      <h2>Модуль пройден!</h2>
-      <p className="muted">
-        Изучено {cardsCountLabel(learned)} из {total}.
-      </p>
+      <h2>{t('trophy.title')}</h2>
+      <p className="muted">{t('trophy.summary', { learned, total })}</p>
       <Link className="button" to="/">
-        К списку модулей
+        {t('trophy.toModules')}
       </Link>
     </div>
   );

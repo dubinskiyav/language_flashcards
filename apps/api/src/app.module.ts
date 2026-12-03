@@ -4,6 +4,7 @@ import { AppConfigModule } from './config/app-config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailVerificationModule } from './email-verification/email-verification.module.js';
 import { HealthModule } from './health/health.module.js';
+import { LanguageModule } from './language/language.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -22,6 +23,7 @@ import { TranslateModule } from './translate/translate.module.js';
     EmailVerificationModule,
     SecurityModule,
     HealthModule,
+    LanguageModule,
     StudentModule,
     AuthModule,
     ModuleModule,

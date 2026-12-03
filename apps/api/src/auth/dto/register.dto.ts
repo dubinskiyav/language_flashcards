@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
 
 export class RegisterDto {
   @ApiProperty({
@@ -37,4 +46,45 @@ export class RegisterDto {
   @IsString({ message: 'nickname должен быть строкой' })
   @MaxLength(64, { message: 'nickname длиннее 64 символов' })
   nickname?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'ru',
+    minLength: 2,
+    maxLength: 3,
+    description: 'Язык изучения по умолчанию (ISO 639-1); по умолчанию ru',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'sourceLanguageCode должен быть строкой' })
+  @Matches(LANGUAGE_CODE_PATTERN, { message: 'sourceLanguageCode: код ISO 639-1, например ru' })
+  sourceLanguageCode?: string;
+
+  @ApiPropertyOptional({
+    example: 'en',
+    minLength: 2,
+    maxLength: 3,
+    description: 'Язык перевода по умолчанию (ISO 639-1); по умолчанию en',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'targetLanguageCode должен быть строкой' })
+  @Matches(LANGUAGE_CODE_PATTERN, { message: 'targetLanguageCode: код ISO 639-1, например en' })
+  targetLanguageCode?: string;
+
+  @ApiPropertyOptional({
+    enum: ['ru', 'en'],
+    example: 'ru',
+    description: 'Язык интерфейса; по умолчанию ru',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'uiLocale должен быть строкой' })
+  @Matches(LANGUAGE_CODE_PATTERN, { message: 'uiLocale: код ISO 639-1, например ru' })
+  uiLocale?: string;
 }

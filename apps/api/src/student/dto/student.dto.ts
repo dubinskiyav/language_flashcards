@@ -23,6 +23,15 @@ export class StudentDto {
   @ApiProperty({ type: String, nullable: true, example: 'Иван', description: 'Ник' })
   nickname!: string | null;
 
+  @ApiProperty({ example: 'ru', description: 'Язык изучения по умолчанию (ISO 639-1)' })
+  sourceLanguageCode!: string;
+
+  @ApiProperty({ example: 'en', description: 'Язык перевода по умолчанию (ISO 639-1)' })
+  targetLanguageCode!: string;
+
+  @ApiProperty({ example: 'ru', description: 'Язык интерфейса: ru или en' })
+  uiLocale!: string;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 

@@ -3,11 +3,14 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { languageLabel, useLanguages } from '../api/languages';
+import type { Language } from '../api/languages';
 import { createModule, fetchModules } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
-import type { CreateModuleRequest } from '../api/types';
+import type { CreateModuleRequest, Module } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
-import { cardsCountLabel } from '../utils/plural';
 
 /** Модули текущего студента; создание — в раскрывающейся форме. */
 export function ModulesPage() {
@@ -16,6 +19,9 @@ export function ModulesPage() {
 
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { student } = useAuth();
+  const { t, cardsCount } = useI18n();
+  const languagesQuery = useLanguages();
   const modulesQuery = useQuery({ queryKey: moduleKeys.list(), queryFn: fetchModules });
 
   const createMutation = useMutation({
@@ -26,6 +32,7 @@ export function ModulesPage() {
     },
   });
 
+  const languages = languagesQuery.data ?? [];
   const modules = modulesQuery.data ?? [];
   const query = filter.trim().toLowerCase();
   const visible =
@@ -40,7 +47,7 @@ export function ModulesPage() {
   return (
     <section className="page">
       <div className="page-header">
-        <h1>Модули</h1>
+        <h1>{t('modules.title')}</h1>
         <button
           type="button"
           className="button"
@@ -49,12 +56,15 @@ export function ModulesPage() {
             setCreating((current) => !current);
           }}
         >
-          {creating ? 'Отмена' : 'Новый модуль'}
+          {creating ? t('common.cancel') : t('modules.new')}
         </button>
       </div>
 
       {creating && (
         <CreateModuleForm
+          languages={languages}
+          defaultSource={student?.sourceLanguageCode ?? 'ru'}
+          defaultTarget={student?.targetLanguageCode ?? 'en'}
           pending={createMutation.isPending}
           error={createMutation.error}
           onCreate={(input) => createMutation.mutate(input)}
@@ -62,31 +72,29 @@ export function ModulesPage() {
       )}
 
       <label className="field search-field">
-        <span>Поиск</span>
+        <span>{t('modules.search')}</span>
         <input
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
-          placeholder="Название или описание"
+          placeholder={t('modules.searchPlaceholder')}
           maxLength={200}
         />
       </label>
 
-      {modulesQuery.isPending && <p className="muted">Загружаем модули…</p>}
+      {modulesQuery.isPending && <p className="muted">{t('modules.loading')}</p>}
 
       {modulesQuery.isError && (
         <p className="form-error" role="alert">
-          {describeError(modulesQuery.error, 'Не удалось загрузить модули')}
+          {describeError(modulesQuery.error, t('modules.loadError'))}
         </p>
       )}
 
       {modulesQuery.isSuccess && modules.length === 0 && (
-        <p className="muted">
-          Модулей пока нет. Создайте первый — в него можно будет добавлять карточки.
-        </p>
+        <p className="muted">{t('modules.empty')}</p>
       )}
 
       {modulesQuery.isSuccess && modules.length > 0 && visible.length === 0 && (
-        <p className="muted">Ничего не найдено.</p>
+        <p className="muted">{t('modules.notFound')}</p>
       )}
 
       {visible.length > 0 && (
@@ -99,11 +107,12 @@ export function ModulesPage() {
                   <span className="module-card-description">{item.description}</span>
                 )}
                 <span className="module-card-meta">
-                  <span className="badge">{cardsCountLabel(item.cardCount)}</span>
+                  <span className="badge">{pairLabel(item, languages, t)}</span>
+                  <span className="badge">{cardsCount(item.cardCount)}</span>
                 </span>
               </Link>
               <Link className="button module-study-button" to={`/modules/${item.id}/study`}>
-                Изучать
+                {t('modules.study')}
               </Link>
             </li>
           ))}
@@ -113,15 +122,56 @@ export function ModulesPage() {
   );
 }
 
+/** «Русский → English»: родные названия языков модуля. */
+function pairLabel(
+  module: Module,
+  languages: readonly Language[],
+  t: (key: 'module.pair', params: Record<string, string | number>) => string,
+): string {
+  return t('module.pair', {
+    source: languageLabel(languages, module.sourceLanguageCode),
+    target: languageLabel(languages, module.targetLanguageCode),
+  });
+}
+
 interface CreateModuleFormProps {
+  languages: readonly Language[];
+  defaultSource: string;
+  defaultTarget: string;
   pending: boolean;
   error: Error | null;
   onCreate: (input: CreateModuleRequest) => void;
 }
 
-function CreateModuleForm({ pending, error, onCreate }: CreateModuleFormProps) {
+function CreateModuleForm({
+  languages,
+  defaultSource,
+  defaultTarget,
+  pending,
+  error,
+  onCreate,
+}: CreateModuleFormProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [sourceLanguageCode, setSourceLanguageCode] = useState(defaultSource);
+  const [targetLanguageCode, setTargetLanguageCode] = useState(defaultTarget);
+
+  function changeSource(next: string): void {
+    if (next === targetLanguageCode) {
+      setTargetLanguageCode(sourceLanguageCode);
+    }
+
+    setSourceLanguageCode(next);
+  }
+
+  function changeTarget(next: string): void {
+    if (next === sourceLanguageCode) {
+      setSourceLanguageCode(targetLanguageCode);
+    }
+
+    setTargetLanguageCode(next);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,14 +186,16 @@ function CreateModuleForm({ pending, error, onCreate }: CreateModuleFormProps) {
     onCreate({
       title: trimmedTitle,
       description: trimmedDescription.length === 0 ? null : trimmedDescription,
+      sourceLanguageCode,
+      targetLanguageCode,
     });
   }
 
   return (
     <form className="form form-panel" onSubmit={handleSubmit}>
-      <h2 className="form-panel-title">Новый модуль</h2>
+      <h2 className="form-panel-title">{t('modules.createTitle')}</h2>
       <label className="field">
-        <span>Название</span>
+        <span>{t('modules.name')}</span>
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -153,22 +205,44 @@ function CreateModuleForm({ pending, error, onCreate }: CreateModuleFormProps) {
         />
       </label>
       <label className="field">
-        <span>Описание</span>
+        <span>{t('modules.description')}</span>
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           maxLength={2000}
           rows={3}
-          placeholder="Необязательно"
+          placeholder={t('common.optional')}
         />
       </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('modules.sourceLanguage')}</span>
+          <select value={sourceLanguageCode} onChange={(event) => changeSource(event.target.value)}>
+            {languages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.nameNative} ({language.code})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('modules.targetLanguage')}</span>
+          <select value={targetLanguageCode} onChange={(event) => changeTarget(event.target.value)}>
+            {languages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.nameNative} ({language.code})
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {error !== null && (
         <p className="form-error" role="alert">
-          {describeError(error, 'Не удалось создать модуль')}
+          {describeError(error, t('modules.createError'))}
         </p>
       )}
       <button type="submit" className="button" disabled={pending}>
-        {pending ? 'Создаём…' : 'Создать модуль'}
+        {pending ? t('modules.creating') : t('modules.create')}
       </button>
     </form>
   );

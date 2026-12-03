@@ -413,9 +413,13 @@ export default function StudyScreen() {
   });
 
   const frontTerm =
-    DEFAULT_STUDY_SETTINGS.side === 'ru' ? (card?.termRu ?? '') : (card?.termEn ?? '');
+    DEFAULT_STUDY_SETTINGS.side === 'source'
+      ? (card?.termSource ?? '')
+      : (card?.termTarget ?? '');
   const backTerm =
-    DEFAULT_STUDY_SETTINGS.side === 'ru' ? (card?.termEn ?? '') : (card?.termRu ?? '');
+    DEFAULT_STUDY_SETTINGS.side === 'source'
+      ? (card?.termTarget ?? '')
+      : (card?.termSource ?? '');
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>

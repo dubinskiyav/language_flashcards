@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { resendEmailVerification, verifyEmail } from '../api/auth';
 import { ApiError } from '../api/http';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
 
 type VerifyState = 'pending' | 'done' | 'error';
 type ResendState = 'idle' | 'sending' | 'sent' | 'error';
@@ -19,6 +20,7 @@ export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
   const { student, reloadStudent } = useAuth();
+  const { t } = useI18n();
 
   const [state, setState] = useState<VerifyState>('pending');
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function VerifyEmailPage() {
 
     if (token === '') {
       setState('error');
-      setVerifyError('В ссылке нет токена — скопируйте её из письма целиком');
+      setVerifyError(t('verify.noToken'));
       return;
     }
 
@@ -60,7 +62,7 @@ export function VerifyEmailPage() {
 
         setState('error');
         setVerifyError(
-          caught instanceof ApiError ? caught.message : 'Не удалось подтвердить email',
+          caught instanceof ApiError ? caught.message : t('verify.error'),
         );
       });
 
@@ -92,29 +94,30 @@ export function VerifyEmailPage() {
     } catch (caught) {
       setResendState('error');
       setResendError(
-        caught instanceof ApiError ? caught.message : 'Не удалось отправить письмо',
+        caught instanceof ApiError ? caught.message : t('verify.sendError'),
       );
     }
   }
 
   return (
     <section className="page page-narrow">
-      <h1>Подтверждение email</h1>
+      <h1>{t('verify.title')}</h1>
 
-      {state === 'pending' && <p className="muted">Проверяем ссылку…</p>}
+      {state === 'pending' && <p className="muted">{t('verify.checking')}</p>}
 
       {state === 'done' && (
         <>
-          <p className="form-success">Email подтверждён. Спасибо!</p>
+          <p className="form-success">{t('verify.done')}</p>
           <p>
             {student === null ? (
               <>
-                Можно <Link to="/login">войти</Link> в аккаунт.
+                {t('verify.canLoginBefore')} <Link to="/login">{t('verify.login')}</Link>{' '}
+                {t('verify.canLoginAfter')}
               </>
             ) : (
               <>
-                Вернуться <Link to="/">к модулям</Link> или в{' '}
-                <Link to="/profile">профиль</Link>.
+                {t('verify.backBefore')} <Link to="/">{t('verify.backModules')}</Link>{' '}
+                {t('verify.backOr')} <Link to="/profile">{t('verify.profile')}</Link>.
               </>
             )}
           </p>
@@ -126,12 +129,10 @@ export function VerifyEmailPage() {
           <p className="form-error" role="alert">
             {verifyError}
           </p>
-          <p className="muted">
-            Ссылка одноразовая и действует ограниченное время. Запросите новое письмо:
-          </p>
+          <p className="muted">{t('verify.expired')}</p>
           <form className="form" onSubmit={handleResend}>
             <label className="field">
-              <span>Email</span>
+              <span>{t('verify.email')}</span>
               <input
                 type="email"
                 value={email}
@@ -148,16 +149,14 @@ export function VerifyEmailPage() {
               </p>
             )}
             {resendState === 'sent' && (
-              <p className="form-success">
-                Если адрес зарегистрирован, письмо отправлено. Проверьте почту.
-              </p>
+              <p className="form-success">{t('verify.sent')}</p>
             )}
             <button
               type="submit"
               className="button"
               disabled={resendState === 'sending'}
             >
-              {resendState === 'sending' ? 'Отправляем…' : 'Отправить письмо ещё раз'}
+              {resendState === 'sending' ? t('verify.sending') : t('verify.resend')}
             </button>
           </form>
         </>

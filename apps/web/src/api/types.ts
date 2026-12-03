@@ -11,6 +11,12 @@ export interface Student {
   /** Момент подтверждения email; null — адрес ещё не подтверждён. */
   emailVerifiedAt: string | null;
   nickname: string | null;
+  /** Язык изучения по умолчанию (ISO 639-1). */
+  sourceLanguageCode: string;
+  /** Язык перевода по умолчанию (ISO 639-1). */
+  targetLanguageCode: string;
+  /** Язык интерфейса: ru или en. */
+  uiLocale: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,6 +44,9 @@ export interface RegisterRequest {
   email: string;
   password: string;
   nickname?: string | null;
+  sourceLanguageCode?: string;
+  targetLanguageCode?: string;
+  uiLocale?: string;
 }
 
 /** Тело `PATCH /auth/password`. */
@@ -49,6 +58,9 @@ export interface ChangePasswordRequest {
 export interface UpdateStudentRequest {
   email?: string;
   nickname?: string | null;
+  sourceLanguageCode?: string;
+  targetLanguageCode?: string;
+  uiLocale?: string;
 }
 
 /** Модуль карточек (ответ `GET /modules`, `/modules/:id`). */
@@ -59,6 +71,8 @@ export interface Module {
   description: string | null;
   isPublic: boolean;
   cardCount: number;
+  sourceLanguageCode: string;
+  targetLanguageCode: string;
   isOwner: boolean;
   createdAt: string;
   updatedAt: string;
@@ -68,8 +82,8 @@ export interface Module {
 export interface Card {
   id: string;
   moduleId: string;
-  termRu: string;
-  termEn: string;
+  termSource: string;
+  termTarget: string;
   position: number;
   createdAt: string;
   updatedAt: string;
@@ -106,17 +120,21 @@ export interface SaveCardAnswerRequest {
 export interface CreateModuleRequest {
   title: string;
   description?: string | null;
+  sourceLanguageCode?: string;
+  targetLanguageCode?: string;
 }
 
 /** Тело `PATCH /modules/:moduleId`: отсутствие поля — не менять, `null` — очистить. */
 export interface UpdateModuleRequest {
   title?: string;
   description?: string | null;
+  sourceLanguageCode?: string;
+  targetLanguageCode?: string;
 }
 
 export interface CreateCardRequest {
-  termRu: string;
-  termEn: string;
+  termSource: string;
+  termTarget: string;
 }
 
 export type UpdateCardRequest = Partial<CreateCardRequest>;

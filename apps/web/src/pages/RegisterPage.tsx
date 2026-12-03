@@ -3,20 +3,54 @@ import type { FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
 import { ApiError } from '../api/http';
+import { useLanguages } from '../api/languages';
+import type { Language } from '../api/languages';
 import { useAuth } from '../auth/AuthContext';
 import { PasswordField } from '../components/PasswordField';
+import { useI18n } from '../i18n/I18nContext';
+
+/** Пока справочник грузится, показываем хотя бы стандартную пару. */
+const FALLBACK_LANGUAGES: Language[] = [
+  { code: 'ru', nameEn: 'Russian', nameNative: 'Русский', dir: 'ltr' },
+  { code: 'en', nameEn: 'English', nameNative: 'English', dir: 'ltr' },
+];
 
 export function RegisterPage() {
   const { status, register } = useAuth();
+  const { t } = useI18n();
+  const languagesQuery = useLanguages();
   const [loginValue, setLoginValue] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
+  const [sourceLanguageCode, setSourceLanguageCode] = useState('ru');
+  const [targetLanguageCode, setTargetLanguageCode] = useState('en');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (status === 'authenticated') {
     return <Navigate to="/" replace />;
+  }
+
+  const languages =
+    languagesQuery.data !== undefined && languagesQuery.data.length > 0
+      ? languagesQuery.data
+      : FALLBACK_LANGUAGES;
+
+  function changeSource(next: string): void {
+    if (next === targetLanguageCode) {
+      setTargetLanguageCode(sourceLanguageCode);
+    }
+
+    setSourceLanguageCode(next);
+  }
+
+  function changeTarget(next: string): void {
+    if (next === sourceLanguageCode) {
+      setSourceLanguageCode(targetLanguageCode);
+    }
+
+    setTargetLanguageCode(next);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -31,19 +65,21 @@ export function RegisterPage() {
         email: email.trim(),
         password,
         nickname: trimmedNickname.length === 0 ? null : trimmedNickname,
+        sourceLanguageCode,
+        targetLanguageCode,
       });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Не удалось зарегистрироваться');
+      setError(caught instanceof ApiError ? caught.message : t('register.error'));
       setSubmitting(false);
     }
   }
 
   return (
     <section className="page page-narrow">
-      <h1>Регистрация</h1>
+      <h1>{t('register.title')}</h1>
       <form className="form" onSubmit={handleSubmit}>
         <label className="field">
-          <span>Логин</span>
+          <span>{t('register.login')}</span>
           <input
             value={loginValue}
             onChange={(event) => setLoginValue(event.target.value)}
@@ -51,14 +87,14 @@ export function RegisterPage() {
             minLength={3}
             maxLength={64}
             pattern="[A-Za-z0-9_.\-]+"
-            title="Латиница, цифры, _, . и -"
+            title={t('register.loginTitle')}
             required
             autoFocus
           />
-          <small className="hint">От 3 до 64 символов: латиница, цифры, _ . -</small>
+          <small className="hint">{t('register.loginHint')}</small>
         </label>
         <label className="field">
-          <span>Email</span>
+          <span>{t('register.email')}</span>
           <input
             type="email"
             value={email}
@@ -68,36 +104,59 @@ export function RegisterPage() {
             placeholder="student@example.com"
             required
           />
-          <small className="hint">Уникальный, другим студентам не показывается</small>
+          <small className="hint">{t('register.emailHint')}</small>
         </label>
         <PasswordField
-          label="Пароль"
+          label={t('register.password')}
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
           minLength={8}
-          hint="Не короче 8 символов"
+          hint={t('register.passwordHint')}
         />
         <label className="field">
-          <span>Ник (необязательно)</span>
+          <span>{t('register.nickname')}</span>
           <input
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
             maxLength={64}
-            placeholder="Как к вам обращаться"
+            placeholder={t('register.nicknamePlaceholder')}
           />
         </label>
+        <div className="field-row">
+          <label className="field">
+            <span>{t('register.sourceLanguage')}</span>
+            <select value={sourceLanguageCode} onChange={(event) => changeSource(event.target.value)}>
+              {languages.map((language) => (
+                <option key={language.code} value={language.code}>
+                  {language.nameNative} ({language.code})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('register.targetLanguage')}</span>
+            <select value={targetLanguageCode} onChange={(event) => changeTarget(event.target.value)}>
+              {languages.map((language) => (
+                <option key={language.code} value={language.code}>
+                  {language.nameNative} ({language.code})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <small className="hint">{t('register.pairHint')}</small>
         {error !== null && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
         <button type="submit" className="button" disabled={submitting}>
-          {submitting ? 'Создаём…' : 'Создать аккаунт'}
+          {submitting ? t('register.submitting') : t('register.submit')}
         </button>
       </form>
       <p className="muted">
-        Уже есть аккаунт? <Link to="/login">Войти</Link>
+        {t('register.haveAccount')} <Link to="/login">{t('register.loginLink')}</Link>
       </p>
     </section>
   );

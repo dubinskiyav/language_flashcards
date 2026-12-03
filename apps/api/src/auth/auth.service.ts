@@ -34,6 +34,9 @@ export class AuthService {
       email: dto.email,
       passwordHash,
       nickname: dto.nickname ?? null,
+      sourceLanguageCode: dto.sourceLanguageCode ?? 'ru',
+      targetLanguageCode: dto.targetLanguageCode ?? 'en',
+      uiLocale: dto.uiLocale ?? 'ru',
     });
     const tokens = await this.tokens.issueTokenPair({
       studentId: student.id,

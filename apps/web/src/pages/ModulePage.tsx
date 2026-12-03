@@ -5,22 +5,39 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { createCard, deleteCard, fetchCards, updateCard } from '../api/cards';
 import { ApiError } from '../api/http';
+import { languageLabel, useLanguages } from '../api/languages';
+import type { Language } from '../api/languages';
 import { deleteModule, fetchModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import { translateText } from '../api/translate';
 import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
+import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
-import { cardsCountLabel } from '../utils/plural';
+
+type TranslateDirection = 'source' | 'target';
+
+/** Подпись поля: родное название языка модуля, иначе общая подпись. */
+function fieldLabel(
+  languages: readonly Language[],
+  code: string,
+  fallback: string,
+): string {
+  return languages.some((language) => language.code === code)
+    ? languageLabel(languages, code)
+    : fallback;
+}
 
 /** Модуль с карточками; автор может добавлять, менять и удалять их прямо здесь. */
 export function ModulePage() {
   const { moduleId = '' } = useParams<{ moduleId: string }>();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { t, cardsCount } = useI18n();
+  const languagesQuery = useLanguages();
 
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draftRu, setDraftRu] = useState('');
-  const [draftEn, setDraftEn] = useState('');
+  const [draftSource, setDraftSource] = useState('');
+  const [draftTarget, setDraftTarget] = useState('');
   const [deletingCardId, setDeletingCardId] = useState<string | null>(null);
   const [confirmingModuleDelete, setConfirmingModuleDelete] = useState(false);
 
@@ -75,7 +92,7 @@ export function ModulePage() {
   });
 
   if (moduleQuery.isPending) {
-    return <p className="muted">Загружаем модуль…</p>;
+    return <p className="muted">{t('common.loadingModule')}</p>;
   }
 
   if (moduleQuery.isError || moduleQuery.data === undefined) {
@@ -83,14 +100,14 @@ export function ModulePage() {
 
     return (
       <section className="page">
-        <h1>Модуль</h1>
+        <h1>{t('module.title')}</h1>
         <p className="form-error" role="alert">
           {notFound
-            ? 'Модуль не найден или недоступен'
-            : describeError(moduleQuery.error, 'Не удалось загрузить модуль')}
+            ? t('module.notFound')
+            : describeError(moduleQuery.error, t('module.loadError'))}
         </p>
         <p>
-          <Link to="/">← Ко всем модулям</Link>
+          <Link to="/">{t('common.backToModules')}</Link>
         </p>
       </section>
     );
@@ -99,12 +116,23 @@ export function ModulePage() {
   const flashcardModule = moduleQuery.data;
   const cards = cardsQuery.data ?? [];
   const isOwner = flashcardModule.isOwner;
+  const languages = languagesQuery.data ?? [];
+  const sourceLabel = fieldLabel(
+    languages,
+    flashcardModule.sourceLanguageCode,
+    t('card.sourceField'),
+  );
+  const targetLabel = fieldLabel(
+    languages,
+    flashcardModule.targetLanguageCode,
+    t('card.targetField'),
+  );
 
   function startEditing(card: Card) {
     editMutation.reset();
     setEditingId(card.id);
-    setDraftRu(card.termRu);
-    setDraftEn(card.termEn);
+    setDraftSource(card.termSource);
+    setDraftTarget(card.termTarget);
   }
 
   function cancelEditing() {
@@ -115,59 +143,58 @@ export function ModulePage() {
   function handleEditSubmit(event: FormEvent<HTMLFormElement>, card: Card) {
     event.preventDefault();
 
-    const termRu = draftRu.trim();
-    const termEn = draftEn.trim();
+    const termSource = draftSource.trim();
+    const termTarget = draftTarget.trim();
 
-    if (termRu.length === 0 || termEn.length === 0) {
+    if (termSource.length === 0 || termTarget.length === 0) {
       return;
     }
 
-    if (termRu === card.termRu && termEn === card.termEn) {
+    if (termSource === card.termSource && termTarget === card.termTarget) {
       cancelEditing();
       return;
     }
 
-    editMutation.mutate({ cardId: card.id, input: { termRu, termEn } });
+    editMutation.mutate({ cardId: card.id, input: { termSource, termTarget } });
   }
 
   return (
     <section className="page">
       <p className="breadcrumbs">
-        <Link to="/">← Ко всем модулям</Link>
+        <Link to="/">{t('common.backToModules')}</Link>
       </p>
 
       <div className="page-header">
         <h1>{flashcardModule.title}</h1>
         {isOwner && (
           <Link className="button button-secondary" to={`/modules/${flashcardModule.id}/edit`}>
-            Редактировать
+            {t('module.edit')}
           </Link>
         )}
       </div>
 
       <p className="module-meta">
-        <span className="badge">{cardsCountLabel(flashcardModule.cardCount)}</span>
-        {!isOwner && <span className="badge">чужой модуль — только чтение</span>}
+        <span className="badge">
+          {t('module.pair', { source: sourceLabel, target: targetLabel })}
+        </span>
+        <span className="badge">{cardsCount(flashcardModule.cardCount)}</span>
+        {!isOwner && <span className="badge">{t('module.readOnly')}</span>}
       </p>
 
       {flashcardModule.description !== null && (
         <p className="module-description">{flashcardModule.description}</p>
       )}
 
-      {cardsQuery.isPending && <p className="muted">Загружаем карточки…</p>}
+      {cardsQuery.isPending && <p className="muted">{t('module.cardsLoading')}</p>}
 
       {cardsQuery.isError && (
         <p className="form-error" role="alert">
-          {describeError(cardsQuery.error, 'Не удалось загрузить карточки')}
+          {describeError(cardsQuery.error, t('module.cardsLoadError'))}
         </p>
       )}
 
       {cardsQuery.isSuccess && cards.length === 0 && (
-        <p className="muted">
-          {isOwner
-            ? 'Карточек пока нет — добавьте первую формой ниже.'
-            : 'В этом модуле пока нет карточек.'}
-        </p>
+        <p className="muted">{isOwner ? t('module.emptyOwner') : t('module.emptyOther')}</p>
       )}
 
       {cards.length > 0 && (
@@ -178,18 +205,18 @@ export function ModulePage() {
               {editingId === card.id ? (
                 <form className="card-row-form" onSubmit={(event) => handleEditSubmit(event, card)}>
                   <textarea
-                    value={draftRu}
-                    onChange={(event) => setDraftRu(event.target.value)}
+                    value={draftSource}
+                    onChange={(event) => setDraftSource(event.target.value)}
                     rows={2}
-                    aria-label="Термин по-русски"
+                    aria-label={sourceLabel}
                     autoFocus
                     required
                   />
                   <textarea
-                    value={draftEn}
-                    onChange={(event) => setDraftEn(event.target.value)}
+                    value={draftTarget}
+                    onChange={(event) => setDraftTarget(event.target.value)}
                     rows={2}
-                    aria-label="Термин по-английски"
+                    aria-label={targetLabel}
                     required
                   />
                   <span className="card-row-actions">
@@ -198,46 +225,47 @@ export function ModulePage() {
                       className="button button-small"
                       disabled={editMutation.isPending}
                     >
-                      {editMutation.isPending ? 'Сохраняем…' : 'Сохранить'}
+                      {editMutation.isPending ? t('common.saving') : t('common.save')}
                     </button>
                     <button type="button" className="link-button" onClick={cancelEditing}>
-                      Отмена
+                      {t('common.cancel')}
                     </button>
                   </span>
                   {editMutation.isError && (
                     <p className="form-error card-row-error" role="alert">
-                      {describeError(editMutation.error, 'Не удалось сохранить карточку')}
+                      {describeError(editMutation.error, t('module.cardSaveError'))}
                     </p>
                   )}
                 </form>
               ) : (
                 <>
                   <span className="card-terms">
-                    <span className="card-term">{card.termRu}</span>
+                    <span className="card-term">{card.termSource}</span>
                     <span className="card-arrow" aria-hidden="true">
                       →
                     </span>
-                    <span className="card-term">{card.termEn}</span>
+                    <span className="card-term">{card.termTarget}</span>
                   </span>
+
                   {isOwner && (
                     <span className="card-row-actions">
                       {deletingCardId === card.id ? (
                         <>
-                          <span className="muted">Удалить?</span>
+                          <span className="muted">{t('card.deleteConfirm')}</span>
                           <button
                             type="button"
                             className="link-button link-danger"
                             onClick={() => cardDeleteMutation.mutate(card.id)}
                             disabled={cardDeleteMutation.isPending}
                           >
-                            {cardDeleteMutation.isPending ? 'Удаляем…' : 'Да'}
+                            {cardDeleteMutation.isPending ? t('common.deleting') : t('common.yes')}
                           </button>
                           <button
                             type="button"
                             className="link-button"
                             onClick={() => setDeletingCardId(null)}
                           >
-                            Нет
+                            {t('common.no')}
                           </button>
                         </>
                       ) : (
@@ -247,14 +275,14 @@ export function ModulePage() {
                             className="link-button"
                             onClick={() => startEditing(card)}
                           >
-                            Изменить
+                            {t('module.edit')}
                           </button>
                           <button
                             type="button"
                             className="link-button link-danger"
                             onClick={() => setDeletingCardId(card.id)}
                           >
-                            Удалить
+                            {t('common.delete')}
                           </button>
                         </>
                       )}
@@ -269,13 +297,17 @@ export function ModulePage() {
 
       {cardDeleteMutation.isError && (
         <p className="form-error" role="alert">
-          {describeError(cardDeleteMutation.error, 'Не удалось удалить карточку')}
+          {describeError(cardDeleteMutation.error, t('module.cardDeleteError'))}
         </p>
       )}
 
       {isOwner && (
         <div className="form-panel">
           <AddCardForm
+            sourceLanguageCode={flashcardModule.sourceLanguageCode}
+            targetLanguageCode={flashcardModule.targetLanguageCode}
+            sourceLabel={sourceLabel}
+            targetLabel={targetLabel}
             pending={addMutation.isPending}
             error={addMutation.error}
             onAdd={async (input) => {
@@ -287,29 +319,29 @@ export function ModulePage() {
 
       {isOwner && (
         <div className="form-section">
-          <h2>Удаление модуля</h2>
+          <h2>{t('module.deleteSection')}</h2>
           {moduleDeleteMutation.isError && (
             <p className="form-error" role="alert">
-              {describeError(moduleDeleteMutation.error, 'Не удалось удалить модуль')}
+              {describeError(moduleDeleteMutation.error, t('module.deleteError'))}
             </p>
           )}
           {confirmingModuleDelete ? (
             <p className="delete-confirm">
-              <span>Удалить модуль вместе со всеми карточками?</span>
+              <span>{t('module.deleteConfirm')}</span>
               <button
                 type="button"
                 className="link-button link-danger"
                 onClick={() => moduleDeleteMutation.mutate()}
                 disabled={moduleDeleteMutation.isPending}
               >
-                {moduleDeleteMutation.isPending ? 'Удаляем…' : 'Да, удалить'}
+                {moduleDeleteMutation.isPending ? t('common.deleting') : t('module.deleteYes')}
               </button>
               <button
                 type="button"
                 className="link-button"
                 onClick={() => setConfirmingModuleDelete(false)}
               >
-                Отмена
+                {t('common.cancel')}
               </button>
             </p>
           ) : (
@@ -318,7 +350,7 @@ export function ModulePage() {
               className="button button-danger"
               onClick={() => setConfirmingModuleDelete(true)}
             >
-              Удалить модуль
+              {t('module.delete')}
             </button>
           )}
         </div>
@@ -327,54 +359,73 @@ export function ModulePage() {
   );
 }
 
+
 interface AddCardFormProps {
+  sourceLanguageCode: string;
+  targetLanguageCode: string;
+  sourceLabel: string;
+  targetLabel: string;
   pending: boolean;
   error: Error | null;
   onAdd: (input: CreateCardRequest) => Promise<void>;
 }
 
-function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
-  const [termRu, setTermRu] = useState('');
-  const [termEn, setTermEn] = useState('');
-  const [translating, setTranslating] = useState<'toEn' | 'toRu' | null>(null);
+function AddCardForm({
+  sourceLanguageCode,
+  targetLanguageCode,
+  sourceLabel,
+  targetLabel,
+  pending,
+  error,
+  onAdd,
+}: AddCardFormProps) {
+  const { t } = useI18n();
+  const [termSource, setTermSource] = useState('');
+  const [termTarget, setTermTarget] = useState('');
+  const [translating, setTranslating] = useState<TranslateDirection | null>(null);
   const [translateError, setTranslateError] = useState<unknown>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const ru = termRu.trim();
-    const en = termEn.trim();
+    const source = termSource.trim();
+    const target = termTarget.trim();
 
-    if (ru.length === 0 || en.length === 0) {
+    if (source.length === 0 || target.length === 0) {
       return;
     }
 
     try {
-      await onAdd({ termRu: ru, termEn: en });
-      setTermRu('');
-      setTermEn('');
+      await onAdd({ termSource: source, termTarget: target });
+      setTermSource('');
+      setTermTarget('');
     } catch {
       // Текст ошибки приходит через пропс error из мутации.
     }
   }
 
-  async function handleTranslate(from: 'ru' | 'en') {
-    const source = (from === 'ru' ? termRu : termEn).trim();
+  async function handleTranslate(direction: TranslateDirection) {
+    const isFromSource = direction === 'source';
+    const source = (isFromSource ? termSource : termTarget).trim();
 
     if (source.length === 0 || translating !== null) {
       return;
     }
 
     setTranslateError(null);
-    setTranslating(from === 'ru' ? 'toEn' : 'toRu');
+    setTranslating(direction);
 
     try {
-      const { translated } = await translateText(source, from, from === 'ru' ? 'en' : 'ru');
+      const { translated } = await translateText(
+        source,
+        isFromSource ? sourceLanguageCode : targetLanguageCode,
+        isFromSource ? targetLanguageCode : sourceLanguageCode,
+      );
 
-      if (from === 'ru') {
-        setTermEn(translated);
+      if (isFromSource) {
+        setTermTarget(translated);
       } else {
-        setTermRu(translated);
+        setTermSource(translated);
       }
     } catch (caught) {
       setTranslateError(caught);
@@ -383,45 +434,54 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
     }
   }
 
+  const sourceToTargetLabel = t('card.translateAria', {
+    from: sourceLabel,
+    to: targetLabel,
+  });
+  const targetToSourceLabel = t('card.translateAria', {
+    from: targetLabel,
+    to: sourceLabel,
+  });
+
   return (
     <form className="form" onSubmit={handleSubmit}>
       <div className="card-form-row card-form-row--with-translate">
         <label className="field">
-          <span>по-русски</span>
+          <span>{sourceLabel}</span>
           <textarea
-            value={termRu}
-            onChange={(event) => setTermRu(event.target.value)}
+            value={termSource}
+            onChange={(event) => setTermSource(event.target.value)}
             rows={2}
             required
           />
         </label>
-        <div className="translate-buttons" role="group" aria-label="Перевод">
+        <div className="translate-buttons" role="group" aria-label={t('card.translateGroup')}>
           <button
             type="button"
             className="translate-button"
-            onClick={() => handleTranslate('ru')}
-            disabled={pending || translating !== null || termRu.trim() === ''}
-            title="Перевести с русского на английский"
-            aria-label="Перевести с русского на английский"
+            onClick={() => handleTranslate('source')}
+            disabled={pending || translating !== null || termSource.trim() === ''}
+            title={sourceToTargetLabel}
+            aria-label={sourceToTargetLabel}
           >
-            {translating === 'toEn' ? '…' : '>'}
+            {translating === 'source' ? '…' : '>'}
           </button>
           <button
             type="button"
             className="translate-button"
-            onClick={() => handleTranslate('en')}
-            disabled={pending || translating !== null || termEn.trim() === ''}
-            title="Перевести с английского на русский"
-            aria-label="Перевести с английского на русский"
+            onClick={() => handleTranslate('target')}
+            disabled={pending || translating !== null || termTarget.trim() === ''}
+            title={targetToSourceLabel}
+            aria-label={targetToSourceLabel}
           >
-            {translating === 'toRu' ? '…' : '<'}
+            {translating === 'target' ? '…' : '<'}
           </button>
         </div>
         <label className="field">
-          <span>по-английски</span>
+          <span>{targetLabel}</span>
           <textarea
-            value={termEn}
-            onChange={(event) => setTermEn(event.target.value)}
+            value={termTarget}
+            onChange={(event) => setTermTarget(event.target.value)}
             rows={2}
             required
           />
@@ -429,16 +489,16 @@ function AddCardForm({ pending, error, onAdd }: AddCardFormProps) {
       </div>
       {translateError !== null && (
         <p className="form-error" role="alert">
-          {describeError(translateError, 'Не удалось перевести текст')}
+          {describeError(translateError, t('card.translateError'))}
         </p>
       )}
       {error !== null && (
         <p className="form-error" role="alert">
-          {describeError(error, 'Не удалось добавить карточку')}
+          {describeError(error, t('card.addError'))}
         </p>
       )}
       <button type="submit" className="button" disabled={pending}>
-        {pending ? 'Добавляем…' : 'Добавить карточку'}
+        {pending ? t('card.adding') : t('card.add')}
       </button>
     </form>
   );

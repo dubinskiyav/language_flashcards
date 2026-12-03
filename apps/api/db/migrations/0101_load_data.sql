@@ -44,7 +44,7 @@ SELECT v.module_id, s.student_id, v.title, v.description, v.is_public
 ON CONFLICT (module_student_id, module_title) DO NOTHING;
 
 -- Карточки: модуль находится по названию у того же студента.
-WITH loaded_cards (card_id, module_title, term_ru, term_en, position) AS (
+WITH loaded_cards (card_id, module_title, term_source, term_target, position) AS (
     VALUES
         ('a3333333-1111-4111-8111-000000000001'::uuid, 'Фрукты', 'яблоко', 'apple', 0),
         ('a3333333-1111-4111-8111-000000000002'::uuid, 'Фрукты', 'банан', 'banana', 1),
@@ -69,8 +69,8 @@ WITH loaded_cards (card_id, module_title, term_ru, term_en, position) AS (
         ('a3333333-1111-4111-8111-000000000021'::uuid, 'Цвета', 'чёрный', 'black', 4),
         ('a3333333-1111-4111-8111-000000000022'::uuid, 'Цвета', 'белый', 'white', 5)
 )
-INSERT INTO card (card_id, card_module_id, card_term_ru, card_term_en, card_position)
-SELECT c.card_id, m.module_id, c.term_ru, c.term_en, c.position
+INSERT INTO card (card_id, card_module_id, card_term_source, card_term_target, card_position)
+SELECT c.card_id, m.module_id, c.term_source, c.term_target, c.position
   FROM loaded_cards c
   JOIN module m
     ON m.module_student_id = (SELECT student_id FROM student WHERE student_login = 'dubinskiyav')

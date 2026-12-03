@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n/I18nContext';
+
 interface StudyCountersProps {
   /** Сколько карточек отмечено как «не выучена» свайпом вниз. */
   unlearned: number;
@@ -52,21 +54,23 @@ export function StudyCounters({
   onUnlearnedPress,
   onLearnedPress,
 }: StudyCountersProps) {
+  const { t } = useI18n();
+
   return (
     <div className="study-counters">
       <Counter
         value={unlearned}
-        label="Не изучено"
+        label={t('study.unlearned')}
         className="study-counter-unlearned"
-        accessibilityLabel="Не изучено, отметить карточку как невыученную"
+        accessibilityLabel={t('study.unlearnedAria')}
         onPress={onUnlearnedPress}
       />
-      <Counter value={remaining} label="Осталось" />
+      <Counter value={remaining} label={t('study.remaining')} />
       <Counter
         value={learned}
-        label="Изучено"
+        label={t('study.learned')}
         className="study-counter-learned"
-        accessibilityLabel="Изучено, отметить карточку как выученную"
+        accessibilityLabel={t('study.learnedAria')}
         onPress={onLearnedPress}
       />
     </div>

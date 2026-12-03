@@ -7,6 +7,9 @@ export interface StudentRow {
   student_email: string;
   student_email_verified_at: Date | null;
   student_nickname: string | null;
+  student_source_language_code: string;
+  student_target_language_code: string;
+  student_ui_locale: string;
   student_created_at: Date;
   student_updated_at: Date;
 }
@@ -23,6 +26,9 @@ export const STUDENT_COLUMNS = [
   'student_email',
   'student_email_verified_at',
   'student_nickname',
+  'student_source_language_code',
+  'student_target_language_code',
+  'student_ui_locale',
   'student_created_at',
   'student_updated_at',
 ].join(', ');
@@ -34,6 +40,9 @@ export function mapStudentRow(row: StudentRow): StudentDto {
     email: row.student_email,
     emailVerifiedAt: row.student_email_verified_at?.toISOString() ?? null,
     nickname: row.student_nickname,
+    sourceLanguageCode: row.student_source_language_code,
+    targetLanguageCode: row.student_target_language_code,
+    uiLocale: row.student_ui_locale,
     createdAt: row.student_created_at.toISOString(),
     updatedAt: row.student_updated_at.toISOString(),
   };

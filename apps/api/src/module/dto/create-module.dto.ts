@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
 
 function trimString({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -26,4 +28,32 @@ export class CreateModuleDto {
   @IsString({ message: 'description должна быть строкой или null' })
   @MaxLength(2000, { message: 'description длиннее 2000 символов' })
   description?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'ru',
+    minLength: 2,
+    maxLength: 3,
+    description: 'Исходный язык модуля (ISO 639-1); по умолчанию — из профиля',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'sourceLanguageCode должен быть строкой' })
+  @Matches(LANGUAGE_CODE_PATTERN, { message: 'sourceLanguageCode: код ISO 639-1, например ru' })
+  sourceLanguageCode?: string;
+
+  @ApiPropertyOptional({
+    example: 'en',
+    minLength: 2,
+    maxLength: 3,
+    description: 'Язык перевода модуля (ISO 639-1); по умолчанию — из профиля',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'targetLanguageCode должен быть строкой' })
+  @Matches(LANGUAGE_CODE_PATTERN, { message: 'targetLanguageCode: код ISO 639-1, например en' })
+  targetLanguageCode?: string;
 }

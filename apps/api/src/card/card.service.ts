@@ -66,10 +66,10 @@ export class CardService {
       );
 
       const inserted = await client.query<CardRow>(
-        `INSERT INTO card (card_module_id, card_term_ru, card_term_en, card_position)
+        `INSERT INTO card (card_module_id, card_term_source, card_term_target, card_position)
          VALUES ($1, $2, $3, $4)
          RETURNING ${CARD_COLUMNS}`,
-        [moduleId, dto.termRu, dto.termEn, next.rows[0]!.next_position],
+        [moduleId, dto.termSource, dto.termTarget, next.rows[0]!.next_position],
       );
 
       await this.touchModule(client, moduleId);
@@ -88,8 +88,8 @@ export class CardService {
    */
   async update(cardId: string, studentId: string, dto: UpdateCardDto): Promise<CardDto> {
     return this.database.transaction(async (client) => {
-      const target = await client.query<{ card_term_ru: string; card_term_en: string }>(
-        `SELECT c.card_term_ru, c.card_term_en
+      const target = await client.query<{ card_term_source: string; card_term_target: string }>(
+        `SELECT c.card_term_source, c.card_term_target
            FROM card c
            JOIN module m ON m.module_id = c.card_module_id
           WHERE c.card_id = $1
@@ -103,20 +103,23 @@ export class CardService {
         throw new NotFoundException(CARD_NOT_FOUND);
       }
 
-      const termRu = dto.termRu ?? previous.card_term_ru;
-      const termEn = dto.termEn ?? previous.card_term_en;
+      const termSource = dto.termSource ?? previous.card_term_source;
+      const termTarget = dto.termTarget ?? previous.card_term_target;
       const updated = await client.query<CardRow>(
         `UPDATE card
-            SET card_term_ru = $2,
-                card_term_en = $3,
+            SET card_term_source = $2,
+                card_term_target = $3,
                 card_updated_at = now()
           WHERE card_id = $1
         RETURNING ${CARD_COLUMNS}`,
-        [cardId, termRu, termEn],
+        [cardId, termSource, termTarget],
       );
       const row = updated.rows[0]!;
 
-      if (termRu !== previous.card_term_ru || termEn !== previous.card_term_en) {
+      if (
+        termSource !== previous.card_term_source ||
+        termTarget !== previous.card_term_target
+      ) {
         await client.query(
           `UPDATE card_progress
               SET card_progress_is_learned = false,

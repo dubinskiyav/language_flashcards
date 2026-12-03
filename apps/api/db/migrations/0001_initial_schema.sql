@@ -10,6 +10,37 @@
 SET search_path = main, public;
 
 -- ---------------------------------------------------------------------------
+-- language (справочник языков)
+--
+-- Коды — ISO 639-1 (две строчные латинские буквы). Новый язык — одна строка
+-- в таблице, без правки схемы. Направление письма нужно для интерфейсов,
+-- которые умеют показывать RTL-языки (арабский, иврит).
+-- ---------------------------------------------------------------------------
+CREATE TABLE language (
+    language_code        TEXT NOT NULL,
+    language_name_en     TEXT NOT NULL,
+    language_name_native TEXT NOT NULL,
+    language_dir         TEXT NOT NULL DEFAULT 'ltr',
+    language_created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT language_pk PRIMARY KEY (language_code),
+    CONSTRAINT language_code_ck CHECK (language_code ~ '^[a-z]{2,3}$'),
+    CONSTRAINT language_dir_ck CHECK (language_dir IN ('ltr', 'rtl'))
+);
+
+COMMENT ON TABLE language IS 'Справочник языков: код ISO 639-1, названия и направление письма';
+COMMENT ON COLUMN language.language_code IS 'Код языка по ISO 639-1 (ru, en, tr)';
+COMMENT ON COLUMN language.language_name_en IS 'Название на английском (для интерфейса)';
+COMMENT ON COLUMN language.language_name_native IS 'Название на самом языке';
+COMMENT ON COLUMN language.language_dir IS 'Направление письма: ltr или rtl';
+COMMENT ON COLUMN language.language_created_at IS 'Момент добавления языка';
+
+-- Стартовый набор: добавлять языки можно обычным INSERT (интерфейса нет).
+INSERT INTO language (language_code, language_name_en, language_name_native, language_dir) VALUES
+    ('en', 'English', 'English', 'ltr'),
+    ('ru', 'Russian', 'Русский', 'ltr'),
+    ('tr', 'Turkish', 'Türkçe', 'ltr');
+
+-- ---------------------------------------------------------------------------
 -- student (пользователи)
 -- ---------------------------------------------------------------------------
 CREATE TABLE student (
@@ -19,11 +50,21 @@ CREATE TABLE student (
     student_email_verified_at TIMESTAMPTZ,
     student_password_hash     TEXT        NOT NULL,
     student_nickname          TEXT,
+    student_source_language_code TEXT NOT NULL DEFAULT 'ru',
+    student_target_language_code TEXT NOT NULL DEFAULT 'en',
+    student_ui_locale           TEXT NOT NULL DEFAULT 'ru',
     student_extra_data        BYTEA,
     student_created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     student_updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT student_pk PRIMARY KEY (student_id),
-    CONSTRAINT student_login_uq UNIQUE (student_login)
+    CONSTRAINT student_login_uq UNIQUE (student_login),
+    CONSTRAINT student_source_language_fk FOREIGN KEY (student_source_language_code)
+        REFERENCES language (language_code),
+    CONSTRAINT student_target_language_fk FOREIGN KEY (student_target_language_code)
+        REFERENCES language (language_code),
+    CONSTRAINT student_ui_locale_fk FOREIGN KEY (student_ui_locale)
+        REFERENCES language (language_code),
+    CONSTRAINT student_languages_ck CHECK (student_source_language_code <> student_target_language_code)
 );
 
 -- Email уникален без учёта регистра: проверка в приложении нормализует значение,
@@ -37,6 +78,9 @@ COMMENT ON COLUMN student.student_email IS 'Email, уникальный без �
 COMMENT ON COLUMN student.student_email_verified_at IS 'Момент подтверждения email; NULL — адрес не подтверждён';
 COMMENT ON COLUMN student.student_password_hash IS 'Хэш пароля (argon2id)';
 COMMENT ON COLUMN student.student_nickname IS 'Ник';
+COMMENT ON COLUMN student.student_source_language_code IS 'Язык изучения по умолчанию (с какой стороны карточка) → language.language_code';
+COMMENT ON COLUMN student.student_target_language_code IS 'Язык перевода по умолчанию (куда переводим) → language.language_code';
+COMMENT ON COLUMN student.student_ui_locale IS 'Язык интерфейса (ru, en) → language.language_code';
 COMMENT ON COLUMN student.student_extra_data IS 'Произвольные данные';
 COMMENT ON COLUMN student.student_created_at IS 'Момент создания записи';
 COMMENT ON COLUMN student.student_updated_at IS 'Момент последнего изменения';
@@ -51,12 +95,19 @@ CREATE TABLE module (
     module_title       TEXT        NOT NULL,
     module_description TEXT,
     module_is_public   BOOLEAN     NOT NULL DEFAULT false,
+    module_source_language_code TEXT NOT NULL DEFAULT 'ru',
+    module_target_language_code TEXT NOT NULL DEFAULT 'en',
     module_extra_data  BYTEA,
     module_created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     module_updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT module_pk PRIMARY KEY (module_id),
     CONSTRAINT module_student_title_ak UNIQUE (module_student_id, module_title),
-    CONSTRAINT module_student_fk FOREIGN KEY (module_student_id) REFERENCES student (student_id) ON DELETE CASCADE
+    CONSTRAINT module_student_fk FOREIGN KEY (module_student_id) REFERENCES student (student_id) ON DELETE CASCADE,
+    CONSTRAINT module_source_language_fk FOREIGN KEY (module_source_language_code)
+        REFERENCES language (language_code),
+    CONSTRAINT module_target_language_fk FOREIGN KEY (module_target_language_code)
+        REFERENCES language (language_code),
+    CONSTRAINT module_languages_ck CHECK (module_source_language_code <> module_target_language_code)
 );
 
 COMMENT ON TABLE module IS 'Модули карточек';
@@ -65,6 +116,8 @@ COMMENT ON COLUMN module.module_student_id IS 'Автор модуля - ссы�
 COMMENT ON COLUMN module.module_title IS 'Название модуля';
 COMMENT ON COLUMN module.module_description IS 'Описание модуля';
 COMMENT ON COLUMN module.module_is_public IS 'Доступен другим студентам';
+COMMENT ON COLUMN module.module_source_language_code IS 'Язык исходного термина (снимок на момент создания) → language.language_code';
+COMMENT ON COLUMN module.module_target_language_code IS 'Язык перевода (снимок на момент создания) → language.language_code';
 COMMENT ON COLUMN module.module_extra_data IS 'Произвольные данные';
 COMMENT ON COLUMN module.module_created_at IS 'Момент создания записи';
 COMMENT ON COLUMN module.module_updated_at IS 'Момент последнего изменения';
@@ -75,8 +128,8 @@ COMMENT ON COLUMN module.module_updated_at IS 'Момент последнего
 CREATE TABLE card (
     card_id         UUID        NOT NULL DEFAULT gen_random_uuid(),
     card_module_id  UUID        NOT NULL,
-    card_term_ru    TEXT        NOT NULL,
-    card_term_en    TEXT        NOT NULL,
+    card_term_source TEXT       NOT NULL,
+    card_term_target TEXT       NOT NULL,
     card_position   INTEGER     NOT NULL DEFAULT 0,
     card_extra_data BYTEA,
     card_created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -86,11 +139,11 @@ CREATE TABLE card (
     CONSTRAINT card_module_fk FOREIGN KEY (card_module_id) REFERENCES module (module_id) ON DELETE CASCADE
 );
 
-COMMENT ON TABLE card IS 'Карточки модуля: русский и английский термин';
+COMMENT ON TABLE card IS 'Карточки модуля: термины на языках модуля (source → target)';
 COMMENT ON COLUMN card.card_id IS 'Первичный ключ';
 COMMENT ON COLUMN card.card_module_id IS 'Модуль карточки - ссылка на модуль';
-COMMENT ON COLUMN card.card_term_ru IS 'Термин на русском';
-COMMENT ON COLUMN card.card_term_en IS 'Термин на английском';
+COMMENT ON COLUMN card.card_term_source IS 'Термин на исходном языке модуля (module_source_language_code)';
+COMMENT ON COLUMN card.card_term_target IS 'Термин на языке перевода (module_target_language_code)';
 COMMENT ON COLUMN card.card_position IS 'Порядок карточки в модуле';
 COMMENT ON COLUMN card.card_extra_data IS 'Произвольные данные';
 COMMENT ON COLUMN card.card_created_at IS 'Момент создания записи';
@@ -202,4 +255,5 @@ DROP TABLE IF EXISTS card_progress;
 DROP TABLE IF EXISTS card;
 DROP TABLE IF EXISTS module;
 DROP TABLE IF EXISTS student;
+DROP TABLE IF EXISTS language;
 

@@ -1,7 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service.js';
-import { isUniqueViolation } from '../database/database.errors.js';
+import {
+  isCheckViolation,
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../database/database.errors.js';
+import { LanguageService } from '../language/language.service.js';
 import type { CreateModuleDto } from './dto/create-module.dto.js';
 import type { ModuleDto } from './dto/module.dto.js';
 import type { UpdateModuleDto } from './dto/update-module.dto.js';
@@ -18,22 +23,49 @@ const MODULE_TITLE_TAKEN = 'Модуль с таким названием уже
 
 @Injectable()
 export class ModuleService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly languages: LanguageService,
+  ) {}
 
   /** @throws ConflictException если у студента уже есть модуль с таким названием */
   async create(studentId: string, dto: CreateModuleDto): Promise<ModuleDto> {
+    // Пара по умолчанию берётся из профиля; модуль её «запоминает», чтобы
+    // смена профиля не переименовывала старые карточки.
+    const defaults = await this.database.query<{ source: string; target: string }>(
+      `SELECT student_source_language_code AS source, student_target_language_code AS target
+         FROM student
+        WHERE student_id = $1`,
+      [studentId],
+    );
+    const source = dto.sourceLanguageCode ?? defaults.rows[0]?.source ?? 'ru';
+    const target = dto.targetLanguageCode ?? defaults.rows[0]?.target ?? 'en';
+
+    await this.languages.assertPair(source, target);
+
     try {
       const result = await this.database.query<ModuleRow>(
-        `INSERT INTO module (module_student_id, module_title, module_description, module_is_public)
-         VALUES ($1, $2, $3, false)
+        `INSERT INTO module (
+           module_student_id, module_title, module_description, module_is_public,
+           module_source_language_code, module_target_language_code
+         )
+         VALUES ($1, $2, $3, false, $4, $5)
          RETURNING ${MODULE_COLUMNS}, 0 AS card_count`,
-        [studentId, dto.title, dto.description ?? null],
+        [studentId, dto.title, dto.description ?? null, source, target],
       );
 
       return mapModuleRow(result.rows[0]!, studentId);
     } catch (error) {
       if (isUniqueViolation(error, MODULE_STUDENT_TITLE_AK)) {
         throw new ConflictException(MODULE_TITLE_TAKEN);
+      }
+
+      if (isCheckViolation(error, 'module_languages_ck')) {
+        throw new BadRequestException('Исходный язык и язык перевода должны различаться');
+      }
+
+      if (isForeignKeyViolation(error)) {
+        throw new BadRequestException('Неизвестный код языка');
       }
 
       throw error;
@@ -86,6 +118,16 @@ export class ModuleService {
   async update(moduleId: string, studentId: string, dto: UpdateModuleDto): Promise<ModuleDto> {
     // Отличаем «поле не передано» от «передан null».
     const descriptionProvided = dto.description !== undefined;
+    const languagesProvided =
+      dto.sourceLanguageCode !== undefined || dto.targetLanguageCode !== undefined;
+
+    if (languagesProvided) {
+      const current = await this.requireOwnedRow(moduleId, studentId);
+      await this.languages.assertPair(
+        dto.sourceLanguageCode ?? current.module_source_language_code,
+        dto.targetLanguageCode ?? current.module_target_language_code,
+      );
+    }
 
     try {
       const result = await this.database.query<ModuleRow>(
@@ -96,13 +138,18 @@ export class ModuleService {
                     WHEN $4::boolean THEN $5::text
                     ELSE module_description
                   END,
+                  module_source_language_code =
+                    COALESCE($6::text, module_source_language_code),
+                  module_target_language_code =
+                    COALESCE($7::text, module_target_language_code),
                   module_updated_at = now()
             WHERE module_id = $1
               AND module_student_id = $2
           RETURNING ${MODULE_COLUMNS}
          )
          SELECT u.module_id, u.module_student_id, u.module_title, u.module_description,
-                u.module_is_public, u.module_created_at, u.module_updated_at,
+                u.module_is_public, u.module_source_language_code,
+                u.module_target_language_code, u.module_created_at, u.module_updated_at,
                 (SELECT COUNT(*) FROM card c WHERE c.card_module_id = u.module_id) AS card_count
            FROM updated u`,
         [
@@ -111,6 +158,8 @@ export class ModuleService {
           dto.title ?? null,
           descriptionProvided,
           dto.description ?? null,
+          dto.sourceLanguageCode ?? null,
+          dto.targetLanguageCode ?? null,
         ],
       );
       const row = result.rows[0];
@@ -123,6 +172,14 @@ export class ModuleService {
     } catch (error) {
       if (isUniqueViolation(error, MODULE_STUDENT_TITLE_AK)) {
         throw new ConflictException(MODULE_TITLE_TAKEN);
+      }
+
+      if (isCheckViolation(error, 'module_languages_ck')) {
+        throw new BadRequestException('Исходный язык и язык перевода должны различаться');
+      }
+
+      if (isForeignKeyViolation(error)) {
+        throw new BadRequestException('Неизвестный код языка');
       }
 
       throw error;

@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ApiError } from '../api/http';
 import { useAuth } from '../auth/AuthContext';
 import { PasswordField } from '../components/PasswordField';
+import { useI18n } from '../i18n/I18nContext';
 
 interface LocationState {
   from?: string;
@@ -12,6 +13,7 @@ interface LocationState {
 
 export function LoginPage() {
   const { status, login } = useAuth();
+  const { t } = useI18n();
   const location = useLocation();
   const [loginValue, setLoginValue] = useState('');
   const [password, setPassword] = useState('');
@@ -32,17 +34,17 @@ export function LoginPage() {
     try {
       await login({ login: loginValue.trim(), password });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Не удалось войти');
+      setError(caught instanceof ApiError ? caught.message : t('login.error'));
       setSubmitting(false);
     }
   }
 
   return (
     <section className="page page-narrow">
-      <h1>Вход</h1>
+      <h1>{t('login.title')}</h1>
       <form className="form" onSubmit={handleSubmit}>
         <label className="field">
-          <span>Логин</span>
+          <span>{t('login.login')}</span>
           <input
             value={loginValue}
             onChange={(event) => setLoginValue(event.target.value)}
@@ -53,7 +55,7 @@ export function LoginPage() {
           />
         </label>
         <PasswordField
-          label="Пароль"
+          label={t('login.password')}
           value={password}
           onChange={setPassword}
           autoComplete="current-password"
@@ -64,11 +66,11 @@ export function LoginPage() {
           </p>
         )}
         <button type="submit" className="button" disabled={submitting}>
-          {submitting ? 'Входим…' : 'Войти'}
+          {submitting ? t('login.submitting') : t('login.submit')}
         </button>
       </form>
       <p className="muted">
-        Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+        {t('login.noAccount')} <Link to="/register">{t('login.registerLink')}</Link>
       </p>
     </section>
   );

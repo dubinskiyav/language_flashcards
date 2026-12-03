@@ -1,7 +1,12 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service.js';
-import { isUniqueViolation } from '../database/database.errors.js';
+import {
+  isCheckViolation,
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../database/database.errors.js';
+import { LanguageService } from '../language/language.service.js';
 import type { StudentDto } from './dto/student.dto.js';
 import {
   mapStudentRow,
@@ -15,7 +20,10 @@ const STUDENT_EMAIL_UQ = 'student_email_uq';
 
 @Injectable()
 export class StudentService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly languages: LanguageService,
+  ) {}
 
   async findById(studentId: string): Promise<StudentDto | null> {
     const result = await this.database.query<StudentRow>(
@@ -88,13 +96,31 @@ export class StudentService {
     email: string;
     passwordHash: string;
     nickname: string | null;
+    sourceLanguageCode: string;
+    targetLanguageCode: string;
+    uiLocale: string;
   }): Promise<StudentDto> {
+    await this.languages.assertPair(input.sourceLanguageCode, input.targetLanguageCode);
+    await this.languages.assertSupported([input.uiLocale]);
+    this.languages.assertUiLocale(input.uiLocale);
+
     try {
       const result = await this.database.query<StudentRow>(
-        `INSERT INTO student (student_login, student_email, student_password_hash, student_nickname)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO student (
+           student_login, student_email, student_password_hash, student_nickname,
+           student_source_language_code, student_target_language_code, student_ui_locale
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING ${STUDENT_COLUMNS}`,
-        [input.login, input.email, input.passwordHash, input.nickname],
+        [
+          input.login,
+          input.email,
+          input.passwordHash,
+          input.nickname,
+          input.sourceLanguageCode,
+          input.targetLanguageCode,
+          input.uiLocale,
+        ],
       );
 
       return mapStudentRow(result.rows[0]!);
@@ -115,11 +141,20 @@ export class StudentService {
    * Частичное обновление профиля: поля, которых нет в `input`, не меняются,
    * `nickname: null` очищает ник.
    * @throws ConflictException если новый email уже занят
+   * @throws BadRequestException если языковая пара некорректна или совпадает
    */
   async updateProfile(
     studentId: string,
-    input: { email?: string; nickname?: string | null },
+    input: {
+      email?: string;
+      nickname?: string | null;
+      sourceLanguageCode?: string;
+      targetLanguageCode?: string;
+      uiLocale?: string;
+    },
   ): Promise<StudentDto | null> {
+    await this.validateLanguageUpdate(studentId, input);
+
     const assignments: string[] = [];
     const values: unknown[] = [studentId];
 
@@ -139,6 +174,21 @@ export class StudentService {
     if (input.nickname !== undefined) {
       values.push(input.nickname);
       assignments.push(`student_nickname = $${values.length}`);
+    }
+
+    if (input.sourceLanguageCode !== undefined) {
+      values.push(input.sourceLanguageCode);
+      assignments.push(`student_source_language_code = $${values.length}`);
+    }
+
+    if (input.targetLanguageCode !== undefined) {
+      values.push(input.targetLanguageCode);
+      assignments.push(`student_target_language_code = $${values.length}`);
+    }
+
+    if (input.uiLocale !== undefined) {
+      values.push(input.uiLocale);
+      assignments.push(`student_ui_locale = $${values.length}`);
     }
 
     if (assignments.length === 0) {
@@ -161,7 +211,66 @@ export class StudentService {
         throw new ConflictException('Email уже занят');
       }
 
+      if (isCheckViolation(error, 'student_languages_ck')) {
+        throw new BadRequestException('Исходный язык и язык перевода должны различаться');
+      }
+
+      if (isForeignKeyViolation(error)) {
+        throw new BadRequestException('Неизвестный код языка');
+      }
+
       throw error;
+    }
+  }
+
+  /** Проверяет коды языков с учётом текущей пары профиля. */
+  private async validateLanguageUpdate(
+    studentId: string,
+    input: { sourceLanguageCode?: string; targetLanguageCode?: string; uiLocale?: string },
+  ): Promise<void> {
+    const changingPair =
+      input.sourceLanguageCode !== undefined || input.targetLanguageCode !== undefined;
+
+    if (!changingPair && input.uiLocale === undefined) {
+      return;
+    }
+
+    const providedCodes = [
+      input.sourceLanguageCode,
+      input.targetLanguageCode,
+      input.uiLocale,
+    ].filter((code): code is string => code !== undefined);
+
+    await this.languages.assertSupported(providedCodes);
+
+    if (input.uiLocale !== undefined) {
+      this.languages.assertUiLocale(input.uiLocale);
+    }
+
+    if (!changingPair) {
+      return;
+    }
+
+    const current = await this.database.query<{
+      source: string;
+      target: string;
+    }>(
+      `SELECT student_source_language_code AS source, student_target_language_code AS target
+         FROM student
+        WHERE student_id = $1`,
+      [studentId],
+    );
+    const row = current.rows[0];
+
+    if (row === undefined) {
+      return;
+    }
+
+    const source = input.sourceLanguageCode ?? row.source;
+    const target = input.targetLanguageCode ?? row.target;
+
+    if (source === target) {
+      throw new BadRequestException('Исходный язык и язык перевода должны различаться');
     }
   }
 }

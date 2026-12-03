@@ -41,6 +41,10 @@ export interface Module {
   description: string | null;
   isPublic: boolean;
   cardCount: number;
+  /** Исходный язык модуля (ISO 639-1). */
+  sourceLanguageCode: string;
+  /** Язык перевода модуля (ISO 639-1). */
+  targetLanguageCode: string;
   isOwner: boolean;
   createdAt: string;
   updatedAt: string;
@@ -50,8 +54,8 @@ export interface Module {
 export interface Card {
   id: string;
   moduleId: string;
-  termRu: string;
-  termEn: string;
+  termSource: string;
+  termTarget: string;
   position: number;
   createdAt: string;
   updatedAt: string;

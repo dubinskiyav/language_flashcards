@@ -10,6 +10,8 @@ interface ModuleRow {
   module_description: string | null;
   module_is_public: number;
   module_card_count: number;
+  module_source_language_code: string;
+  module_target_language_code: string;
   module_is_owner: number;
   module_created_at: string;
   module_updated_at: string;
@@ -22,6 +24,8 @@ const MODULE_COLUMNS = `
   module_description,
   module_is_public,
   module_card_count,
+  module_source_language_code,
+  module_target_language_code,
   module_is_owner,
   module_created_at,
   module_updated_at
@@ -35,6 +39,8 @@ function mapModuleRow(row: ModuleRow): Module {
     description: row.module_description,
     isPublic: row.module_is_public === 1,
     cardCount: row.module_card_count,
+    sourceLanguageCode: row.module_source_language_code,
+    targetLanguageCode: row.module_target_language_code,
     isOwner: row.module_is_owner === 1,
     createdAt: row.module_created_at,
     updatedAt: row.module_updated_at,
@@ -84,15 +90,18 @@ export async function replaceModulesFromServer(modules: readonly Module[]): Prom
       await database.runAsync(
         `INSERT INTO module (
            module_id, module_author_id, module_title, module_description,
-           module_is_public, module_card_count, module_is_owner,
-           module_created_at, module_updated_at, module_synced_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           module_is_public, module_card_count,
+           module_source_language_code, module_target_language_code,
+           module_is_owner, module_created_at, module_updated_at, module_synced_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(module_id) DO UPDATE SET
            module_author_id = excluded.module_author_id,
            module_title = excluded.module_title,
            module_description = excluded.module_description,
            module_is_public = excluded.module_is_public,
            module_card_count = excluded.module_card_count,
+           module_source_language_code = excluded.module_source_language_code,
+           module_target_language_code = excluded.module_target_language_code,
            module_is_owner = excluded.module_is_owner,
            module_created_at = excluded.module_created_at,
            module_updated_at = excluded.module_updated_at,
@@ -104,6 +113,8 @@ export async function replaceModulesFromServer(modules: readonly Module[]): Prom
           module.description,
           module.isPublic ? 1 : 0,
           module.cardCount,
+          module.sourceLanguageCode,
+          module.targetLanguageCode,
           module.isOwner ? 1 : 0,
           module.createdAt,
           module.updatedAt,

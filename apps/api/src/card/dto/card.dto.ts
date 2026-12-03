@@ -8,11 +8,11 @@ export class CardDto {
   @ApiProperty({ format: 'uuid', description: 'Модуль карточки' })
   moduleId!: string;
 
-  @ApiProperty({ example: 'яблоко', description: 'Термин по-русски' })
-  termRu!: string;
+  @ApiProperty({ example: 'яблоко', description: 'Термин на исходном языке модуля' })
+  termSource!: string;
 
-  @ApiProperty({ example: 'apple', description: 'Термин по-английски' })
-  termEn!: string;
+  @ApiProperty({ example: 'apple', description: 'Термин на языке перевода модуля' })
+  termTarget!: string;
 
   @ApiProperty({ example: 0, description: 'Порядок карточки в модуле' })
   position!: number;

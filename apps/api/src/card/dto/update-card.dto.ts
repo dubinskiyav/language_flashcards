@@ -11,14 +11,14 @@ export class UpdateCardDto {
   @ApiPropertyOptional({ example: 'яблоко', minLength: 1 })
   @Transform(trimString)
   @IsOptional()
-  @IsString({ message: 'termRu должен быть строкой' })
-  @MinLength(1, { message: 'termRu не может быть пустым' })
-  termRu?: string;
+  @IsString({ message: 'termSource должен быть строкой' })
+  @MinLength(1, { message: 'termSource не может быть пустым' })
+  termSource?: string;
 
   @ApiPropertyOptional({ example: 'apple', minLength: 1 })
   @Transform(trimString)
   @IsOptional()
-  @IsString({ message: 'termEn должен быть строкой' })
-  @MinLength(1, { message: 'termEn не может быть пустым' })
-  termEn?: string;
+  @IsString({ message: 'termTarget должен быть строкой' })
+  @MinLength(1, { message: 'termTarget не может быть пустым' })
+  termTarget?: string;
 }

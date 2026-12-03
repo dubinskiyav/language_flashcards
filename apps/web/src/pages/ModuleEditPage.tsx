@@ -4,14 +4,18 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ApiError } from '../api/http';
+import { useLanguages } from '../api/languages';
+import type { Language } from '../api/languages';
 import { fetchModule, updateModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import type { Module, UpdateModuleRequest } from '../api/types';
+import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
 
-/** Редактирование модуля: название и описание. */
+/** Редактирование модуля: название, описание и языковая пара. */
 export function ModuleEditPage() {
   const { moduleId = '' } = useParams<{ moduleId: string }>();
+  const { t } = useI18n();
   const moduleQuery = useQuery({
     queryKey: moduleKeys.detail(moduleId),
     queryFn: () => fetchModule(moduleId),
@@ -19,7 +23,7 @@ export function ModuleEditPage() {
   });
 
   if (moduleQuery.isPending) {
-    return <p className="muted">Загружаем модуль…</p>;
+    return <p className="muted">{t('common.loadingModule')}</p>;
   }
 
   if (moduleQuery.isError || moduleQuery.data === undefined) {
@@ -27,14 +31,14 @@ export function ModuleEditPage() {
 
     return (
       <section className="page">
-        <h1>Редактирование модуля</h1>
+        <h1>{t('moduleEdit.title')}</h1>
         <p className="form-error" role="alert">
           {notFound
-            ? 'Модуль не найден или недоступен'
-            : describeError(moduleQuery.error, 'Не удалось загрузить модуль')}
+            ? t('module.notFound')
+            : describeError(moduleQuery.error, t('module.loadError'))}
         </p>
         <p>
-          <Link to="/">← Ко всем модулям</Link>
+          <Link to="/">{t('common.backToModules')}</Link>
         </p>
       </section>
     );
@@ -45,10 +49,10 @@ export function ModuleEditPage() {
   if (!flashcardModule.isOwner) {
     return (
       <section className="page">
-        <h1>Редактирование модуля</h1>
-        <p className="muted">Редактировать модуль может только его автор.</p>
+        <h1>{t('moduleEdit.title')}</h1>
+        <p className="muted">{t('moduleEdit.onlyAuthor')}</p>
         <p>
-          <Link to={`/modules/${flashcardModule.id}`}>← К модулю</Link>
+          <Link to={`/modules/${flashcardModule.id}`}>{t('common.toModule')}</Link>
         </p>
       </section>
     );
@@ -57,9 +61,9 @@ export function ModuleEditPage() {
   return (
     <section className="page page-narrow">
       <p className="breadcrumbs">
-        <Link to={`/modules/${flashcardModule.id}`}>← К модулю</Link>
+        <Link to={`/modules/${flashcardModule.id}`}>{t('common.toModule')}</Link>
       </p>
-      <h1>Редактирование модуля</h1>
+      <h1>{t('moduleEdit.title')}</h1>
       <EditModuleForm module={flashcardModule} />
     </section>
   );
@@ -68,8 +72,12 @@ export function ModuleEditPage() {
 function EditModuleForm({ module }: { module: Module }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const languagesQuery = useLanguages();
   const [title, setTitle] = useState(module.title);
   const [description, setDescription] = useState(module.description ?? '');
+  const [sourceLanguageCode, setSourceLanguageCode] = useState(module.sourceLanguageCode);
+  const [targetLanguageCode, setTargetLanguageCode] = useState(module.targetLanguageCode);
 
   const updateMutation = useMutation({
     mutationFn: (input: UpdateModuleRequest) => updateModule(module.id, input),
@@ -81,6 +89,37 @@ function EditModuleForm({ module }: { module: Module }) {
       navigate(`/modules/${updated.id}`);
     },
   });
+
+  const languages: readonly Language[] = languagesQuery.data ?? [
+    {
+      code: sourceLanguageCode,
+      nameEn: sourceLanguageCode,
+      nameNative: sourceLanguageCode,
+      dir: 'ltr',
+    },
+    {
+      code: targetLanguageCode,
+      nameEn: targetLanguageCode,
+      nameNative: targetLanguageCode,
+      dir: 'ltr',
+    },
+  ];
+
+  function changeSource(next: string): void {
+    if (next === targetLanguageCode) {
+      setTargetLanguageCode(sourceLanguageCode);
+    }
+
+    setSourceLanguageCode(next);
+  }
+
+  function changeTarget(next: string): void {
+    if (next === sourceLanguageCode) {
+      setSourceLanguageCode(targetLanguageCode);
+    }
+
+    setTargetLanguageCode(next);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,13 +134,15 @@ function EditModuleForm({ module }: { module: Module }) {
     updateMutation.mutate({
       title: trimmedTitle,
       description: trimmedDescription.length === 0 ? null : trimmedDescription,
+      sourceLanguageCode,
+      targetLanguageCode,
     });
   }
 
   return (
     <form className="form" onSubmit={handleSubmit}>
       <label className="field">
-        <span>Название</span>
+        <span>{t('modules.name')}</span>
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -111,28 +152,51 @@ function EditModuleForm({ module }: { module: Module }) {
         />
       </label>
       <label className="field">
-        <span>Описание</span>
+        <span>{t('modules.description')}</span>
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           maxLength={2000}
           rows={4}
-          placeholder="Необязательно"
+          placeholder={t('common.optional')}
         />
       </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('modules.sourceLanguage')}</span>
+          <select value={sourceLanguageCode} onChange={(event) => changeSource(event.target.value)}>
+            {languages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.nameNative} ({language.code})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('modules.targetLanguage')}</span>
+          <select value={targetLanguageCode} onChange={(event) => changeTarget(event.target.value)}>
+            {languages.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.nameNative} ({language.code})
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {updateMutation.isError && (
         <p className="form-error" role="alert">
-          {describeError(updateMutation.error, 'Не удалось сохранить модуль')}
+          {describeError(updateMutation.error, t('moduleEdit.saveError'))}
         </p>
       )}
       <div className="form-actions">
         <button type="submit" className="button" disabled={updateMutation.isPending}>
-          {updateMutation.isPending ? 'Сохраняем…' : 'Сохранить'}
+          {updateMutation.isPending ? t('common.saving') : t('common.save')}
         </button>
         <Link className="link-button" to={`/modules/${module.id}`}>
-          Отмена
+          {t('common.cancel')}
         </Link>
       </div>
     </form>
   );
 }
+

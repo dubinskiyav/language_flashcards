@@ -7,15 +7,15 @@ function trimString({ value }: { value: unknown }): unknown {
 }
 
 export class CreateCardDto {
-  @ApiProperty({ example: 'яблоко', minLength: 1, description: 'Термин по-русски' })
+  @ApiProperty({ example: 'яблоко', minLength: 1, description: 'Термин на исходном языке модуля' })
   @Transform(trimString)
-  @IsString({ message: 'termRu должен быть строкой' })
-  @MinLength(1, { message: 'termRu не может быть пустым' })
-  termRu!: string;
+  @IsString({ message: 'termSource должен быть строкой' })
+  @MinLength(1, { message: 'termSource не может быть пустым' })
+  termSource!: string;
 
-  @ApiProperty({ example: 'apple', minLength: 1, description: 'Термин по-английски' })
+  @ApiProperty({ example: 'apple', minLength: 1, description: 'Термин на языке перевода модуля' })
   @Transform(trimString)
-  @IsString({ message: 'termEn должен быть строкой' })
-  @MinLength(1, { message: 'termEn не может быть пустым' })
-  termEn!: string;
+  @IsString({ message: 'termTarget должен быть строкой' })
+  @MinLength(1, { message: 'termTarget не может быть пустым' })
+  termTarget!: string;
 }

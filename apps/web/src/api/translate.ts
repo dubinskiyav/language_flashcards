@@ -1,20 +1,14 @@
 import { apiRequest } from './http';
 
-export type TranslateLanguage = 'ru' | 'en';
-
 interface TranslateResult {
   translated: string;
 }
 
 /**
- * Перевод термина между русским и английским.
+ * Перевод термина между языками справочника (коды ISO 639-1).
  *
  * Кэша нет: каждый вызов уходит на сервер и дальше в сервис перевода.
  */
-export function translateText(
-  text: string,
-  from: TranslateLanguage,
-  to: TranslateLanguage,
-): Promise<TranslateResult> {
+export function translateText(text: string, from: string, to: string): Promise<TranslateResult> {
   return apiRequest<TranslateResult>('/translate', { method: 'POST', body: { text, from, to } });
 }

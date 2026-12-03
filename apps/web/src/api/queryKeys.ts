@@ -2,6 +2,11 @@
  * Ключи TanStack Query. Один и тот же набор используется для запросов и
  * инвалидации, чтобы обновления после мутаций не расходились по страницам.
  */
+export const languageKeys = {
+  all: ['languages'] as const,
+  list: () => [...languageKeys.all, 'list'] as const,
+};
+
 export const moduleKeys = {
   all: ['modules'] as const,
   list: () => [...moduleKeys.all, 'list'] as const,

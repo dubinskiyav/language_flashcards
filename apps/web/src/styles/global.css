@@ -99,7 +99,14 @@ a {
   font-size: 0.95rem;
 }
 
-.field input {
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.field input,
+.field select {
   padding: 10px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -108,7 +115,8 @@ a {
   font: inherit;
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus {
   outline: 2px solid rgb(47 111 235 / 35%);
   outline-offset: 1px;
   border-color: var(--color-accent);
