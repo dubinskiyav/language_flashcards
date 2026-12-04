@@ -592,6 +592,18 @@ a {
   white-space: pre-line;
 }
 
+/* Термин и кнопка «Прослушать» рядом с ним. */
+.card-term-wrap {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.card-term-wrap .card-term {
+  flex: 1;
+}
+
 .card-row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -639,6 +651,84 @@ a {
   align-items: center;
   gap: 12px;
   margin: 0;
+}
+
+/* --- Озвучка (Web Speech API) --------------------------------------------- */
+
+.speech-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.speech-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.speech-button:not(:disabled):hover {
+  background: rgb(16 24 40 / 6%);
+  color: var(--color-text);
+}
+
+.speech-button:focus-visible {
+  outline: 2px solid rgb(47 111 235 / 35%);
+}
+
+.speech-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.speech-button.is-speaking {
+  color: var(--color-accent);
+}
+
+.speech-button.is-failed {
+  color: #a11d1d;
+}
+
+.speech-button.is-speaking .speech-wave-inner {
+  animation: speech-wave 900ms ease-in-out infinite;
+}
+
+.speech-button.is-speaking .speech-wave-outer {
+  animation: speech-wave 900ms ease-in-out 150ms infinite;
+}
+
+/* Кнопка поверх карточки изучения: правый верхний угол. */
+.speech-button-overlay {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+}
+
+.speech-button-overlay svg {
+  width: 20px;
+  height: 20px;
+}
+
+@keyframes speech-wave {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }
 
 /* --- Изучение ------------------------------------------------------------- */

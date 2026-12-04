@@ -13,6 +13,7 @@ import {
 } from '../api/progress';
 import { moduleKeys } from '../api/queryKeys';
 import type { Card, CardProgress, Module, ModuleProgress } from '../api/types';
+import { SpeechButton } from '../components/SpeechButton';
 import { useI18n } from '../i18n/I18nContext';
 import { FlashCard } from '../study/FlashCard';
 import type { SwipeDirection } from '../study/FlashCard';
@@ -20,6 +21,7 @@ import { buildRound } from '../study/queue';
 import { DEFAULT_STUDY_SETTINGS } from '../study/settings';
 import { StudyCounters } from '../study/StudyCounters';
 import { TrophyView } from '../study/TrophyView';
+import { stopSpeech } from '../speech/speech';
 import { describeError } from '../utils/errors';
 
 /**
@@ -328,7 +330,13 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     );
   }, [module.id]);
 
+  // Озвучка принадлежит конкретной карточке: при переходе к следующей и при
+  // выходе с экрана чтение останавливаем.
+  useEffect(() => stopSpeech, [viewKey]);
+
   function flip(): void {
+    // Озвучка относится к видимой стороне: после переворота она уже не нужна.
+    stopSpeech();
     const current = stateRef.current;
     commit({ ...current, flipped: !current.flipped });
   }
@@ -493,6 +501,19 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         ? card.termTarget
         : card.termSource;
 
+  // Видимая сторона и её язык: озвучиваем именно то, что сейчас на карточке.
+  const frontLanguageCode =
+    DEFAULT_STUDY_SETTINGS.side === 'source'
+      ? module.sourceLanguageCode
+      : module.targetLanguageCode;
+  const backLanguageCode =
+    DEFAULT_STUDY_SETTINGS.side === 'source'
+      ? module.targetLanguageCode
+      : module.sourceLanguageCode;
+  const shownSide = state.flipped ? 'back' : 'front';
+  const shownTerm = state.flipped ? backTerm : frontTerm;
+  const shownLanguageCode = state.flipped ? backLanguageCode : frontLanguageCode;
+
   return (
     <>
       <StudyCounters
@@ -513,6 +534,12 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               flipped={state.flipped}
               onFlip={flip}
               onAnswer={answer}
+            />
+            <SpeechButton
+              className="speech-button-overlay"
+              speechKey={`study:${card.id}:${shownSide}`}
+              text={shownTerm}
+              languageCode={shownLanguageCode}
             />
           </div>
 

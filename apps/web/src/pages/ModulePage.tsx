@@ -11,6 +11,7 @@ import { deleteModule, fetchModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import { translateText } from '../api/translate';
 import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
+import { SpeechButton } from '../components/SpeechButton';
 import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
 
@@ -240,11 +241,25 @@ export function ModulePage() {
               ) : (
                 <>
                   <span className="card-terms">
-                    <span className="card-term">{card.termSource}</span>
+                    <span className="card-term-wrap">
+                      <span className="card-term">{card.termSource}</span>
+                      <SpeechButton
+                        speechKey={`card:${card.id}:source`}
+                        text={card.termSource}
+                        languageCode={flashcardModule.sourceLanguageCode}
+                      />
+                    </span>
                     <span className="card-arrow" aria-hidden="true">
                       →
                     </span>
-                    <span className="card-term">{card.termTarget}</span>
+                    <span className="card-term-wrap">
+                      <span className="card-term">{card.termTarget}</span>
+                      <SpeechButton
+                        speechKey={`card:${card.id}:target`}
+                        text={card.termTarget}
+                        languageCode={flashcardModule.targetLanguageCode}
+                      />
+                    </span>
                   </span>
 
                   {isOwner && (

@@ -160,6 +160,10 @@ const ru = {
   'card.translateAria': 'Перевести с {from} на {to}',
   'card.translateError': 'Не удалось перевести текст',
 
+  'speech.listen': 'Прослушать',
+  'speech.stop': 'Остановить',
+  'speech.error': 'Не удалось озвучить текст',
+
   'moduleEdit.title': 'Редактирование модуля',
   'moduleEdit.onlyAuthor': 'Редактировать модуль может только его автор.',
   'moduleEdit.saveError': 'Не удалось сохранить модуль',
@@ -366,6 +370,10 @@ const en: Record<TranslationKey, string> = {
   'card.translateGroup': 'Translation',
   'card.translateAria': 'Translate from {from} to {to}',
   'card.translateError': 'Could not translate the text',
+
+  'speech.listen': 'Listen',
+  'speech.stop': 'Stop',
+  'speech.error': 'Could not speak the text',
 
   'moduleEdit.title': 'Edit module',
   'moduleEdit.onlyAuthor': 'Only the author can edit this module.',
