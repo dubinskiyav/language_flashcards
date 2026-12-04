@@ -6,8 +6,14 @@
  * серверы, поэтому нужен интернет. Firefox распознавание не поддерживает —
  * там кнопки не будет. Состояние общее на страницу: одновременно слушаем
  * только одно поле.
+ *
+ * iOS: WebKit виснет от `continuous` и от сеансов подряд (Chrome на iPad после
+ * разрешения микрофона зависает намертво), поэтому там слушаем одну фразу за
+ * нажатие, переиспользуем один экземпляр и не трогаем распознавание из его же
+ * колбэков.
  */
 
+import { isIOS } from './platform';
 import { speechLanguage, stopSpeech } from './speech';
 
 /** Интерфейс `SpeechRecognition` в `lib.dom.d.ts` отсутствует — описываем нужное. */
@@ -40,11 +46,34 @@ function getRecognitionConstructor(): SpeechRecognitionConstructor | null {
   return scoped.SpeechRecognition ?? scoped.webkitSpeechRecognition ?? null;
 }
 
+/** iOS: новый экземпляр на каждый сеанс копит нативные сессии и вешает WebKit. */
+let reusable: BrowserSpeechRecognition | null = null;
+
+/** Экземпляр распознавания: на iOS один и тот же на все сеансы, иначе новый. */
+function createRecognition(): BrowserSpeechRecognition | null {
+  const Recognition = getRecognitionConstructor();
+
+  if (Recognition === null) {
+    return null;
+  }
+
+  if (!IS_IOS) {
+    return new Recognition();
+  }
+
+  reusable ??= new Recognition();
+
+  return reusable;
+}
+
 /**
  * Пауза перед перезапуском сеанса, мс. Chrome обрывает сеанс по тишине,
  * iOS Safari не умеет `continuous` — оба случая лечим перезапуском.
  */
 const RESTART_DELAY = 250;
+
+/** iOS: WebKit тянет только одну короткую фразу и один живой сеанс. */
+const IS_IOS = isIOS();
 
 /** Тишина, после которой микрофон выключается сам, мс. */
 const SILENCE_TIMEOUT = 5000;
@@ -143,11 +172,17 @@ function releaseRecognition(): void {
   current.onerror = null;
   current.onend = null;
 
-  try {
-    current.abort();
-  } catch {
-    // Уже остановлено — ничего страшного.
-  }
+  // iOS виснет, если дёрнуть распознавание из его же колбэка (`onend`, `onerror`),
+  // поэтому закрываем сеанс отдельной задачей и мягко — через `stop()`.
+  const shutdown = IS_IOS ? () => current.stop() : () => current.abort();
+
+  window.setTimeout(() => {
+    try {
+      shutdown();
+    } catch {
+      // Уже остановлено — ничего страшного.
+    }
+  }, 0);
 }
 
 /** Закрывает сеанс: дальше колбэки старого распознавания игнорируются. */
@@ -174,21 +209,22 @@ function readFinalText(event: SpeechRecognitionEvent): string {
 }
 
 /** Запускает (или перезапускает) распознавание в рамках текущего сеанса. */
-function openSession(current: number): void {
+function openSession(current: number, retried = false): void {
   if (current !== session) {
     return;
   }
 
-  const Recognition = getRecognitionConstructor();
+  const instance = createRecognition();
 
-  if (Recognition === null) {
+  if (instance === null) {
     return;
   }
 
-  const instance = new Recognition();
   instance.lang = language;
-  instance.continuous = true;
-  instance.interimResults = true;
+  // iOS не умеет длинный сеанс: `continuous` и промежуточные результаты там
+  // и вешают WebKit, поэтому на iPad/iPhone — одна законченная фраза.
+  instance.continuous = !IS_IOS;
+  instance.interimResults = !IS_IOS;
   instance.maxAlternatives = 1;
 
   instance.onresult = (event) => {
@@ -225,6 +261,12 @@ function openSession(current: number): void {
       return;
     }
 
+    // iOS: второй сеанс подряд вешает WebKit — фразу распознали, микрофон закрыт.
+    if (IS_IOS) {
+      closeSession();
+      return;
+    }
+
     // Браузер закрыл сеанс сам (тишина, лимит времени, разовое распознавание
     // в Safari): пока пользователь не нажал «стоп», слушаем дальше.
     clearRestart();
@@ -239,10 +281,23 @@ function openSession(current: number): void {
   try {
     instance.start();
   } catch {
-    // `start()` после незакрытого сеанса бросает InvalidStateError.
-    if (current === session) {
-      closeSession(snapshot.activeKey);
+    // `start()` после незакрытого сеанса бросает InvalidStateError. На iOS
+    // предыдущий сеанс закрывается отдельной задачей — ждём и пробуем ещё раз.
+    if (current !== session) {
+      return;
     }
+
+    if (IS_IOS && !retried) {
+      clearRestart();
+      restartTimer = window.setTimeout(() => {
+        restartTimer = null;
+        openSession(current, true);
+      }, RESTART_DELAY);
+
+      return;
+    }
+
+    closeSession(snapshot.activeKey);
 
     return;
   }

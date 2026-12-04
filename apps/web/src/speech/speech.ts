@@ -7,8 +7,19 @@
  * запуск новой озвучки останавливает предыдущую.
  */
 
+import { isIOS } from './platform';
+
 /** Сколько символов отдаём браузеру за один раз: Chrome обрывает длинные реплики. */
 const MAX_CHUNK_LENGTH = 180;
+
+/**
+ * Пауза перед стартом реплики, мс. iOS-синтезатор зависает, если `speak()` идёт
+ * в том же такте, что `cancel()` или колбэк предыдущей реплики.
+ */
+const SPEECH_GAP = 40;
+
+/** iOS: WebKit читает длинную реплику целиком и плохо переживает частые `speak()`. */
+const IS_IOS = isIOS();
 
 /**
  * ISO 639-1 → BCP-47. `speechSynthesis` подбирает голос по полному тегу с
@@ -163,6 +174,21 @@ export function splitForSpeech(text: string): string[] {
   return chunks;
 }
 
+/**
+ * Куски для озвучки. iOS читает длинный текст одной репликой, а каждый лишний
+ * `speak()` там — риск зависания, поэтому нарезка остаётся только для Chrome,
+ * который обрывает реплики через ~15 секунд.
+ */
+function chunkForSpeech(text: string): string[] {
+  const chunks = splitForSpeech(text);
+
+  if (!IS_IOS || chunks.length <= 1) {
+    return chunks;
+  }
+
+  return [chunks.join(' ')];
+}
+
 /** Голос для языка: сначала точное совпадение тега, затем тот же язык. */
 function pickVoice(language: string): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
@@ -212,7 +238,10 @@ function playChunk(
 
   utterance.rate = 1;
   utterance.pitch = 1;
-  utterance.onend = () => playChunk(current, chunks, index + 1, language, key);
+  utterance.onend = () => {
+    // iOS зависает, если `speak()` звать синхронно из колбэка окончания: уходим в задачу.
+    window.setTimeout(() => playChunk(current, chunks, index + 1, language, key), SPEECH_GAP);
+  };
   utterance.onerror = (event) => {
     // Отмена — это наш же `cancel()`, ошибкой она не считается.
     if (event.error === 'canceled' || event.error === 'interrupted' || current !== session) {
@@ -232,25 +261,46 @@ export function speak(key: string, text: string, languageCode: string): void {
     return;
   }
 
-  stopSpeech();
-
-  const chunks = splitForSpeech(text);
+  const chunks = chunkForSpeech(text);
 
   if (chunks.length === 0) {
     return;
   }
 
-  const current = session;
+  const synth = window.speechSynthesis;
+  const busy = synth.speaking || synth.pending;
+
+  stopSpeech();
   update({ activeKey: key, errorKey: null });
 
-  try {
-    // Safari после cancel() держит синтезатор в состоянии pause — выходим из него.
-    window.speechSynthesis.resume();
-    playChunk(current, chunks, 0, speechLanguage(languageCode), key);
-  } catch {
-    session += 1;
-    update({ activeKey: null, errorKey: key });
+  const current = session;
+  const language = speechLanguage(languageCode);
+
+  const start = (): void => {
+    if (current !== session) {
+      return;
+    }
+
+    try {
+      // Safari после cancel() держит синтезатор в состоянии pause — выходим из него.
+      if (synth.paused) {
+        synth.resume();
+      }
+
+      playChunk(current, chunks, 0, language, key);
+    } catch {
+      session += 1;
+      update({ activeKey: null, errorKey: key });
+    }
+  };
+
+  // iOS зависает, если `speak()` идёт следом за `cancel()`: разносим их по задачам.
+  if (busy) {
+    window.setTimeout(start, SPEECH_GAP);
+    return;
   }
+
+  start();
 }
 
 /** Останавливает озвучку; повторный вызов безопасен. */
@@ -260,7 +310,14 @@ export function stopSpeech(): void {
   }
 
   session += 1;
-  window.speechSynthesis.cancel();
+
+  const synth = window.speechSynthesis;
+
+  // `cancel()` на молчащем синтезаторе iOS тоже переводит в кривое состояние.
+  if (synth.speaking || synth.pending) {
+    synth.cancel();
+  }
+
   update({ activeKey: null });
 }
 
