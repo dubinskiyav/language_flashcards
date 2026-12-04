@@ -46,6 +46,9 @@ function getRecognitionConstructor(): SpeechRecognitionConstructor | null {
  */
 const RESTART_DELAY = 250;
 
+/** Тишина, после которой микрофон выключается сам, мс. */
+const SILENCE_TIMEOUT = 5000;
+
 export interface DictationSnapshot {
   /** Браузер умеет распознавать речь. */
   supported: boolean;
@@ -66,6 +69,7 @@ let session = 0;
 
 let recognition: BrowserSpeechRecognition | null = null;
 let restartTimer: number | null = null;
+let silenceTimer: number | null = null;
 let language = '';
 let onText: ((text: string) => void) | null = null;
 
@@ -100,9 +104,32 @@ function clearRestart(): void {
   }
 }
 
+function clearSilence(): void {
+  if (silenceTimer !== null) {
+    window.clearTimeout(silenceTimer);
+    silenceTimer = null;
+  }
+}
+
+/**
+ * Начинает отсчёт тишины заново: 5 секунд без речи — и микрофон выключается
+ * сам, чтобы кнопка не оставалась «слушающей» и запись не уходила в сервис.
+ */
+function touchSilence(current: number): void {
+  clearSilence();
+  silenceTimer = window.setTimeout(() => {
+    silenceTimer = null;
+
+    if (current === session) {
+      stopDictation();
+    }
+  }, SILENCE_TIMEOUT);
+}
+
 /** Глушит микрофон и снимает обработчики; состояние не трогает. */
 function releaseRecognition(): void {
   clearRestart();
+  clearSilence();
 
   const current = recognition;
   recognition = null;
@@ -169,6 +196,9 @@ function openSession(current: number): void {
       return;
     }
 
+    // Любой результат — признак речи: отсчёт тишины начинается заново.
+    touchSilence(current);
+
     const text = readFinalText(event);
 
     if (text !== '') {
@@ -213,7 +243,12 @@ function openSession(current: number): void {
     if (current === session) {
       closeSession(snapshot.activeKey);
     }
+
+    return;
   }
+
+  // Тишина до первой фразы тоже считается: передерживать микрофон незачем.
+  touchSilence(current);
 }
 
 /**
