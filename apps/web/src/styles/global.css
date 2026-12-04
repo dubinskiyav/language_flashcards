@@ -653,9 +653,10 @@ a {
   margin: 0;
 }
 
-/* --- Озвучка (Web Speech API) --------------------------------------------- */
+/* --- Озвучка и диктовка (Web Speech API) ---------------------------------- */
 
-.speech-button {
+.speech-button,
+.dictation-button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -670,21 +671,25 @@ a {
   cursor: pointer;
 }
 
-.speech-button:disabled {
+.speech-button:disabled,
+.dictation-button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.speech-button:not(:disabled):hover {
+.speech-button:not(:disabled):hover,
+.dictation-button:not(:disabled):hover {
   background: rgb(16 24 40 / 6%);
   color: var(--color-text);
 }
 
-.speech-button:focus-visible {
+.speech-button:focus-visible,
+.dictation-button:focus-visible {
   outline: 2px solid rgb(47 111 235 / 35%);
 }
 
-.speech-button svg {
+.speech-button svg,
+.dictation-button svg {
   width: 18px;
   height: 18px;
 }
@@ -728,6 +733,49 @@ a {
 
   50% {
     opacity: 1;
+  }
+}
+
+/* Подпись поля вместе с кнопкой диктовки. */
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field-label .dictation-button {
+  width: 22px;
+  height: 22px;
+}
+
+.field-label .dictation-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dictation-button.is-listening {
+  color: var(--color-accent);
+  animation: dictation-pulse 1.5s ease-out infinite;
+}
+
+.dictation-button.is-failed {
+  color: #a11d1d;
+}
+
+@keyframes dictation-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(47 111 235 / 40%);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgb(47 111 235 / 0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dictation-button.is-listening {
+    animation: none;
   }
 }
 

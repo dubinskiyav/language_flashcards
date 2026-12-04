@@ -164,6 +164,10 @@ const ru = {
   'speech.stop': 'Остановить',
   'speech.error': 'Не удалось озвучить текст',
 
+  'dictation.start': 'Надиктовать текст',
+  'dictation.stop': 'Остановить диктовку',
+  'dictation.error': 'Не удалось распознать речь. Проверьте доступ к микрофону',
+
   'moduleEdit.title': 'Редактирование модуля',
   'moduleEdit.onlyAuthor': 'Редактировать модуль может только его автор.',
   'moduleEdit.saveError': 'Не удалось сохранить модуль',
@@ -374,6 +378,10 @@ const en: Record<TranslationKey, string> = {
   'speech.listen': 'Listen',
   'speech.stop': 'Stop',
   'speech.error': 'Could not speak the text',
+
+  'dictation.start': 'Dictate text',
+  'dictation.stop': 'Stop dictation',
+  'dictation.error': 'Could not recognize the speech. Check the microphone access',
 
   'moduleEdit.title': 'Edit module',
   'moduleEdit.onlyAuthor': 'Only the author can edit this module.',

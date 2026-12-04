@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -11,8 +11,10 @@ import { deleteModule, fetchModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import { translateText } from '../api/translate';
 import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
+import { DictationButton } from '../components/DictationButton';
 import { SpeechButton } from '../components/SpeechButton';
 import { useI18n } from '../i18n/I18nContext';
+import { stopDictation } from '../speech/dictation';
 import { describeError } from '../utils/errors';
 
 type TranslateDirection = 'source' | 'target';
@@ -374,6 +376,32 @@ export function ModulePage() {
   );
 }
 
+/**
+ * Вставляет распознанный текст в текущее значение поля, не затирая набранное:
+ * текст попадает на место выделения, а по краям добавляются пробелы, чтобы
+ * слова не склеивались. Возвращает новое значение и позицию курсора в нём.
+ */
+function insertDictatedText(
+  current: string,
+  caret: { start: number; end: number } | null,
+  text: string,
+): { value: string; caret: number } {
+  if (caret === null) {
+    const trimmed = current.trimEnd();
+    const value = trimmed === '' ? text : `${trimmed} ${text}`;
+
+    return { value, caret: value.length };
+  }
+
+  const before = current.slice(0, caret.start);
+  const after = current.slice(caret.end);
+  const prefix = before === '' || /\s$/u.test(before) ? '' : ' ';
+  const suffix = after === '' || /^\s/u.test(after) ? '' : ' ';
+  const inserted = `${prefix}${text}${suffix}`;
+  const value = `${before}${inserted}${after}`;
+
+  return { value, caret: caret.start + inserted.length };
+}
 
 interface AddCardFormProps {
   sourceLanguageCode: string;
@@ -399,6 +427,41 @@ function AddCardForm({
   const [termTarget, setTermTarget] = useState('');
   const [translating, setTranslating] = useState<TranslateDirection | null>(null);
   const [translateError, setTranslateError] = useState<unknown>(null);
+  const sourceRef = useRef<HTMLTextAreaElement | null>(null);
+  const targetRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Уходим со страницы или форма размонтирована — микрофон не должен остаться.
+  useEffect(() => stopDictation, []);
+
+  /**
+   * Ставит распознанную речь в поле: текст попадает на место курсора, а не в
+   * конец — так можно надиктовать часть термина.
+   */
+  function handleDictation(side: TranslateDirection, text: string): void {
+    const element = side === 'source' ? sourceRef.current : targetRef.current;
+    const current = side === 'source' ? termSource : termTarget;
+    const setValue = side === 'source' ? setTermSource : setTermTarget;
+    const caret =
+      element === null
+        ? null
+        : {
+            start: element.selectionStart ?? current.length,
+            end: element.selectionEnd ?? current.length,
+          };
+    const inserted = insertDictatedText(current, caret, text);
+
+    setValue(inserted.value);
+
+    // Значение применится после перерисовки — возвращаем курсор за текстом.
+    window.requestAnimationFrame(() => {
+      if (element === null || !element.isConnected) {
+        return;
+      }
+
+      element.focus();
+      element.setSelectionRange(inserted.caret, inserted.caret);
+    });
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -414,6 +477,8 @@ function AddCardForm({
       await onAdd({ termSource: source, termTarget: target });
       setTermSource('');
       setTermTarget('');
+      // Диктовка относилась к введённой паре — после отправки микрофон лишний.
+      stopDictation();
     } catch {
       // Текст ошибки приходит через пропс error из мутации.
     }
@@ -462,8 +527,17 @@ function AddCardForm({
     <form className="form" onSubmit={handleSubmit}>
       <div className="card-form-row card-form-row--with-translate">
         <label className="field">
-          <span>{sourceLabel}</span>
+          <span className="field-label">
+            {sourceLabel}
+            <DictationButton
+              dictationKey="card-new:source"
+              languageCode={sourceLanguageCode}
+              onText={(text) => handleDictation('source', text)}
+              disabled={pending}
+            />
+          </span>
           <textarea
+            ref={sourceRef}
             value={termSource}
             onChange={(event) => setTermSource(event.target.value)}
             rows={2}
@@ -493,8 +567,17 @@ function AddCardForm({
           </button>
         </div>
         <label className="field">
-          <span>{targetLabel}</span>
+          <span className="field-label">
+            {targetLabel}
+            <DictationButton
+              dictationKey="card-new:target"
+              languageCode={targetLanguageCode}
+              onText={(text) => handleDictation('target', text)}
+              disabled={pending}
+            />
+          </span>
           <textarea
+            ref={targetRef}
             value={termTarget}
             onChange={(event) => setTermTarget(event.target.value)}
             rows={2}
