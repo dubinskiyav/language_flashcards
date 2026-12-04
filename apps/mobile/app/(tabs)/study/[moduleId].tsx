@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
+import { SpeechButton } from '@/src/components/SpeechButton';
 import { Toast } from '@/src/components/Toast';
 import type { ToastHandle } from '@/src/components/Toast';
 import type { StoredCard } from '@/src/db/cards.repo';
@@ -33,11 +34,18 @@ import { buildRound } from '@/src/study/queue';
 import { DEFAULT_STUDY_SETTINGS } from '@/src/study/settings';
 import { StudyCounters } from '@/src/study/StudyCounters';
 import { TrophyView } from '@/src/study/TrophyView';
+import { stopSpeech } from '@/src/speech/speech';
 import { ensureCardsLoaded, refreshCardsFromServer } from '@/src/sync/cards.sync';
 import { describeError } from '@/src/utils/errors';
 
 /** Смещение по вертикали, после которого жест считается свайпом. */
 const SWIPE_THRESHOLD = 90;
+
+/** Языки модуля для озвучки: ISO 639-1 из настроек модуля. */
+interface ModuleLanguages {
+  source: string;
+  target: string;
+}
 
 /** `loading` — читаем карточки, `study` — показываем карточку, `finished` — кубок. */
 type Phase = 'loading' | 'guest' | 'error' | 'empty' | 'study' | 'finished';
@@ -55,6 +63,8 @@ export default function StudyScreen() {
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [title, setTitle] = useState<string | null>(null);
+  /** Языки модуля: по ним озвучка выбирает голос. null — модуль ещё не прочитан. */
+  const [languages, setLanguages] = useState<ModuleLanguages | null>(null);
   const [cards, setCards] = useState<StoredCard[]>([]);
   const [learnedIds, setLearnedIds] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [unlearnedIds, setUnlearnedIds] = useState<ReadonlySet<string>>(() => new Set<string>());
@@ -151,6 +161,11 @@ export default function StudyScreen() {
 
     const cachedModule = await getModule(moduleId).catch(() => null);
     setTitle(cachedModule?.title ?? null);
+    setLanguages(
+      cachedModule === null
+        ? null
+        : { source: cachedModule.sourceLanguageCode, target: cachedModule.targetLanguageCode },
+    );
 
     let outcome: Awaited<ReturnType<typeof ensureCardsLoaded>>;
 
@@ -388,6 +403,11 @@ export default function StudyScreen() {
   useEffect(() => onStudyCardsRefreshRequested(refreshCards), [refreshCards]);
 
   const card = queue[index] ?? null;
+
+  // Озвучка относится к показанной карточке: сменили карточку или закрыли
+  // экран — синтезатор замолкает.
+  useEffect(() => () => stopSpeech(), [card?.id]);
+
   // Считаем только карточки модуля: в прогрессе могли остаться удалённые.
   const learnedCount = cards.reduce(
     (count, item) => (learnedIds.has(item.id) ? count + 1 : count),
@@ -420,6 +440,25 @@ export default function StudyScreen() {
     DEFAULT_STUDY_SETTINGS.side === 'source'
       ? (card?.termTarget ?? '')
       : (card?.termSource ?? '');
+  // Язык каждой стороны совпадает с языком модуля; null — модуль ещё не прочитан.
+  const frontLanguage =
+    DEFAULT_STUDY_SETTINGS.side === 'source'
+      ? (languages?.source ?? null)
+      : (languages?.target ?? null);
+  const backLanguage =
+    DEFAULT_STUDY_SETTINGS.side === 'source'
+      ? (languages?.target ?? null)
+      : (languages?.source ?? null);
+  // Озвучка читает видимую сторону: у лицевой и обратной стороны разные текст и язык.
+  const shownSide = flipped ? 'back' : 'front';
+  const shownTerm = flipped ? backTerm : frontTerm;
+  const shownLanguage = flipped ? backLanguage : frontLanguage;
+
+  /** Переворот: озвучка относится к видимой стороне и после него уже не нужна. */
+  const flipCard = useCallback(() => {
+    stopSpeech();
+    setFlipped((value) => !value);
+  }, []);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -514,8 +553,18 @@ export default function StudyScreen() {
                 front={frontTerm}
                 back={backTerm}
                 flipped={flipped}
-                onPress={() => setFlipped((value) => !value)}
+                onPress={flipCard}
               />
+
+              {shownLanguage !== null && (
+                <View style={styles.cardSpeech}>
+                  <SpeechButton
+                    speechKey={`${card.id}:${shownSide}`}
+                    text={shownTerm}
+                    languageCode={shownLanguage}
+                  />
+                </View>
+              )}
             </Animated.View>
 
             <Animated.View
@@ -578,6 +627,12 @@ const styles = StyleSheet.create({
   },
   swipeArea: {
     width: '100%',
+  },
+  /* Кнопка «Прослушать» внутри карточки: правый верхний угол, как в вебе. */
+  cardSpeech: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
   },
   badgeRow: {
     position: 'absolute',
