@@ -852,10 +852,10 @@ button.study-counter:disabled {
 }
 
 /* Начало нового круга: «Не изучено» обнулилось, «Осталось» выросло — строка
-   счётчиков коротко подсвечивается, иначе подмена проходит незаметно. */
+   счётчиков подсвечивается на две секунды, иначе подмена проходит незаметно. */
 .study-counters.is-round-flash {
   border-radius: 12px;
-  animation: study-counters-flash 600ms ease-out;
+  animation: study-counters-flash 2000ms ease-out;
 }
 
 .study-counters.is-round-flash .study-counter-value {
@@ -863,12 +863,19 @@ button.study-counter:disabled {
 }
 
 @keyframes study-counters-flash {
-  from {
+  0% {
     background: rgb(47 111 235 / 14%);
     box-shadow: 0 0 0 8px rgb(47 111 235 / 12%);
   }
 
-  to {
+  /* Держим подсветку почти две трети времени и только потом гасим — так её
+     успеваешь заметить, а не «мигание на один кадр». */
+  70% {
+    background: rgb(47 111 235 / 12%);
+    box-shadow: 0 0 0 8px rgb(47 111 235 / 10%);
+  }
+
+  100% {
     background: rgb(47 111 235 / 0%);
     box-shadow: 0 0 0 12px rgb(47 111 235 / 0%);
   }

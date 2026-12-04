@@ -67,7 +67,7 @@ async function waitForProgressSaves(moduleId: string): Promise<void> {
  * Сколько держится подсветка счётчиков в начале нового круга, мс. Чуть больше
  * длительности `study-counters-flash` из `global.css`.
  */
-const ROUND_FLASH_DURATION = 700;
+const ROUND_FLASH_DURATION = 2100;
 
 /** Экран изучения модуля: карточки, прогресс и ответы свайпом. */
 export function StudyPage() {
@@ -344,7 +344,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   useEffect(() => stopSpeech, [viewKey]);
 
   // Круг заканчивается обнулением «Не изучено» и ростом «Осталось» — без
-  // подсветки это проходит незаметно, поэтому счётчики коротко вспыхивают.
+  // подсветки это проходит незаметно, поэтому счётчики вспыхивают на 2 секунды.
   useEffect(() => {
     if (round === 0) {
       return;
