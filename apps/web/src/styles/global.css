@@ -851,6 +851,52 @@ button.study-counter:disabled {
   color: #2e7d32;
 }
 
+/* Начало нового круга: «Не изучено» обнулилось, «Осталось» выросло — строка
+   счётчиков коротко подсвечивается, иначе подмена проходит незаметно. */
+.study-counters.is-round-flash {
+  border-radius: 12px;
+  animation: study-counters-flash 600ms ease-out;
+}
+
+.study-counters.is-round-flash .study-counter-value {
+  animation: study-counter-bump 600ms ease-out;
+}
+
+@keyframes study-counters-flash {
+  from {
+    background: rgb(47 111 235 / 14%);
+    box-shadow: 0 0 0 8px rgb(47 111 235 / 12%);
+  }
+
+  to {
+    background: rgb(47 111 235 / 0%);
+    box-shadow: 0 0 0 12px rgb(47 111 235 / 0%);
+  }
+}
+
+@keyframes study-counter-bump {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Без движения остаётся подсветка: сигнал «круг начался» сохраняется. */
+  .study-counters.is-round-flash {
+    animation: none;
+    background: rgb(47 111 235 / 12%);
+  }
+
+  .study-counters.is-round-flash .study-counter-value {
+    animation: none;
+  }
+}
+
 .study-deck {
   position: relative;
   margin-bottom: 14px;

@@ -63,6 +63,12 @@ async function waitForProgressSaves(moduleId: string): Promise<void> {
   }
 }
 
+/**
+ * Сколько держится подсветка счётчиков в начале нового круга, мс. Чуть больше
+ * длительности `study-counters-flash` из `global.css`.
+ */
+const ROUND_FLASH_DURATION = 700;
+
 /** Экран изучения модуля: карточки, прогресс и ответы свайпом. */
 export function StudyPage() {
   const { moduleId = '' } = useParams<{ moduleId: string }>();
@@ -290,6 +296,9 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const [viewKey, setViewKey] = useState(0);
   const [pending, setPending] = useState<PendingAction>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Номер круга: растёт, когда отложенные карточки возвращаются в «Осталось». */
+  const [round, setRound] = useState(0);
+  const [roundFlash, setRoundFlash] = useState(false);
 
   const stateRef = useRef(state);
   const pendingRef = useRef<PendingAction>(null);
@@ -333,6 +342,20 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   // Озвучка принадлежит конкретной карточке: при переходе к следующей и при
   // выходе с экрана чтение останавливаем.
   useEffect(() => stopSpeech, [viewKey]);
+
+  // Круг заканчивается обнулением «Не изучено» и ростом «Осталось» — без
+  // подсветки это проходит незаметно, поэтому счётчики коротко вспыхивают.
+  useEffect(() => {
+    if (round === 0) {
+      return;
+    }
+
+    setRoundFlash(true);
+
+    const timer = window.setTimeout(() => setRoundFlash(false), ROUND_FLASH_DURATION);
+
+    return () => window.clearTimeout(timer);
+  }, [round]);
 
   function flip(): void {
     // Озвучка относится к видимой стороне: после переворота она уже не нужна.
@@ -386,6 +409,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
           DEFAULT_STUDY_SETTINGS.order,
           null,
         );
+        setRound((value) => value + 1);
       } else {
         nextQueue = [];
       }
@@ -520,6 +544,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         unlearned={unlearnedCount}
         remaining={remainingCount}
         learned={learnedCount}
+        flash={roundFlash}
         onUnlearnedPress={studying ? () => answer('down') : undefined}
         onLearnedPress={studying ? () => answer('up') : undefined}
       />
