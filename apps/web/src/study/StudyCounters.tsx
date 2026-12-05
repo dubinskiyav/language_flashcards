@@ -9,6 +9,8 @@ interface StudyCountersProps {
   learned: number;
   /** Подсветка начала нового круга: отложенные карточки вернулись в «Осталось». */
   flash?: boolean;
+  /** Идёт сохранение предыдущего ответа — кнопки-счётчики временно неактивны. */
+  busy?: boolean;
   /** Нажатие на «Не изучено»: то же, что свайп вниз. */
   onUnlearnedPress?: () => void;
   /** Нажатие на «Изучено»: то же, что свайп вверх. */
@@ -21,10 +23,12 @@ interface CounterProps {
   className?: string;
   accessibilityLabel?: string;
   onPress?: () => void;
+  /** Пока идёт сохранение, ответ второй раз не отправляем. */
+  disabled?: boolean;
 }
 
 /** Один счётчик: цифра и подпись, при нажатии — кнопка с ответом. */
-function Counter({ value, label, className, accessibilityLabel, onPress }: CounterProps) {
+function Counter({ value, label, className, accessibilityLabel, onPress, disabled }: CounterProps) {
   const content = (
     <>
       <span className="study-counter-value">{value}</span>
@@ -42,6 +46,7 @@ function Counter({ value, label, className, accessibilityLabel, onPress }: Count
       className={`study-counter ${className ?? ''}`}
       aria-label={accessibilityLabel}
       onClick={onPress}
+      disabled={disabled}
     >
       {content}
     </button>
@@ -54,6 +59,7 @@ export function StudyCounters({
   remaining,
   learned,
   flash = false,
+  busy = false,
   onUnlearnedPress,
   onLearnedPress,
 }: StudyCountersProps) {
@@ -67,6 +73,7 @@ export function StudyCounters({
         className="study-counter-unlearned"
         accessibilityLabel={t('study.unlearnedAria')}
         onPress={onUnlearnedPress}
+        disabled={busy}
       />
       <Counter value={remaining} label={t('study.remaining')} />
       <Counter
@@ -75,6 +82,7 @@ export function StudyCounters({
         className="study-counter-learned"
         accessibilityLabel={t('study.learnedAria')}
         onPress={onLearnedPress}
+        disabled={busy}
       />
     </div>
   );

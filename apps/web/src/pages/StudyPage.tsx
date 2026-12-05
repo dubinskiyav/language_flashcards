@@ -637,6 +637,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         remaining={remainingCount}
         learned={learnedCount}
         flash={roundFlash}
+        busy={busy}
         onUnlearnedPress={studying ? () => answer('down') : undefined}
         onLearnedPress={studying ? () => answer('up') : undefined}
       />
@@ -661,25 +662,6 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
                 languageCode={shownLanguageCode}
               />
             )}
-          </div>
-
-          <div className="study-answer-actions">
-            <button
-              type="button"
-              className="study-answer-button study-answer-button-unlearned"
-              onClick={() => answer('down')}
-              disabled={busy}
-            >
-              {t('study.unlearned')}
-            </button>
-            <button
-              type="button"
-              className="study-answer-button study-answer-button-learned"
-              onClick={() => answer('up')}
-              disabled={busy}
-            >
-              {t('study.learned')}
-            </button>
           </div>
         </>
       ) : (

@@ -891,36 +891,78 @@ a {
 }
 
 .study-counters {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
   margin: 8px 0 18px;
 }
 
 .study-counter {
   display: flex;
-  flex: 1;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
-  padding: 0;
-  border: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
+  text-align: center;
 }
 
+/* «Не изучено» и «Изучено» — это кнопки ответа: рамка, тонированный фон и
+   отклик на наведение подсказывают, что бить по ним можно вместо свайпа.
+   Средний счётчик ничего не делает, поэтому остаётся без рамки — иначе он
+   выглядел бы нажимаемым. */
 button.study-counter {
   cursor: pointer;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 6%);
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
 }
 
 button.study-counter:hover:not(:disabled) {
-  opacity: 0.75;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(15 23 42 / 12%);
+}
+
+button.study-counter:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: inset 0 1px 3px rgb(15 23 42 / 14%);
+}
+
+button.study-counter:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 button.study-counter:disabled {
+  opacity: 0.55;
   cursor: default;
+  box-shadow: none;
+}
+
+button.study-counter-unlearned {
+  border-color: rgb(198 40 40 / 26%);
+  background: rgb(198 40 40 / 8%);
+}
+
+button.study-counter-unlearned:hover:not(:disabled) {
+  background: rgb(198 40 40 / 14%);
+}
+
+button.study-counter-learned {
+  border-color: rgb(46 125 50 / 26%);
+  background: rgb(46 125 50 / 8%);
+}
+
+button.study-counter-learned:hover:not(:disabled) {
+  background: rgb(46 125 50 / 14%);
 }
 
 .study-counter-value {
@@ -992,6 +1034,15 @@ button.study-counter:disabled {
 
   .study-counters.is-round-flash .study-counter-value {
     animation: none;
+  }
+
+  /* Кнопки-счётчики не подпрыгивают, но остаются с рамкой и тенью. */
+  button.study-counter {
+    transition: none;
+  }
+
+  button.study-counter:hover:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -1142,48 +1193,6 @@ button.study-counter:disabled {
   background: #c62828;
 }
 
-.study-answer-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.study-answer-button {
-  padding: 12px 16px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.study-answer-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.study-answer-button-unlearned {
-  border-color: rgb(198 40 40 / 26%);
-  background: rgb(198 40 40 / 8%);
-  color: #a11d1d;
-}
-
-.study-answer-button-unlearned:hover:not(:disabled) {
-  background: rgb(198 40 40 / 14%);
-}
-
-.study-answer-button-learned {
-  border-color: rgb(46 125 50 / 26%);
-  background: rgb(46 125 50 / 8%);
-  color: #246b29;
-}
-
-.study-answer-button-learned:hover:not(:disabled) {
-  background: rgb(46 125 50 / 14%);
-}
-
 .study-controls {
   display: flex;
   justify-content: center;
@@ -1324,7 +1333,11 @@ button.study-counter:disabled {
     font-size: 1.45rem;
   }
 
-  .study-answer-actions {
+  .study-counters {
     gap: 8px;
+  }
+
+  .study-counter {
+    padding: 8px 6px;
   }
 }
