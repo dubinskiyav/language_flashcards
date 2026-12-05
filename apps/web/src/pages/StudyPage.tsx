@@ -178,10 +178,6 @@ export function StudyPage() {
 
   return (
     <section className="page study-page">
-      <p className="breadcrumbs">
-        <Link to="/">{t('common.backToModules')}</Link>
-      </p>
-
       <div className="study-page-header">
         <h1>{module.title}</h1>
       </div>
