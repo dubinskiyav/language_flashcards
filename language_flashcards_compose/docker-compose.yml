@@ -96,7 +96,7 @@ services:
       # Пусто — CORS разрешён для любых origin'ов. На сервере задать список через запятую.
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Подтверждение email: ссылка в письме ведёт на сайт, а не на API
-      WEB_APP_URL: ${WEB_APP_URL:?Задайте WEB_APP_URL в .env (например, https://flashcards.adubinskiy.ru)}
+      WEB_APP_URL: ${WEB_APP_URL:?Задайте WEB_APP_URL в .env (например, https://langflash.xyz)}
       EMAIL_VERIFICATION_TTL_HOURS: ${EMAIL_VERIFICATION_TTL_HOURS:-24}
       EMAIL_RESEND_COOLDOWN_SECONDS: ${EMAIL_RESEND_COOLDOWN_SECONDS:-60}
       # SMTP: по умолчанию — Mailpit из этого compose
@@ -160,14 +160,19 @@ services:
       start_period: 5s
 
 # --- HTTPS-вход -------------------------------------------------------------
-# Caddy: получает сертификат Let's Encrypt для APP_DOMAIN, редиректит http → https
-# и проксирует запросы в web. Занимает 80/443, поэтому web публикуется только
-# на 127.0.0.1 (см. выше).
-# Требования: A-запись APP_DOMAIN указывает на этот сервер, порты 80 и 443 открыты.
+# Caddy: получает сертификаты Let's Encrypt для APP_DOMAIN и www.APP_DOMAIN,
+# редиректит http → https и проксирует запросы в web. Занимает 80/443, поэтому
+# web публикуется только на 127.0.0.1 (см. выше).
+# OLD_APP_DOMAIN — прежний домен: на нём /api/* по-прежнему проксируется
+# (его используют уже установленные APK), остальное редиректится на APP_DOMAIN.
+# Требования: A-записи APP_DOMAIN, www.APP_DOMAIN и OLD_APP_DOMAIN указывают
+# на этот сервер, порты 80 и 443 открыты.
   caddy:
     image: caddy:2-alpine
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:?Задайте APP_DOMAIN в .env (например, flashcards.adubinskiy.ru)}
+      APP_DOMAIN: ${APP_DOMAIN:?Задайте APP_DOMAIN в .env (например, langflash.xyz)}
+      # Необязательна: в Caddyfile есть значение по умолчанию
+      OLD_APP_DOMAIN: ${OLD_APP_DOMAIN:-flashcards.adubinskiy.ru}
       ACME_EMAIL: ${ACME_EMAIL:?Задайте ACME_EMAIL в .env (почта для Let's Encrypt)}
     ports:
       - "80:80"

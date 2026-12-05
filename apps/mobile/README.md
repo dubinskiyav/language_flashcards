@@ -15,7 +15,7 @@ npm run typecheck      # tsc --noEmit
 
 `EXPO_PUBLIC_API_BASE_URL` — абсолютный адрес API без завершающего слэша:
 
-- прод: `https://flashcards.adubinskiy.ru/api/v1` (Caddy → nginx → api);
+- прод: `https://langflash.xyz/api/v1` (Caddy → nginx → api);
 - локально: `http://<IP-компьютера>:3000/api/v1`, API запускается
   `npm run start:dev` в `apps/api` и слушает `0.0.0.0:3000`.
 

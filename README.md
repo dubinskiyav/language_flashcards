@@ -179,7 +179,7 @@ npm run typecheck
 ```
 
 Адрес API задаётся `EXPO_PUBLIC_API_BASE_URL`: прод —
-`https://flashcards.adubinskiy.ru/api/v1`; для отладки с телефона в той же
+`https://langflash.xyz/api/v1`; для отладки с телефона в той же
 сети — `http://<IP-компьютера>:3000/api/v1` (в проде порт 3000 слушает только
 `127.0.0.1`).
 
@@ -233,30 +233,40 @@ docker compose run --rm migrate status  # что применено
 
 ## HTTPS и домен
 
-Сайт открывается по адресу **https://flashcards.adubinskiy.ru**. TLS терминирует
-контейнер `caddy` (образ `caddy:2-alpine`): он получает и продлевает сертификат
+Сайт открывается по адресу **https://langflash.xyz** (прежний
+`https://flashcards.adubinskiy.ru` редиректит на новый домен). TLS терминирует
+контейнер `caddy` (образ `caddy:2-alpine`): он получает и продлевает сертификаты
 Let's Encrypt, редиректит `http://` на `https://` и проксирует запросы в `web:80`.
-Конфигурация — `language_flashcards_compose/Caddyfile`, домен и почта — в
+Конфигурация — `language_flashcards_compose/Caddyfile`, домены и почта — в
 `language_flashcards_compose/.env`:
 
 ```dotenv
-APP_DOMAIN=flashcards.adubinskiy.ru
+APP_DOMAIN=langflash.xyz
+OLD_APP_DOMAIN=flashcards.adubinskiy.ru
 ACME_EMAIL=admin@adubinskiy.ru
 ```
 
+`www.langflash.xyz` редиректится на apex. На старом домене редирект не
+безусловный: `/api/*` по-прежнему проксируется в `web:80`, потому что уже
+установленные APK ходят на `https://flashcards.adubinskiy.ru/api/v1`, а 301/302
+на POST превратился бы в GET без тела запроса. Сайт и `/downloads/` на старом
+домене отдают 301 на новый.
+
 Условия для выпуска сертификата:
 
-- A-запись `flashcards.adubinskiy.ru` указывает на IP сервера
-  (`dig +short flashcards.adubinskiy.ru @8.8.8.8`);
+- A-записи `langflash.xyz`, `www.langflash.xyz` и `flashcards.adubinskiy.ru`
+  указывают на IP сервера (`dig +short langflash.xyz @8.8.8.8`);
 - на сервере открыты 80/tcp и 443/tcp (80 нужен Let's Encrypt для проверки);
 - 80/443 не заняты другим веб-сервером: `ss -ltnp | grep -E ':(80|443) '`.
 
 Проверка:
 
 ```bash
-curl -sI http://flashcards.adubinskiy.ru | head -n 1    # 308 → https
-curl -sI https://flashcards.adubinskiy.ru | head -n 1   # 200
-docker compose logs -f caddy                            # certificate obtained successfully
+curl -sI https://langflash.xyz | head -n 1                        # 200
+curl -sI https://www.langflash.xyz | head -n 1                    # 301 → https://langflash.xyz/
+curl -sI https://flashcards.adubinskiy.ru | head -n 1             # 301 → https://langflash.xyz/
+curl -s  https://flashcards.adubinskiy.ru/api/v1/health           # 200 (API для старых APK)
+docker compose logs -f caddy                                      # certificate obtained successfully
 ```
 
 Сертификаты хранятся в docker-томе `caddy_data`, продление автоматическое;

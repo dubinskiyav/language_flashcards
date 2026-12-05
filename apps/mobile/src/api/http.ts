@@ -6,7 +6,7 @@ import type { ApiErrorBody, AuthResponse } from './types';
  * Абсолютный адрес API: на телефоне относительные пути не работают, поэтому
  * база берётся из EXPO_PUBLIC_API_BASE_URL (см. `.env.example`).
  */
-const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://flashcards.adubinskiy.ru/api/v1')
+const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://langflash.xyz/api/v1')
   .replace(/\/+$/, '');
 
 const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';

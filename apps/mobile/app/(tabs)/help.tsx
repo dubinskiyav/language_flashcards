@@ -6,7 +6,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 
 /** Веб-версия: там создаются и редактируются модули и карточки. */
-const WEB_APP_URL = 'https://flashcards.adubinskiy.ru/';
+const WEB_APP_URL = 'https://langflash.xyz/';
 
 /** Блок справки с заголовком. */
 function Section({ title, children }: { title: string; children: ReactNode }) {

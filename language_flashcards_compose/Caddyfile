@@ -1,9 +1,10 @@
 # Caddyfile
-# HTTPS-вход сайта: Caddy сам получает и продлевает сертификат Let's Encrypt,
-# редиректит http:// на https:// и проксирует запросы в контейнер web (nginx).
+# HTTPS-вход сайта: Caddy сам получает и продлевает сертификаты Let's Encrypt
+# (APP_DOMAIN, www.APP_DOMAIN, OLD_APP_DOMAIN), редиректит http:// на https://
+# и проксирует запросы в контейнер web (nginx).
 #
-# APP_DOMAIN и ACME_EMAIL приходят из .env (см. docker-compose.yml, сервис caddy).
-# Правки этого файла применяются перезапуском: docker compose restart caddy
+# APP_DOMAIN, OLD_APP_DOMAIN и ACME_EMAIL приходят из .env (см. docker-compose.yml,
+# сервис caddy). Правки этого файла применяются перезапуском: docker compose restart caddy
 
 # Глобальные настройки
 {
@@ -11,7 +12,7 @@
 	email {$ACME_EMAIL}
 }
 
-# Сайт. Для одного домена Caddy автоматически:
+# Основной домен. Для него Caddy автоматически:
 #  - выпускает сертификат через ACME (проверка по портам 80/443);
 #  - включает редирект с http на https;
 #  - хранит сертификаты в томе caddy_data, поэтому перезапуски их не теряют.
@@ -31,5 +32,27 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
+
+# www основного домена: только HTTPS-редирект на apex (www.{$APP_DOMAIN} → {$APP_DOMAIN}).
+# Сертификат выпускается и для www — A-запись www должна указывать на этот сервер.
+www.{$APP_DOMAIN} {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
+
+# Прежний домен. Уже установленные APK продолжают ходить на его /api/v1.
+#
+# /api/* проксируется как раньше: 301/302 на POST превратился бы в GET без тела
+# запроса, и мобильные клиенты сломались бы. Остальное (сайт, /downloads/) —
+# редирект на новый домен, чтобы старые ссылки не оставались рабочими.
+# Если OLD_APP_DOMAIN не задан, подставляется flashcards.adubinskiy.ru,
+# так что конфиг остаётся валидным при обновлении без правки .env.
+{$OLD_APP_DOMAIN:flashcards.adubinskiy.ru} {
+	handle /api/* {
+		reverse_proxy web:80
+	}
+	handle {
+		redir https://{$APP_DOMAIN}{uri} permanent
 	}
 }

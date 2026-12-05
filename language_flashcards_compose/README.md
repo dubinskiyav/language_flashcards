@@ -36,7 +36,7 @@ cp db/postgresql.conf.example db/postgresql.conf
    - `DB_PASSWORD` — задать свой пароль;
    - `PG_DATA_DIR` — каталог на хосте для данных PostgreSQL
      (на сервере — вне репозитория, например `/srv/docker/postgres/data`);
-   - `WEB_APP_URL` — адрес сайта (например, `https://flashcards.adubinskiy.ru`):
+   - `WEB_APP_URL` — адрес сайта (например, `https://langflash.xyz`):
      из него собирается ссылка в письме подтверждения email, без него API
      не стартует;
    - `SMTP_HOST`/`SMTP_PORT` — по умолчанию письма принимает Mailpit этого
@@ -48,8 +48,12 @@ cp db/postgresql.conf.example db/postgresql.conf
      (подробности — в разделе «API»);
    - `APP_DOMAIN` и `ACME_EMAIL` — домен для HTTPS и почта для Let's Encrypt
      (подробности — в разделе «HTTPS и домен»). В шаблоне уже подставлены
-     `flashcards.adubinskiy.ru` и `admin@adubinskiy.ru` — если домен другой,
-     поменяйте оба значения.
+     `langflash.xyz` и `admin@adubinskiy.ru` — если домен другой, поменяйте оба
+     значения;
+   - `OLD_APP_DOMAIN` — прежний домен (в шаблоне `flashcards.adubinskiy.ru`).
+     На нём `/api/*` проксируется как раньше, а сайт и `/downloads/` отдают 301
+     на `APP_DOMAIN`. Нужен, пока установленные APK ходят на старый адрес;
+     если старого домена нет, переменную можно не задавать.
 
 3. Поднять БД и сайт:
 
@@ -137,7 +141,7 @@ Swagger: `http://localhost:3000/api/docs`.
   по умолчанию 3000; наружу не открывается;
 - `CORS_ORIGINS` — список origin'ов через запятую; пусто — разрешены любые;
 - `DB_POOL_MAX` — размер пула соединений `pg`;
-- `WEB_APP_URL` — базовый URL сайта (например, `https://flashcards.adubinskiy.ru`).
+- `WEB_APP_URL` — базовый URL сайта (например, `https://langflash.xyz`).
   Из него собирается ссылка в письме подтверждения email, поэтому API без этой
   переменной не запустится (`${WEB_APP_URL:?...}`);
 - `EMAIL_VERIFICATION_TTL_HOURS` — срок жизни ссылки подтверждения, по умолчанию 24;
@@ -380,7 +384,7 @@ API (`SMTP не настроен: ... Ссылка: ...`).
 ```bash
 curl -s http://localhost:8080/healthz          # ok
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
-curl -sI https://flashcards.adubinskiy.ru/ | head -n 1    # 200 — сайт по HTTPS
+curl -sI https://langflash.xyz/ | head -n 1    # 200 — сайт по HTTPS
 ```
 
 Особенности:
@@ -409,10 +413,10 @@ cd apps/mobile/android
 ./gradlew.bat assembleRelease        # Windows; на Linux/macOS — ./gradlew
 scp -i ~/keys/rsa/key -o IdentitiesOnly=yes \
   app/build/outputs/apk/release/language-flashcards.apk \
-  root@flashcards.adubinskiy.ru:/opt/language_flashcards/language_flashcards_compose/downloads/
+  root@langflash.xyz:/opt/language_flashcards/language_flashcards_compose/downloads/
 
 # проверка: файл на месте и раздаётся с нужным типом
-curl -sI https://flashcards.adubinskiy.ru/downloads/language-flashcards.apk | head -n 3
+curl -sI https://langflash.xyz/downloads/language-flashcards.apk | head -n 3
 # HTTP/2 200, content-type: application/vnd.android.package-archive
 ```
 
@@ -450,32 +454,43 @@ Dev-сервер сам проксирует `/api` на `http://localhost:3000`
 
 ## HTTPS и домен
 
-TLS терминирует сервис `caddy` (образ `caddy:2-alpine`). Он получает сертификат
-Let's Encrypt для `APP_DOMAIN`, сам его продлевает, редиректит `http://` на
-`https://` и проксирует запросы в `web:80`. Конфигурация — в `Caddyfile`,
-домен и почта — в `.env`.
+TLS терминирует сервис `caddy` (образ `caddy:2-alpine`). Он получает сертификаты
+Let's Encrypt для `APP_DOMAIN` и `www.APP_DOMAIN`, сам их продлевает, редиректит
+`http://` на `https://` и проксирует запросы в `web:80`. Конфигурация — в
+`Caddyfile`, домены и почта — в `.env`.
+
+`www.APP_DOMAIN` отдаёт 301 на `APP_DOMAIN`. Если задан `OLD_APP_DOMAIN`
+(прежний домен), он тоже обслуживается: `/api/*` на нём проксируется в `web:80`
+без редиректа — этого требуют уже установленные APK, потому что 301/302 на POST
+превратился бы в GET без тела запроса, — а всё остальное (сайт, `/downloads/`)
+отдаёт 301 на новый домен.
 
 Что нужно один раз:
 
-1. A-запись `APP_DOMAIN` → IP сервера. Для `flashcards.adubinskiy.ru` в панели
-   Beget: домен `adubinskiy.ru` → «Редактировать DNS» → «Быстрое добавление»:
-   Name `flashcards`, Type `A`, Address IPv4 — IP сервера. Проверка:
+1. A-записи `APP_DOMAIN`, `www.APP_DOMAIN` и (если используется) `OLD_APP_DOMAIN`
+   → IP сервера. В панели Beget: домен → «Редактировать DNS» → «Быстрое
+   добавление»: Name `@` и `www`, Type `A`, Address IPv4 — IP сервера.
+   Проверка:
 
    ```bash
-   dig +short flashcards.adubinskiy.ru @8.8.8.8       # Windows: Resolve-DnsName
+   dig +short langflash.xyz @8.8.8.8          # Windows: Resolve-DnsName
+   dig +short www.langflash.xyz @8.8.8.8
+   dig +short flashcards.adubinskiy.ru @8.8.8.8
    ```
 
 2. Открыть на сервере 80/tcp и 443/tcp (и 443/udp для HTTP/3). Порт 80 нужен
    Let's Encrypt для проверки домена.
-3. В `.env` задать `APP_DOMAIN` и `ACME_EMAIL`.
+3. В `.env` задать `APP_DOMAIN`, `OLD_APP_DOMAIN` и `ACME_EMAIL`.
 4. `docker compose up -d` — появится контейнер `caddy`.
 
 Проверка:
 
 ```bash
-curl -sI http://flashcards.adubinskiy.ru | head -n 1    # 308 → https://...
-curl -sI https://flashcards.adubinskiy.ru | head -n 1   # 200
-docker compose logs -f caddy                            # certificate obtained successfully
+curl -sI https://langflash.xyz | head -n 1                     # 200
+curl -sI https://www.langflash.xyz | head -n 1                 # 301 → https://langflash.xyz/
+curl -sI https://flashcards.adubinskiy.ru | head -n 1          # 301 → https://langflash.xyz/
+curl -s  https://flashcards.adubinskiy.ru/api/v1/health        # 200 — API для старых APK
+docker compose logs -f caddy                                   # certificate obtained successfully
 ```
 
 Если сертификат не выпускается:
