@@ -65,6 +65,8 @@ export interface Card {
   termSource: string;
   termTarget: string;
   position: number;
+  /** Изображение карточки → `GET /files/{fileId}`; null — без изображения. */
+  fileId: string | null;
   createdAt: string;
   updatedAt: string;
 }

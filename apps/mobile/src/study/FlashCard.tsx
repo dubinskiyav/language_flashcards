@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import type { ComponentRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -21,15 +21,25 @@ interface FlashCardProps {
   front: string;
   /** Текст обратной стороны. */
   back: string;
-  /** Показана ли обратная сторона. */
-  flipped: boolean;
-  /** Тап по карточке — переворот. */
+  /**
+   * Номер видимой поверхности: 0 — картинка, 1 — лицевая сторона, 2 — обратная.
+   * У карточки без картинки поверхностей две: 0 — лицевая, 1 — обратная.
+   */
+  step: number;
+  /** Тап по карточке — следующая поверхность. */
   onPress: () => void;
+  /**
+   * Изображение карточки: отдельная поверхность перед термином. Сначала по
+   * картинке узнают слово, потом открывают его написание и перевод.
+   */
+  frontImage?: ReactNode;
 }
 
-/** Карточка с переворотом: обе стороны лежат в одной плоскости. */
+type SurfaceName = 'image' | 'front' | 'back';
+
+/** Карточка с переворотом: поверхности лежат в одной плоскости и сменяют друг друга. */
 export const FlashCard = forwardRef<FlashCardHandle, FlashCardProps>(function FlashCard(
-  { front, back, flipped, onPress },
+  { front, back, step, onPress, frontImage },
   ref,
 ) {
   const colorScheme = useColorScheme();
@@ -37,66 +47,187 @@ export const FlashCard = forwardRef<FlashCardHandle, FlashCardProps>(function Fl
   const rotation = useRef(new Animated.Value(0)).current;
   const frontRef = useRef<FlashCardHandle>(null);
   const backRef = useRef<FlashCardHandle>(null);
-  const flippedRef = useRef(flipped);
+  // Без картинки первая поверхность — сам термин, поэтому индексы сдвигаются.
+  const hasImage = frontImage !== undefined;
+  const frontIndex = hasImage ? 1 : 0;
+  const backIndex = hasImage ? 2 : 1;
+  const surfaceCount = backIndex + 1;
+  const activeIndex = Math.min(Math.max(Math.round(step), 0), backIndex);
+  const activeSurface: SurfaceName =
+    activeIndex === backIndex ? 'back' : activeIndex === frontIndex ? 'front' : 'image';
+  const activeSurfaceRef = useRef<SurfaceName>(activeSurface);
+  /** Докручиваем ли круг: с последней поверхности тап возвращает к первой. */
+  const [wrapping, setWrapping] = useState(false);
+  const previousIndex = useRef(activeIndex);
 
   useEffect(() => {
-    flippedRef.current = flipped;
-  }, [flipped]);
+    activeSurfaceRef.current = activeSurface;
+  }, [activeSurface]);
 
-  useImperativeHandle(ref, () => {
-    function activeFace(): FlashCardHandle | null {
-      return flippedRef.current ? backRef.current : frontRef.current;
+  /**
+   * Прокрутка нужна только сторонам с текстом: у картинки прокручивать нечего,
+   * поэтому жест на ней всегда остаётся ответом.
+   */
+  function activeHandle(): FlashCardHandle | null {
+    if (activeSurfaceRef.current === 'back') {
+      return backRef.current;
     }
 
+    if (activeSurfaceRef.current === 'front') {
+      return frontRef.current;
+    }
+
+    return null;
+  }
+
+  useImperativeHandle(ref, () => {
     return {
-      canScroll: (dy) => activeFace()?.canScroll(dy) ?? false,
-      scrollBy: (dy) => activeFace()?.scrollBy(dy),
-      endScroll: (velocityY) => activeFace()?.endScroll(velocityY),
+      canScroll: (dy) => activeHandle()?.canScroll(dy) ?? false,
+      scrollBy: (dy) => activeHandle()?.scrollBy(dy),
+      endScroll: (velocityY) => activeHandle()?.endScroll(velocityY),
     };
   }, []);
 
   useEffect(() => {
+    const previous = previousIndex.current;
+    previousIndex.current = activeIndex;
+
+    // Тап с последней поверхности замыкает круг: переворот докручивается вперёд
+    // на одну поверхность, а не возвращается назад через уже показанные.
+    const wraps = activeIndex === 0 && previous === surfaceCount - 1;
+    const position = wraps ? surfaceCount : activeIndex;
+
+    setWrapping(wraps);
+
     Animated.timing(rotation, {
-      toValue: flipped ? 1 : 0,
+      toValue: position,
       duration: 260,
       useNativeDriver: true,
-    }).start();
-  }, [flipped, rotation]);
+    }).start(({ finished }) => {
+      if (!finished) {
+        return;
+      }
 
-  const frontRotation = rotation.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg'],
-  });
+      if (wraps) {
+        // Круг замкнулся: поверхности те же, поэтому возвращаем ось в начало —
+        // скачка не видно, а следующие повороты снова идут вперёд.
+        rotation.setValue(0);
+        setWrapping(false);
+      }
+    });
+  }, [activeIndex, rotation, surfaceCount]);
 
-  const backRotation = rotation.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['180deg', '360deg'],
-  });
+  /**
+   * Поворот поверхности вокруг оси Y: она стоит лицом на своём шаге и уходит
+   * назад при соседних, чтобы переворот читался как поворот карточки.
+   */
+  function surfaceTransform(index: number) {
+    return [
+      { perspective: 900 },
+      {
+        rotateY: rotation.interpolate({
+          inputRange: [index - 1, index, index + 1],
+          outputRange: ['-180deg', '0deg', '180deg'],
+          extrapolate: 'clamp',
+        }),
+      },
+    ];
+  }
+
+  /**
+   * Остальные поверхности прячем на ребре (90°), а не в наложении: иначе при
+   * перевороте сквозь лицевую сторону просвечивала бы обратная.
+   */
+  function surfaceOpacity(index: number) {
+    return rotation.interpolate({
+      inputRange: [index - 0.5, index - 0.49, index + 0.49, index + 0.5],
+      outputRange: [0, 1, 1, 0],
+      extrapolate: 'clamp',
+    });
+  }
 
   return (
     <View style={styles.container}>
+      {hasImage && (
+        <Animated.View
+          pointerEvents={activeSurface === 'image' ? 'auto' : 'none'}
+          style={[
+            styles.face,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            { opacity: surfaceOpacity(0), transform: surfaceTransform(0) },
+          ]}>
+          <CardImageFace onPress={onPress}>{frontImage}</CardImageFace>
+        </Animated.View>
+      )}
+
       <Animated.View
-        pointerEvents={flipped ? 'none' : 'auto'}
+        pointerEvents={activeSurface === 'front' ? 'auto' : 'none'}
         style={[
           styles.face,
           { backgroundColor: colors.surface, borderColor: colors.border },
-          { transform: [{ perspective: 900 }, { rotateY: frontRotation }] },
+          {
+            opacity: surfaceOpacity(frontIndex),
+            transform: surfaceTransform(frontIndex),
+          },
         ]}>
         <CardFace ref={frontRef} text={front} color={colors.text} onPress={onPress} />
       </Animated.View>
 
       <Animated.View
-        pointerEvents={flipped ? 'auto' : 'none'}
+        pointerEvents={activeSurface === 'back' ? 'auto' : 'none'}
         style={[
           styles.face,
           { backgroundColor: colors.surface, borderColor: colors.border },
-          { transform: [{ perspective: 900 }, { rotateY: backRotation }] },
+          {
+            opacity: surfaceOpacity(backIndex),
+            transform: surfaceTransform(backIndex),
+          },
         ]}>
         <CardFace ref={backRef} text={back} color={colors.text} onPress={onPress} />
       </Animated.View>
+
+      {/* Копия первой поверхности на позиции «после последней»: она приходит
+          на докруте круга, пока оригинал уже смотрит в обратную сторону. */}
+      {wrapping && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.face,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            {
+              opacity: surfaceOpacity(surfaceCount),
+              transform: surfaceTransform(surfaceCount),
+            },
+          ]}>
+          {hasImage ? (
+            <CardImageFace onPress={onPress}>{frontImage}</CardImageFace>
+          ) : (
+            <CardFace text={front} color={colors.text} onPress={onPress} />
+          )}
+        </Animated.View>
+      )}
     </View>
   );
 });
+
+interface CardImageFaceProps {
+  /** Тап по картинке — следующая поверхность. */
+  onPress: () => void;
+  /** Изображение карточки: занимает лицо целиком, без паддингов. */
+  children: ReactNode;
+}
+
+/**
+ * Поверхность с изображением: картинка закрывает лицо от края до края, поэтому
+ * внутренних отступов у неё нет — иначе она не сходилась бы с краями карточки.
+ */
+function CardImageFace({ onPress, children }: CardImageFaceProps) {
+  return (
+    <Pressable onPress={onPress} style={styles.imageFace}>
+      {children}
+    </Pressable>
+  );
+}
 
 interface CardFaceProps {
   text: string;
@@ -253,6 +384,12 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
+  },
+  /* Скругление на волосок меньше, чем у лица: картинка не залезает на рамку. */
+  imageFace: {
+    flex: 1,
+    borderRadius: 17,
+    overflow: 'hidden',
   },
   scrollContent: {
     flexGrow: 1,

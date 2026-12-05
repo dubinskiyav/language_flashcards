@@ -221,3 +221,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export function getApiBaseUrl(): string {
   return API_BASE;
 }
+
+/** Абсолютный адрес ресурса API — например, байтов изображения карточки. */
+export function getApiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
+/**
+ * Текущий access-токен. Нужен запросам, которые идут мимо `apiRequest`:
+ * изображение грузит сам `<Image>`, у которого свои заголовки.
+ */
+export function getAccessToken(): string | null {
+  return accessToken;
+}

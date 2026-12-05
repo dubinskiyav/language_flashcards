@@ -69,6 +69,15 @@ const MIGRATIONS: readonly string[] = [
      SET card_progress_answered_at = card_progress_updated_at
    WHERE card_progress_is_learned = 1 OR card_progress_is_unlearned = 1;
   `,
+  `
+  ALTER TABLE card ADD COLUMN card_file_id TEXT;
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS app_flag (
+    app_flag_key   TEXT PRIMARY KEY NOT NULL,
+    app_flag_value TEXT NOT NULL
+  );
+  `,
 ];
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;

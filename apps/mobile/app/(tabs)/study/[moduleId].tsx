@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
+import { CardImage } from '@/src/components/CardImage';
 import { SpeechButton } from '@/src/components/SpeechButton';
 import { Toast } from '@/src/components/Toast';
 import type { ToastHandle } from '@/src/components/Toast';
@@ -27,6 +28,7 @@ import {
   saveCardAnswer,
   setCurrentCard,
 } from '@/src/db/progress.repo';
+import { prefetchCardImages } from '@/src/files/card-images';
 import { FlashCard } from '@/src/study/FlashCard';
 import type { FlashCardHandle } from '@/src/study/FlashCard';
 import { onStudyCardsRefreshRequested, onStudyProgressResetRequested } from '@/src/study/studyEvents';
@@ -70,7 +72,11 @@ export default function StudyScreen() {
   const [unlearnedIds, setUnlearnedIds] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [queue, setQueue] = useState<StoredCard[]>([]);
   const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
+  /**
+   * Видимая поверхность карточки: 0 — картинка, 1 — термин, 2 — перевод.
+   * У карточки без картинки поверхностей две, индексы сдвигает сам FlashCard.
+   */
+  const [step, setStep] = useState(0);
   /** Меняется на каждой новой карточке: пересоздаёт FlashCard и сбрасывает её скролл. */
   const [viewKey, setViewKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +105,13 @@ export default function StudyScreen() {
       setPhase('empty');
       return;
     }
+
+    // Карточки уже в SQLite: изображения начинаем качать сразу в фоне, чтобы
+    // при показе карточки картинке не приходилось ждать сеть. Экран при этом
+    // не ждёт загрузку — она идёт параллельно с изучением.
+    prefetchCardImages(
+      moduleCards.map((item) => item.fileId).filter((fileId): fileId is string => fileId !== null),
+    );
 
     const progress = await loadModuleProgress(targetModuleId);
     const learned = new Set<string>();
@@ -137,7 +150,7 @@ export default function StudyScreen() {
     setUnlearnedIds(unlearned);
     setQueue(round);
     setIndex(0);
-    setFlipped(false);
+    setStep(0);
     setPhase(round.length === 0 ? 'finished' : 'study');
 
     if (round.length > 0) {
@@ -254,7 +267,7 @@ export default function StudyScreen() {
       setUnlearnedIds(nextUnlearned);
       setQueue(nextQueue);
       setIndex(nextIndex);
-      setFlipped(false);
+      setStep(0);
       setPhase(nextCard === null ? 'finished' : 'study');
 
       void saveCardAnswer(moduleId, card.id, answer, nextCard?.id ?? null, startsNewRound);
@@ -449,16 +462,29 @@ export default function StudyScreen() {
     DEFAULT_STUDY_SETTINGS.side === 'source'
       ? (languages?.target ?? null)
       : (languages?.source ?? null);
-  // Озвучка читает видимую сторону: у лицевой и обратной стороны разные текст и язык.
-  const shownSide = flipped ? 'back' : 'front';
-  const shownTerm = flipped ? backTerm : frontTerm;
-  const shownLanguage = flipped ? backLanguage : frontLanguage;
+  // Карточка с картинкой листается тремя поверхностями: картинка → термин → перевод.
+  const cardFileId = card?.fileId ?? null;
+  const hasImage = cardFileId !== null;
+  const frontImage = hasImage ? (
+    <CardImage fileId={cardFileId} accessibilityLabel="Изображение карточки" radius={17} />
+  ) : undefined;
+  const lastStep = hasImage ? 2 : 1;
 
-  /** Переворот: озвучка относится к видимой стороне и после него уже не нужна. */
+  // Озвучка читает видимую сторону: у термина и перевода разные текст и язык.
+  // На картинке текста нет, поэтому кнопка там спрятала бы ответ.
+  const shownSide = step >= lastStep ? 'back' : 'front';
+  const shownTerm = step >= lastStep ? backTerm : frontTerm;
+  const shownLanguage = step >= lastStep ? backLanguage : frontLanguage;
+  const speechVisible = (!hasImage || step > 0) && shownLanguage !== null;
+
+  /**
+   * Листание поверхностей по кругу: картинка → термин → перевод → картинка.
+   * Озвучка относится к видимой стороне и после переворота уже не нужна.
+   */
   const flipCard = useCallback(() => {
     stopSpeech();
-    setFlipped((value) => !value);
-  }, []);
+    setStep((value) => (value >= lastStep ? 0 : value + 1));
+  }, [lastStep, stopSpeech]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -552,11 +578,12 @@ export default function StudyScreen() {
                 ref={cardRef}
                 front={frontTerm}
                 back={backTerm}
-                flipped={flipped}
+                step={step}
                 onPress={flipCard}
+                frontImage={frontImage}
               />
 
-              {shownLanguage !== null && (
+              {speechVisible && shownLanguage !== null && (
                 <View style={styles.cardSpeech}>
                   <SpeechButton
                     speechKey={`${card.id}:${shownSide}`}

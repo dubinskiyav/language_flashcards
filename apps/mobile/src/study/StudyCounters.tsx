@@ -7,6 +7,13 @@ import Colors from '@/constants/Colors';
 const UNLEARNED_COLOR = '#ff3b30';
 const LEARNED_COLOR = '#34c759';
 
+/** Тонировка нажимаемого счётчика: тот же цвет, но почти прозрачный. */
+function tint(color: string, alpha: number): string {
+  return `${color}${Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, '0')}`;
+}
+
 interface StudyCountersProps {
   /** Сколько карточек отмечено как «не выучена» свайпом вниз. */
   unlearned: number;
@@ -41,6 +48,8 @@ function Counter({ value, label, color, accessibilityLabel, onPress }: CounterPr
     </>
   );
 
+  // Средний счётчик ничего не делает, поэтому остаётся без рамки и тонировки —
+  // иначе он выглядел бы нажимаемым.
   if (onPress === undefined) {
     return <View style={styles.item}>{content}</View>;
   }
@@ -48,10 +57,16 @@ function Counter({ value, label, color, accessibilityLabel, onPress }: CounterPr
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
+      hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.item, { opacity: pressed ? 0.5 : 1 }]}>
+      style={({ pressed }) => [
+        styles.item,
+        {
+          borderColor: tint(color, 0.26),
+          backgroundColor: tint(color, pressed ? 0.22 : 0.08),
+        },
+      ]}>
       {content}
     </Pressable>
   );
@@ -93,13 +108,22 @@ export function StudyCounters({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    // Кнопки одной высоты: рамка нажимаемого счётчика не «плавает» рядом с цифрой.
+    alignItems: 'stretch',
+    gap: 8,
   },
   item: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
+  /* Нажимаемый счётчик отличается от цифры «Осталось» только цветом рамки и фона. */
   value: {
     fontSize: 24,
     fontWeight: '700',
