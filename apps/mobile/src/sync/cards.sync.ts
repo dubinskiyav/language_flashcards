@@ -84,6 +84,23 @@ export async function ensureCardsLoaded(moduleId: string): Promise<CardsSyncOutc
   }
 }
 
+/**
+ * Скачивает снимок карточек модуля с сервера и сохраняет его локально, даже
+ * если модуль ещё не открывали. Нужна полной загрузке данных на устройство из
+ * настроек. Прогресс изучения не затрагивается.
+ */
+export async function downloadCardsFromServer(moduleId: string): Promise<CardsSyncOutcome> {
+  try {
+    const response = await fetchSyncCards(moduleId);
+    await replaceCardsFromServer(moduleId, response.cards);
+    await markCardFileIds(moduleId);
+
+    return { ok: true, cards: await listCards(moduleId) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
 /** Итог перечитывания карточек: обновлённый снимок и сколько карточек вернулось в работу. */
 export type CardsRefreshOutcome =
   | { ok: true; cards: StoredCard[]; refreshedCount: number }

@@ -109,7 +109,7 @@ export default function StudyScreen() {
     // Карточки уже в SQLite: изображения начинаем качать сразу в фоне, чтобы
     // при показе карточки картинке не приходилось ждать сеть. Экран при этом
     // не ждёт загрузку — она идёт параллельно с изучением.
-    prefetchCardImages(
+    void prefetchCardImages(
       moduleCards.map((item) => item.fileId).filter((fileId): fileId is string => fileId !== null),
     );
 

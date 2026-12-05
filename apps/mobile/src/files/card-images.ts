@@ -12,7 +12,7 @@ import { getAccessToken, getApiUrl, refreshSession } from '@/src/api/http';
  *
  * Кэш вечный: `fileId` у изображения не меняется (новое изображение — новый
  * `fileId`), поэтому достаточно проверить наличие файла и не качать его заново.
- * Файлы не чистятся — очистку по требованию добавим отдельно.
+ * Чистятся файлы только по требованию — из настроек приложения.
  */
 
 /** Каталог в песочнице приложения: переживает перезапуск, живёт до удаления приложения. */
@@ -37,6 +37,12 @@ const downloads = new Map<string, Promise<string | null>>();
 type ImageResponse =
   | { ok: true; bytes: Uint8Array; mimeType: string }
   | { ok: false; unauthorized: boolean };
+
+/** Итог фоновой закачки: сколько картинок скачано сейчас и сколько не доехало. */
+export interface CardImagesDownloadResult {
+  downloaded: number;
+  failed: number;
+}
 
 /** Адрес уже скачанного изображения; `null` — файла ещё нет. */
 export function getCardImageUri(fileId: string): string | null {
@@ -75,15 +81,19 @@ export async function downloadCardImage(fileId: string): Promise<string | null> 
 /**
  * Фоновая закачка изображений модуля: открыли модуль — карточки уже на диске,
  * и при показе им не приходится ждать сеть. Ошибки не пробрасываются: картинка
- * докачается при первом показе карточки.
+ * докачается при первом показе карточки. Возвращает итог — по нему экран
+ * настроек сообщает, что загрузка закончена.
  */
-export function prefetchCardImages(fileIds: readonly string[]): void {
+export async function prefetchCardImages(
+  fileIds: readonly string[],
+): Promise<CardImagesDownloadResult> {
   const pending = Array.from(new Set(fileIds)).filter(
     (fileId) => getCardImageUri(fileId) === null,
   );
+  const result: CardImagesDownloadResult = { downloaded: 0, failed: 0 };
 
   if (pending.length === 0) {
-    return;
+    return result;
   }
 
   let next = 0;
@@ -93,13 +103,35 @@ export function prefetchCardImages(fileIds: readonly string[]): void {
     while (next < pending.length) {
       const fileId = pending[next]!;
       next += 1;
-      await downloadCardImage(fileId);
+
+      if ((await downloadCardImage(fileId)) === null) {
+        result.failed += 1;
+      } else {
+        result.downloaded += 1;
+      }
     }
   };
 
-  void Promise.all(
+  await Promise.all(
     Array.from({ length: Math.min(PREFETCH_CONCURRENCY, pending.length) }, () => worker()),
   );
+
+  return result;
+}
+
+/** Удаляет все скачанные изображения: каталог с файлами и веб-кэш. */
+export function deleteAllCardImages(): void {
+  webCache.clear();
+
+  if (IS_WEB) {
+    return;
+  }
+
+  const directory = new Directory(Paths.document, IMAGES_DIRECTORY);
+
+  if (directory.exists) {
+    directory.delete();
+  }
 }
 
 /** Один запрос байтов: адрес с авторизацией, при 401 — повтор после обновления сессии. */

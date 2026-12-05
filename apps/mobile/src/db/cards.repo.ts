@@ -50,6 +50,20 @@ export async function listCards(moduleId: string): Promise<StoredCard[]> {
 }
 
 /**
+ * Идентификаторы изображений всех карточек в локальной базе — по ним качаются
+ * картинки при полной загрузке данных на устройство. Карточки без картинки
+ * в список не попадают.
+ */
+export async function listAllCardFileIds(): Promise<string[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<{ card_file_id: string }>(
+    'SELECT DISTINCT card_file_id FROM card WHERE card_file_id IS NOT NULL',
+  );
+
+  return rows.map((row) => row.card_file_id);
+}
+
+/**
  * Приводит локальные карточки модуля к снимку сервера: карточки модуля
  * заменяются целиком. Прогресс в `card_progress` не затрагивается.
  */
