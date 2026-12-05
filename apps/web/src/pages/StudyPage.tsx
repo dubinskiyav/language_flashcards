@@ -205,6 +205,14 @@ export function StudyPage() {
 type Phase = 'study' | 'finished';
 type PendingAction = 'reset' | 'refresh' | null;
 
+/**
+ * Что сейчас на карточке: изображение, лицевая сторона или обратная.
+ *
+ * Карточка с картинкой идёт по кругу «картинка → сторона 1 → сторона 2 →
+ * картинка → …», карточка без картинки — обычное «сторона 1 ⇄ сторона 2».
+ */
+type CardStage = 'image' | 'front' | 'back';
+
 interface StudyState {
   learned: ReadonlySet<string>;
   /** Отложенные до следующего круга; в текущей очереди их нет. */
@@ -212,12 +220,7 @@ interface StudyState {
   /** Карточки текущего круга — те, по которым ещё нет ответа. */
   queue: Card[];
   index: number;
-  /**
-   * Лицевая сторона уже открыта. Карточки с изображением начинают с картинки:
-   * термин скрыт, пока пользователь не нажмёт на карточку.
-   */
-  revealed: boolean;
-  flipped: boolean;
+  stage: CardStage;
   phase: Phase;
 }
 
@@ -247,8 +250,34 @@ function buildProgress(
   return { moduleId, currentCardId, cards: items };
 }
 
-/** Собирает состояние экрана из карточек и сохранённого прогресса. */
-function createStudyState(cards: readonly Card[], progress: ModuleProgress): StudyState {
+/**
+ * Следующий шаг показа стороны.
+ *
+ * Карточка с картинкой крутится по кругу из трёх шагов, без картинки —
+ * переворачивается туда-обратно.
+ */
+function nextStage(stage: CardStage, withImage: boolean): CardStage {
+  if (stage === 'front') {
+    return 'back';
+  }
+
+  if (stage === 'back') {
+    return withImage ? 'image' : 'front';
+  }
+
+  return 'front';
+}
+
+/**
+ * Собирает состояние экрана из карточек и сохранённого прогресса.
+ *
+ * @param imagesAvailable показывает ли этому студенту изображения карточек
+ */
+function createStudyState(
+  cards: readonly Card[],
+  progress: ModuleProgress,
+  imagesAvailable: boolean,
+): StudyState {
   const learned = new Set<string>();
   const unlearned = new Set<string>();
   const moduleCardIds = new Set(cards.map((card) => card.id));
@@ -283,10 +312,16 @@ function createStudyState(cards: readonly Card[], progress: ModuleProgress): Stu
     unlearned,
     queue,
     index: 0,
-    revealed: false,
-    flipped: false,
+    stage: firstStage(queue[0], imagesAvailable),
     phase: queue.length === 0 ? 'finished' : 'study',
   };
+}
+
+/**
+ * Стадия, с которой начинается показ карточки: с картинки, если она есть.
+ */
+function firstStage(card: Card | undefined, imagesAvailable: boolean): CardStage {
+  return card !== undefined && card.fileId !== null && imagesAvailable ? 'image' : 'front';
 }
 
 interface StudySessionProps {
@@ -302,7 +337,9 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const progressKey = moduleKeys.progress(module.id);
-  const [state, setState] = useState<StudyState>(() => createStudyState(cards, progress));
+  const [state, setState] = useState<StudyState>(() =>
+    createStudyState(cards, progress, module.isOwner),
+  );
   const [viewKey, setViewKey] = useState(0);
   const [pending, setPending] = useState<PendingAction>(null);
   const [error, setError] = useState<string | null>(null);
@@ -397,15 +434,10 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     stopSpeech();
     const current = stateRef.current;
     const currentCard = current.queue[current.index];
+    const withImage =
+      currentCard !== undefined && currentCard.fileId !== null && module.isOwner;
 
-    // Карточка с изображением открывается в два шага: сначала видна только
-    // картинка, первый тап показывает термин, второй — обратную сторону.
-    if (currentCard !== undefined && currentCard.fileId !== null && !current.revealed) {
-      commit({ ...current, revealed: true });
-      return;
-    }
-
-    commit({ ...current, revealed: true, flipped: !current.flipped });
+    commit({ ...current, stage: nextStage(current.stage, withImage) });
   }
 
   /** Записывает ответ и переходит к следующей карточке или к новому кругу. */
@@ -468,8 +500,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       unlearned: nextUnlearned,
       queue: nextQueue,
       index: nextIndex,
-      revealed: false,
-      flipped: false,
+      stage: firstStage(nextCard ?? undefined, module.isOwner),
       phase: nextCard === null ? 'finished' : 'study',
     });
 
@@ -579,16 +610,16 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     DEFAULT_STUDY_SETTINGS.side === 'source'
       ? module.targetLanguageCode
       : module.sourceLanguageCode;
-  const shownSide = state.flipped ? 'back' : 'front';
-  const shownTerm = state.flipped ? backTerm : frontTerm;
-  const shownLanguageCode = state.flipped ? backLanguageCode : frontLanguageCode;
+  const flipped = state.stage === 'back';
+  const shownSide = flipped ? 'back' : 'front';
+  const shownTerm = flipped ? backTerm : frontTerm;
+  const shownLanguageCode = flipped ? backLanguageCode : frontLanguageCode;
 
-  // Карточка с изображением сначала показывает только картинку: термин (и его
-  // озвучка) открывается по нажатию, чтобы картинка работала подсказкой.
+  // Карточка с изображением начинает с картинки: термин (и его озвучка)
+  // открывается по нажатию, а после обратной стороны круг начинается заново.
   // Байты изображений отдаются только загрузившему, поэтому в чужом модуле
   // картинки нет — и ждать нажатия на пустой карточке незачем.
-  const hasImage = card !== null && card.fileId !== null && module.isOwner;
-  const termHidden = hasImage && !state.revealed;
+  const termHidden = state.stage === 'image';
   const frontImage =
     termHidden && card !== null && card.fileId !== null ? (
       <CardImage
@@ -616,7 +647,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               key={`${card.id}-${viewKey}`}
               front={frontTerm}
               back={backTerm}
-              flipped={state.flipped}
+              flipped={flipped}
               onFlip={flip}
               onAnswer={answer}
               frontImage={frontImage}
