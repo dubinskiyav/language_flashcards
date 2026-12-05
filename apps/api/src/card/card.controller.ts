@@ -12,7 +12,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -52,6 +54,8 @@ export class CardController {
   @Post('modules/:moduleId/cards')
   @ApiOperation({ summary: 'Добавить карточку в конец модуля (только автор модуля)' })
   @ApiCreatedResponse({ type: CardDto, description: 'Созданная карточка' })
+  @ApiBadRequestResponse({ description: 'Файл не найден или загружен другим студентом' })
+  @ApiConflictResponse({ description: 'Изображение уже привязано к другой карточке' })
   @ApiNotFoundResponse({ description: 'Модуль не найден или принадлежит другому студенту' })
   create(
     @CurrentStudent() student: AuthenticatedStudent,
@@ -64,6 +68,8 @@ export class CardController {
   @Patch('cards/:cardId')
   @ApiOperation({ summary: 'Изменить термины карточки (только автор модуля)' })
   @ApiOkResponse({ type: CardDto, description: 'Обновлённая карточка' })
+  @ApiBadRequestResponse({ description: 'Файл не найден или загружен другим студентом' })
+  @ApiConflictResponse({ description: 'Изображение уже привязано к другой карточке' })
   @ApiNotFoundResponse({ description: 'Карточка не найдена или её модуль чужой' })
   update(
     @CurrentStudent() student: AuthenticatedStudent,
@@ -75,8 +81,8 @@ export class CardController {
 
   @Delete('cards/:cardId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Удалить карточку (только автор модуля)' })
-  @ApiNoContentResponse({ description: 'Карточка удалена' })
+  @ApiOperation({ summary: 'Удалить карточку вместе с изображением (только автор модуля)' })
+  @ApiNoContentResponse({ description: 'Карточка и её изображение удалены' })
   @ApiNotFoundResponse({ description: 'Карточка не найдена или её модуль чужой' })
   async remove(
     @CurrentStudent() student: AuthenticatedStudent,

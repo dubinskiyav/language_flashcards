@@ -7,6 +7,7 @@ export interface CardRow {
   card_term_source: string;
   card_term_target: string;
   card_position: number;
+  card_file_id: string | null;
   card_created_at: Date;
   card_updated_at: Date;
 }
@@ -17,6 +18,7 @@ const CARD_COLUMN_NAMES = [
   'card_term_source',
   'card_term_target',
   'card_position',
+  'card_file_id',
   'card_created_at',
   'card_updated_at',
 ] as const;
@@ -34,6 +36,7 @@ export function mapCardRow(row: CardRow): CardDto {
     termSource: row.card_term_source,
     termTarget: row.card_term_target,
     position: row.card_position,
+    fileId: row.card_file_id,
     createdAt: row.card_created_at.toISOString(),
     updatedAt: row.card_updated_at.toISOString(),
   };

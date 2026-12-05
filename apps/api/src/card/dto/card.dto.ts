@@ -17,6 +17,14 @@ export class CardDto {
   @ApiProperty({ example: 0, description: 'Порядок карточки в модуле' })
   position!: number;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Изображение карточки → GET /api/v1/files/{fileId}; null — без изображения',
+  })
+  fileId!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 

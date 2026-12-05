@@ -2,7 +2,8 @@
 -- Начальная схема Language Flashcards.
 -- Договорённости: см. ../../../Архитектура.md (именование table_field, таблицы в единственном числе).
 -- Констрейнты и индексы: <таблица>_<поле>_pk / _fk / _ak / _uq / _ck / _idx (student_pk, module_student_fk, module_student_idx).
--- Миграция forward-only: изменять применённый файл нельзя, правки — отдельной миграцией.
+-- Миграция forward-only: после выпуска (прод) изменять применённый файл нельзя, правки — отдельной миграцией.
+-- Пока схема не выпущена, 0001 можно править на месте и повторять DDL на dev-базе руками.
 
 -- migrate:up
 
@@ -123,6 +124,53 @@ COMMENT ON COLUMN module.module_created_at IS 'Момент создания з�
 COMMENT ON COLUMN module.module_updated_at IS 'Момент последнего изменения';
 
 -- ---------------------------------------------------------------------------
+-- file (изображения карточек)
+--
+-- Байты лежат в базе (BYTEA): отдельного файлового хранилища нет, а размер
+-- ограничен лимитом API (2 МБ). Файл принадлежит ровно одной карточке
+-- (card.card_file_id уникален), поэтому при удалении карточки он удаляется;
+-- одинаковые байты, загруженные дважды, — две независимые строки.
+-- ---------------------------------------------------------------------------
+CREATE TABLE file (
+    file_id         UUID        NOT NULL DEFAULT gen_random_uuid(),
+    file_student_id UUID        NOT NULL,
+    file_name       TEXT        NOT NULL,
+    file_mime_type  TEXT        NOT NULL,
+    file_size       INTEGER     NOT NULL,
+    file_sha256     TEXT        NOT NULL,
+    file_width      INTEGER,
+    file_height     INTEGER,
+    file_content    BYTEA       NOT NULL,
+    file_created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT file_pk PRIMARY KEY (file_id),
+    CONSTRAINT file_student_fk FOREIGN KEY (file_student_id) REFERENCES student (student_id) ON DELETE CASCADE,
+    CONSTRAINT file_mime_type_ck CHECK (file_mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    CONSTRAINT file_size_ck CHECK (file_size > 0),
+    -- Размеры нужны для плейсхолдера в интерфейсе; либо оба, либо ни одного.
+    CONSTRAINT file_dimensions_ck CHECK (
+        (file_width IS NULL) = (file_height IS NULL)
+        AND (file_width IS NULL OR file_width > 0)
+        AND (file_height IS NULL OR file_height > 0)
+    )
+);
+
+-- Изображения студента: список файлов и подсчёт занятого места.
+CREATE INDEX file_student_idx ON file (file_student_id);
+
+COMMENT ON TABLE file IS 'Изображения карточек: байты в BYTEA, один файл — не больше одной карточки';
+COMMENT ON COLUMN file.file_id IS 'Первичный ключ';
+COMMENT ON COLUMN file.file_student_id IS 'Загрузивший студент → student.student_id';
+COMMENT ON COLUMN file.file_name IS 'Исходное имя файла';
+COMMENT ON COLUMN file.file_mime_type IS 'Тип содержимого (определён по сигнатуре, не по заголовку клиента)';
+COMMENT ON COLUMN file.file_size IS 'Размер содержимого в байтах';
+COMMENT ON COLUMN file.file_sha256 IS 'SHA-256 содержимого в hex — ETag для условных запросов';
+COMMENT ON COLUMN file.file_width IS 'Ширина в пикселях; NULL — размеры не сообщены';
+COMMENT ON COLUMN file.file_height IS 'Высота в пикселях; NULL — размеры не сообщены';
+COMMENT ON COLUMN file.file_content IS 'Содержимое файла';
+COMMENT ON COLUMN file.file_created_at IS 'Момент загрузки';
+COMMENT ON INDEX file_student_idx IS 'Выборка изображений студента';
+
+-- ---------------------------------------------------------------------------
 -- card (карточки)
 -- ---------------------------------------------------------------------------
 CREATE TABLE card (
@@ -131,12 +179,17 @@ CREATE TABLE card (
     card_term_source TEXT       NOT NULL,
     card_term_target TEXT       NOT NULL,
     card_position   INTEGER     NOT NULL DEFAULT 0,
+    card_file_id    UUID,
     card_extra_data BYTEA,
     card_created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     card_updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT card_pk PRIMARY KEY (card_id),
     CONSTRAINT card_module_position_ak UNIQUE (card_module_id, card_position),
-    CONSTRAINT card_module_fk FOREIGN KEY (card_module_id) REFERENCES module (module_id) ON DELETE CASCADE
+    -- Один файл — не больше одной карточки: повторно прикрепить изображение нельзя.
+    CONSTRAINT card_file_ak UNIQUE (card_file_id),
+    CONSTRAINT card_module_fk FOREIGN KEY (card_module_id) REFERENCES module (module_id) ON DELETE CASCADE,
+    -- Удаление файла не должно ломать карточку: изображение просто пропадает.
+    CONSTRAINT card_file_fk FOREIGN KEY (card_file_id) REFERENCES file (file_id) ON DELETE SET NULL
 );
 
 COMMENT ON TABLE card IS 'Карточки модуля: термины на языках модуля (source → target)';
@@ -145,6 +198,7 @@ COMMENT ON COLUMN card.card_module_id IS 'Модуль карточки - ссы
 COMMENT ON COLUMN card.card_term_source IS 'Термин на исходном языке модуля (module_source_language_code)';
 COMMENT ON COLUMN card.card_term_target IS 'Термин на языке перевода (module_target_language_code)';
 COMMENT ON COLUMN card.card_position IS 'Порядок карточки в модуле';
+COMMENT ON COLUMN card.card_file_id IS 'Изображение карточки → file.file_id; NULL — без изображения; уникально';
 COMMENT ON COLUMN card.card_extra_data IS 'Произвольные данные';
 COMMENT ON COLUMN card.card_created_at IS 'Момент создания записи';
 COMMENT ON COLUMN card.card_updated_at IS 'Момент последнего изменения';
@@ -255,6 +309,7 @@ DROP TABLE IF EXISTS email_verification_token;
 DROP TABLE IF EXISTS refresh_token;
 DROP TABLE IF EXISTS card_progress;
 DROP TABLE IF EXISTS card;
+DROP TABLE IF EXISTS file;
 DROP TABLE IF EXISTS module;
 DROP TABLE IF EXISTS student;
 DROP TABLE IF EXISTS language;

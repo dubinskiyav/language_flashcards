@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { StudentModule } from './student/student.module.js';
 import { ModuleModule } from './module/module.module.js';
 import { CardModule } from './card/card.module.js';
+import { FileModule } from './file/file.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { SyncModule } from './sync/sync.module.js';
 import { TranslateModule } from './translate/translate.module.js';
@@ -28,6 +29,7 @@ import { TranslateModule } from './translate/translate.module.js';
     AuthModule,
     ModuleModule,
     CardModule,
+    FileModule,
     ProgressModule,
     SyncModule,
     TranslateModule,

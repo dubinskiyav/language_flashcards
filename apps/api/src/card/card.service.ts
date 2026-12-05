@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 
 import { DatabaseService } from '../database/database.service.js';
+import { FileService } from '../file/file.service.js';
 import { ModuleService } from '../module/module.service.js';
 import { CARD_COLUMNS, mapCardRow, type CardRow } from './card.mapper.js';
 import type { CreateCardDto } from './dto/create-card.dto.js';
@@ -16,6 +17,7 @@ export class CardService {
   constructor(
     private readonly database: DatabaseService,
     private readonly module: ModuleService,
+    private readonly files: FileService,
   ) {}
 
   /** Карточки модуля по порядку; доступ — как к самому модулю. */
@@ -65,11 +67,17 @@ export class CardService {
         [moduleId],
       );
 
+      const fileId = dto.fileId ?? null;
+
+      if (fileId !== null) {
+        await this.files.assertAttachable(client, fileId, studentId, null);
+      }
+
       const inserted = await client.query<CardRow>(
-        `INSERT INTO card (card_module_id, card_term_source, card_term_target, card_position)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO card (card_module_id, card_term_source, card_term_target, card_position, card_file_id)
+         VALUES ($1, $2, $3, $4, $5)
          RETURNING ${CARD_COLUMNS}`,
-        [moduleId, dto.termSource, dto.termTarget, next.rows[0]!.next_position],
+        [moduleId, dto.termSource, dto.termTarget, next.rows[0]!.next_position, fileId],
       );
 
       await this.touchModule(client, moduleId);
@@ -88,8 +96,12 @@ export class CardService {
    */
   async update(cardId: string, studentId: string, dto: UpdateCardDto): Promise<CardDto> {
     return this.database.transaction(async (client) => {
-      const target = await client.query<{ card_term_source: string; card_term_target: string }>(
-        `SELECT c.card_term_source, c.card_term_target
+      const target = await client.query<{
+        card_term_source: string;
+        card_term_target: string;
+        card_file_id: string | null;
+      }>(
+        `SELECT c.card_term_source, c.card_term_target, c.card_file_id
            FROM card c
            JOIN module m ON m.module_id = c.card_module_id
           WHERE c.card_id = $1
@@ -105,16 +117,30 @@ export class CardService {
 
       const termSource = dto.termSource ?? previous.card_term_source;
       const termTarget = dto.termTarget ?? previous.card_term_target;
+      // Отличаем «поле не передано» (не менять) от «передан null» (убрать картинку).
+      const fileProvided = dto.fileId !== undefined;
+      const fileId = fileProvided ? (dto.fileId ?? null) : previous.card_file_id;
+
+      if (fileProvided && fileId !== null) {
+        await this.files.assertAttachable(client, fileId, studentId, cardId);
+      }
+
       const updated = await client.query<CardRow>(
         `UPDATE card
             SET card_term_source = $2,
                 card_term_target = $3,
+                card_file_id = $4,
                 card_updated_at = now()
           WHERE card_id = $1
         RETURNING ${CARD_COLUMNS}`,
-        [cardId, termSource, termTarget],
+        [cardId, termSource, termTarget, fileId],
       );
       const row = updated.rows[0]!;
+
+      // Старое изображение принадлежало только этой карточке: байты удаляем.
+      if (previous.card_file_id !== null && previous.card_file_id !== fileId) {
+        await this.files.remove(client, previous.card_file_id);
+      }
 
       if (
         termSource !== previous.card_term_source ||
@@ -139,14 +165,17 @@ export class CardService {
   }
 
   /**
-   * Удаляет карточку.
+   * Удаляет карточку вместе с её изображением.
+   *
+   * Файл принадлежит только этой карточке, поэтому его байты удаляются
+   * безусловно (отдельного хранилища с общими файлами нет).
    *
    * @throws NotFoundException если карточки нет или её модуль принадлежит другому студенту
    */
   async remove(cardId: string, studentId: string): Promise<void> {
     await this.database.transaction(async (client) => {
-      const found = await client.query<{ card_module_id: string }>(
-        `SELECT c.card_module_id
+      const found = await client.query<{ card_module_id: string; card_file_id: string | null }>(
+        `SELECT c.card_module_id, c.card_file_id
            FROM card c
            JOIN module m ON m.module_id = c.card_module_id
           WHERE c.card_id = $1
@@ -161,6 +190,11 @@ export class CardService {
       }
 
       await client.query('DELETE FROM card WHERE card_id = $1', [cardId]);
+
+      if (row.card_file_id !== null) {
+        await this.files.remove(client, row.card_file_id);
+      }
+
       await this.touchModule(client, row.card_module_id);
     });
   }

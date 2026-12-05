@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MinLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 
 function trimString({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -21,4 +21,14 @@ export class UpdateCardDto {
   @IsString({ message: 'termTarget должен быть строкой' })
   @MinLength(1, { message: 'termTarget не может быть пустым' })
   termTarget?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Изображение карточки: id из POST /api/v1/files; null — убрать изображение; поле не передано — не менять',
+  })
+  @IsOptional()
+  @IsUUID(undefined, { message: 'fileId должен быть UUID' })
+  fileId?: string | null;
 }
