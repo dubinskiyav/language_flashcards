@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 
 import { useI18n } from '../i18n/I18nContext';
 
@@ -23,10 +23,10 @@ interface FlashCardProps {
   /** Свайп вверх/вниз — ответ по карточке. */
   onAnswer: (direction: SwipeDirection) => void;
   /**
-   * Подсказка вместо лицевой стороны: карточка пока показывает только
-   * изображение, а термин ещё скрыт.
+   * Изображение вместо лицевой стороны: карточка сначала показывает картинку,
+   * а термин открывается по нажатию.
    */
-  frontPlaceholder?: string;
+  frontImage?: ReactNode;
 }
 
 type GestureMode = 'swipe' | 'scroll' | 'ignored' | null;
@@ -52,7 +52,7 @@ export function FlashCard({
   flipped,
   onFlip,
   onAnswer,
-  frontPlaceholder,
+  frontImage,
 }: FlashCardProps) {
   const { t } = useI18n();
   const [dragY, setDragY] = useState(0);
@@ -251,13 +251,15 @@ export function FlashCard({
           }`}
         >
           <div ref={frontRef} className="study-flashcard-scroll">
-            <div className="study-flashcard-content">
-              {frontPlaceholder === undefined ? (
+            <div
+              className={`study-flashcard-content${
+                frontImage === undefined ? '' : ' study-flashcard-content-image'
+              }`}
+            >
+              {frontImage === undefined ? (
                 <span className="study-flashcard-term">{front}</span>
               ) : (
-                <span className="study-flashcard-term study-flashcard-hint">
-                  {frontPlaceholder}
-                </span>
+                frontImage
               )}
             </div>
           </div>

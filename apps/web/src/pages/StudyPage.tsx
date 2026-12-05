@@ -589,6 +589,14 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   // картинки нет — и ждать нажатия на пустой карточке незачем.
   const hasImage = card !== null && card.fileId !== null && module.isOwner;
   const termHidden = hasImage && !state.revealed;
+  const frontImage =
+    termHidden && card !== null && card.fileId !== null ? (
+      <CardImage
+        fileId={card.fileId}
+        alt={t('study.imageAlt')}
+        className="study-flashcard-image"
+      />
+    ) : undefined;
 
   return (
     <>
@@ -603,14 +611,6 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
 
       {state.phase === 'study' && card !== null ? (
         <>
-          {hasImage && card.fileId !== null && (
-            <CardImage
-              fileId={card.fileId}
-              alt={t('study.imageAlt')}
-              className="study-card-image"
-            />
-          )}
-
           <div className="study-deck">
             <FlashCard
               key={`${card.id}-${viewKey}`}
@@ -619,7 +619,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               flipped={state.flipped}
               onFlip={flip}
               onAnswer={answer}
-              frontPlaceholder={termHidden ? t('study.imageFirst') : undefined}
+              frontImage={frontImage}
             />
             {!termHidden && (
               <SpeechButton

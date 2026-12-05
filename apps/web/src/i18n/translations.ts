@@ -207,7 +207,6 @@ const ru = {
   'study.cardAria':
     'Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено',
   'study.imageAlt': 'Изображение к карточке',
-  'study.imageFirst': 'Нажмите, чтобы увидеть слово',
 
   'trophy.title': 'Модуль пройден!',
   'trophy.summary': 'Изучено {learned} из {total}.',
@@ -435,7 +434,6 @@ const en: Record<TranslationKey, string> = {
   'study.cardAria':
     'Card. Tap to flip; swipe up — learned, down — not learned',
   'study.imageAlt': 'Image for the card',
-  'study.imageFirst': 'Tap to see the word',
 
   'trophy.title': 'Module complete!',
   'trophy.summary': 'Learned {learned} of {total}.',

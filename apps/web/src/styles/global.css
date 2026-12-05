@@ -1000,11 +1000,17 @@ button.study-counter:disabled {
   margin-bottom: 14px;
 }
 
-/* Изображение к карточке: над карточкой и вне «переворота», поэтому не
-   переворачивается. Пока картинка не «открыта», она — подсказка к термину. */
-.study-card-image {
-  max-height: 40vh;
-  margin: 0 auto 14px;
+/* Изображение вместо термина: карточка сначала показывает картинку, а слово
+   открывается по нажатию. Размеры считаем от высоты лица карточки, поэтому
+   контейнер получает определённую высоту. */
+.study-flashcard-content-image {
+  height: 100%;
+  padding: 12px;
+}
+
+.study-flashcard-image {
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
 }
 
@@ -1080,13 +1086,6 @@ button.study-counter:disabled {
   overflow-wrap: anywhere;
   text-align: center;
   white-space: pre-line;
-}
-
-/* Подсказка вместо термина: карточка ещё показывает только изображение. */
-.study-flashcard-hint {
-  color: var(--color-muted);
-  font-size: 1.05rem;
-  font-weight: 500;
 }
 
 .study-swipe-badge {
