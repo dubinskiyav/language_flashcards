@@ -1014,6 +1014,36 @@ button.study-counter:disabled {
   object-fit: contain;
 }
 
+/* Пока байты картинки в пути, лицо карточки занимает подложка: пустая
+   карточка выглядела бы поломкой, а термин показывать нельзя — он и есть
+   ответ. */
+.study-flashcard-image-skeleton {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  background: var(--color-bg);
+  animation: study-image-skeleton 1400ms ease-in-out infinite;
+}
+
+@keyframes study-image-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Без мигания подложка просто занимает место картинки. */
+  .study-flashcard-image-skeleton {
+    animation: none;
+  }
+}
+
 .study-flashcard {
   position: relative;
   height: 280px;

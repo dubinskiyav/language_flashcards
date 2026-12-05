@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { fetchImage } from '../api/files';
 import { fileKeys } from '../api/queryKeys';
@@ -11,6 +12,8 @@ interface CardImageProps {
   alt: string;
   /** Дополнительный класс на `<img>`: размеры задаёт место показа. */
   className?: string;
+  /** Что показать, пока байты в пути (скелетон нужного размера). */
+  placeholder?: ReactNode;
 }
 
 /**
@@ -21,22 +24,31 @@ interface CardImageProps {
  * Байты неизменяемы, так что кэш держим бессрочно — новый `fileId` всегда
  * означает новую запись в кэше.
  */
-export function CardImage({ fileId, alt, className }: CardImageProps) {
+export function CardImage({ fileId, alt, className, placeholder }: CardImageProps) {
   if (fileId === null) {
     return null;
   }
 
-  return <CardImageContent key={fileId} fileId={fileId} alt={alt} className={className} />;
+  return (
+    <CardImageContent
+      key={fileId}
+      fileId={fileId}
+      alt={alt}
+      className={className}
+      placeholder={placeholder}
+    />
+  );
 }
 
 interface CardImageContentProps {
   fileId: string;
   alt: string;
   className?: string;
+  placeholder?: ReactNode;
 }
 
-function CardImageContent({ fileId, alt, className }: CardImageContentProps) {
-  const { data } = useQuery({
+function CardImageContent({ fileId, alt, className, placeholder }: CardImageContentProps) {
+  const { data, isError } = useQuery({
     queryKey: fileKeys.content(fileId),
     queryFn: () => fetchImage(fileId),
     // Содержимое `fileId` не меняется, поэтому перезапрашивать нечего.
@@ -62,10 +74,11 @@ function CardImageContent({ fileId, alt, className }: CardImageContentProps) {
     return () => URL.revokeObjectURL(objectUrl);
   }, [data]);
 
-  // Пока байты в пути, места в вёрстке не занимаем: у большинства карточек
-  // изображения нет, и пустая рамка ломала бы список.
+  // Пока байты в пути, вместо пустого места можно показать подложку: без неё
+  // карточка выглядела бы сломанной. Ошибку не маскируем — подложка,
+  // оставшаяся навсегда, только путает.
   if (url === null) {
-    return null;
+    return isError ? null : (placeholder ?? null);
   }
 
   return (
