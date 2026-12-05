@@ -212,6 +212,11 @@ interface StudyState {
   /** Карточки текущего круга — те, по которым ещё нет ответа. */
   queue: Card[];
   index: number;
+  /**
+   * Лицевая сторона уже открыта. Карточки с изображением начинают с картинки:
+   * термин скрыт, пока пользователь не нажмёт на карточку.
+   */
+  revealed: boolean;
   flipped: boolean;
   phase: Phase;
 }
@@ -278,6 +283,7 @@ function createStudyState(cards: readonly Card[], progress: ModuleProgress): Stu
     unlearned,
     queue,
     index: 0,
+    revealed: false,
     flipped: false,
     phase: queue.length === 0 ? 'finished' : 'study',
   };
@@ -350,6 +356,11 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   // Изображения текущей и следующих карточек забираем заранее: байты лежат в
   // базе и приходят отдельным запросом, иначе картинка «догоняла» бы карточку.
   useEffect(() => {
+    // В чужом модуле байты недоступны — не тратим запросы на 404.
+    if (!module.isOwner) {
+      return;
+    }
+
     const upcoming = state.queue.slice(state.index, state.index + PREFETCH_IMAGE_COUNT);
 
     for (const item of upcoming) {
@@ -365,7 +376,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         staleTime: Infinity,
       });
     }
-  }, [queryClient, state.queue, state.index]);
+  }, [queryClient, module.isOwner, state.queue, state.index]);
 
   // Круг заканчивается обнулением «Не изучено» и ростом «Осталось» — без
   // подсветки это проходит незаметно, поэтому счётчики вспыхивают на 2 секунды.
@@ -385,7 +396,16 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     // Озвучка относится к видимой стороне: после переворота она уже не нужна.
     stopSpeech();
     const current = stateRef.current;
-    commit({ ...current, flipped: !current.flipped });
+    const currentCard = current.queue[current.index];
+
+    // Карточка с изображением открывается в два шага: сначала видна только
+    // картинка, первый тап показывает термин, второй — обратную сторону.
+    if (currentCard !== undefined && currentCard.fileId !== null && !current.revealed) {
+      commit({ ...current, revealed: true });
+      return;
+    }
+
+    commit({ ...current, revealed: true, flipped: !current.flipped });
   }
 
   /** Записывает ответ и переходит к следующей карточке или к новому кругу. */
@@ -448,6 +468,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       unlearned: nextUnlearned,
       queue: nextQueue,
       index: nextIndex,
+      revealed: false,
       flipped: false,
       phase: nextCard === null ? 'finished' : 'study',
     });
@@ -562,6 +583,13 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const shownTerm = state.flipped ? backTerm : frontTerm;
   const shownLanguageCode = state.flipped ? backLanguageCode : frontLanguageCode;
 
+  // Карточка с изображением сначала показывает только картинку: термин (и его
+  // озвучка) открывается по нажатию, чтобы картинка работала подсказкой.
+  // Байты изображений отдаются только загрузившему, поэтому в чужом модуле
+  // картинки нет — и ждать нажатия на пустой карточке незачем.
+  const hasImage = card !== null && card.fileId !== null && module.isOwner;
+  const termHidden = hasImage && !state.revealed;
+
   return (
     <>
       <StudyCounters
@@ -575,6 +603,14 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
 
       {state.phase === 'study' && card !== null ? (
         <>
+          {hasImage && card.fileId !== null && (
+            <CardImage
+              fileId={card.fileId}
+              alt={t('study.imageAlt')}
+              className="study-card-image"
+            />
+          )}
+
           <div className="study-deck">
             <FlashCard
               key={`${card.id}-${viewKey}`}
@@ -583,22 +619,17 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               flipped={state.flipped}
               onFlip={flip}
               onAnswer={answer}
+              frontPlaceholder={termHidden ? t('study.imageFirst') : undefined}
             />
-            <SpeechButton
-              className="speech-button-overlay"
-              speechKey={`study:${card.id}:${shownSide}`}
-              text={shownTerm}
-              languageCode={shownLanguageCode}
-            />
+            {!termHidden && (
+              <SpeechButton
+                className="speech-button-overlay"
+                speechKey={`study:${card.id}:${shownSide}`}
+                text={shownTerm}
+                languageCode={shownLanguageCode}
+              />
+            )}
           </div>
-
-          {card.fileId !== null && (
-            <CardImage
-              fileId={card.fileId}
-              alt={t('study.imageAlt')}
-              className="study-card-image"
-            />
-          )}
 
           <div className="study-answer-actions">
             <button

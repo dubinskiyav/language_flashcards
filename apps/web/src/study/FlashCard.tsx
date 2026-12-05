@@ -22,6 +22,11 @@ interface FlashCardProps {
   onFlip: () => void;
   /** Свайп вверх/вниз — ответ по карточке. */
   onAnswer: (direction: SwipeDirection) => void;
+  /**
+   * Подсказка вместо лицевой стороны: карточка пока показывает только
+   * изображение, а термин ещё скрыт.
+   */
+  frontPlaceholder?: string;
 }
 
 type GestureMode = 'swipe' | 'scroll' | 'ignored' | null;
@@ -41,7 +46,14 @@ interface Gesture {
  * Длинный текст прокручивается тем же пальцем: если в направлении движения
  * есть куда скроллить — жест листает текст, иначе становится ответом.
  */
-export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardProps) {
+export function FlashCard({
+  front,
+  back,
+  flipped,
+  onFlip,
+  onAnswer,
+  frontPlaceholder,
+}: FlashCardProps) {
   const { t } = useI18n();
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -240,7 +252,13 @@ export function FlashCard({ front, back, flipped, onFlip, onAnswer }: FlashCardP
         >
           <div ref={frontRef} className="study-flashcard-scroll">
             <div className="study-flashcard-content">
-              <span className="study-flashcard-term">{front}</span>
+              {frontPlaceholder === undefined ? (
+                <span className="study-flashcard-term">{front}</span>
+              ) : (
+                <span className="study-flashcard-term study-flashcard-hint">
+                  {frontPlaceholder}
+                </span>
+              )}
             </div>
           </div>
         </div>
