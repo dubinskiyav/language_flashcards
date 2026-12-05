@@ -14,11 +14,6 @@ interface CardImageProps {
   className?: string;
   /** Что показать, пока байты в пути (скелетон нужного размера). */
   placeholder?: ReactNode;
-  /**
-   * Растянуть размытую копию изображения на всё отведённое место. Нужно там,
-   * где картинка показывается целиком: иначе по краям остались бы поля.
-   */
-  backdrop?: boolean;
 }
 
 /**
@@ -29,7 +24,7 @@ interface CardImageProps {
  * Байты неизменяемы, так что кэш держим бессрочно — новый `fileId` всегда
  * означает новую запись в кэше.
  */
-export function CardImage({ fileId, alt, className, placeholder, backdrop }: CardImageProps) {
+export function CardImage({ fileId, alt, className, placeholder }: CardImageProps) {
   if (fileId === null) {
     return null;
   }
@@ -41,7 +36,6 @@ export function CardImage({ fileId, alt, className, placeholder, backdrop }: Car
       alt={alt}
       className={className}
       placeholder={placeholder}
-      backdrop={backdrop}
     />
   );
 }
@@ -51,16 +45,9 @@ interface CardImageContentProps {
   alt: string;
   className?: string;
   placeholder?: ReactNode;
-  backdrop?: boolean;
 }
 
-function CardImageContent({
-  fileId,
-  alt,
-  className,
-  placeholder,
-  backdrop = false,
-}: CardImageContentProps) {
+function CardImageContent({ fileId, alt, className, placeholder }: CardImageContentProps) {
   const { data, isError } = useQuery({
     queryKey: fileKeys.content(fileId),
     queryFn: () => fetchImage(fileId),
@@ -94,31 +81,12 @@ function CardImageContent({
     return isError ? null : (placeholder ?? null);
   }
 
-  const image = (
+  return (
     <img
       className={className === undefined ? 'card-image' : `card-image ${className}`}
       src={url}
       alt={alt}
       draggable={false}
     />
-  );
-
-  if (!backdrop) {
-    return image;
-  }
-
-  // Размытая копия лежит под картинкой и закрывает поля по краям. Подпись у
-  // неё пустая: это декорация, читать её незрячим незачем.
-  return (
-    <span className="card-image-backdrop">
-      <img
-        className="card-image-backdrop-layer"
-        src={url}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-      />
-      {image}
-    </span>
   );
 }

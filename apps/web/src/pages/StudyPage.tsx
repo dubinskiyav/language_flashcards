@@ -626,7 +626,6 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         fileId={card.fileId}
         alt={t('study.imageAlt')}
         className="study-flashcard-image"
-        backdrop
         placeholder={<span className="study-flashcard-image-skeleton" aria-hidden="true" />}
       />
     ) : undefined;

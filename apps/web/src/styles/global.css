@@ -654,30 +654,6 @@ a {
   background: var(--color-bg);
 }
 
-/* Размытая копия изображения под ним самим: заполняет место, которое осталось
-   от картинки, вписанной целиком. Размеры задаёт место показа — контейнер. */
-.card-image-backdrop {
-  position: relative;
-  display: flex;
-  flex: 1;
-  align-self: stretch;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.card-image-backdrop-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.45;
-  filter: blur(20px) saturate(1.05);
-  transform: scale(1.15);
-  pointer-events: none;
-}
-
 /* Строка списка: миниатюра слева от терминов. */
 .card-body {
   display: flex;
