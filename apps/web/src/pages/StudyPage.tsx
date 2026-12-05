@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { fetchCards } from '../api/cards';
+import { fetchImage } from '../api/files';
 import { ApiError } from '../api/http';
 import { fetchModule } from '../api/modules';
 import {
@@ -11,8 +12,9 @@ import {
   saveCardAnswer,
   setCurrentCard,
 } from '../api/progress';
-import { moduleKeys } from '../api/queryKeys';
+import { fileKeys, moduleKeys } from '../api/queryKeys';
 import type { Card, CardProgress, Module, ModuleProgress } from '../api/types';
+import { CardImage } from '../components/CardImage';
 import { SpeechButton } from '../components/SpeechButton';
 import { useI18n } from '../i18n/I18nContext';
 import { FlashCard } from '../study/FlashCard';
@@ -68,6 +70,12 @@ async function waitForProgressSaves(moduleId: string): Promise<void> {
  * длительности `study-counters-flash` из `global.css`.
  */
 const ROUND_FLASH_DURATION = 2100;
+
+/**
+ * Сколько карточек вперёд подгружаем изображения. Байты идут отдельным
+ * запросом, и без предзагрузки картинка появлялась бы уже после переворота.
+ */
+const PREFETCH_IMAGE_COUNT = 3;
 
 /** Экран изучения модуля: карточки, прогресс и ответы свайпом. */
 export function StudyPage() {
@@ -343,6 +351,26 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   // выходе с экрана чтение останавливаем.
   useEffect(() => stopSpeech, [viewKey]);
 
+  // Изображения текущей и следующих карточек забираем заранее: байты лежат в
+  // базе и приходят отдельным запросом, иначе картинка «догоняла» бы карточку.
+  useEffect(() => {
+    const upcoming = state.queue.slice(state.index, state.index + PREFETCH_IMAGE_COUNT);
+
+    for (const item of upcoming) {
+      const fileId = item.fileId;
+
+      if (fileId === null) {
+        continue;
+      }
+
+      void queryClient.prefetchQuery({
+        queryKey: fileKeys.content(fileId),
+        queryFn: () => fetchImage(fileId),
+        staleTime: Infinity,
+      });
+    }
+  }, [queryClient, state.queue, state.index]);
+
   // Круг заканчивается обнулением «Не изучено» и ростом «Осталось» — без
   // подсветки это проходит незаметно, поэтому счётчики вспыхивают на 2 секунды.
   useEffect(() => {
@@ -567,6 +595,14 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               languageCode={shownLanguageCode}
             />
           </div>
+
+          {card.fileId !== null && (
+            <CardImage
+              fileId={card.fileId}
+              alt={t('study.imageAlt')}
+              className="study-card-image"
+            />
+          )}
 
           <div className="study-answer-actions">
             <button

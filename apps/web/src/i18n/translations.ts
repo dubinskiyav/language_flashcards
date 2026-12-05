@@ -159,6 +159,17 @@ const ru = {
   'card.translateGroup': 'Перевод',
   'card.translateAria': 'Перевести с {from} на {to}',
   'card.translateError': 'Не удалось перевести текст',
+  'card.imageEmpty': 'Изображения нет',
+  'card.imageAdd': 'Добавить изображение',
+  'card.imageReplace': 'Заменить изображение',
+  'card.imageRemove': 'Убрать изображение',
+  'card.imageUploading': 'Загружаем…',
+  'card.imageHint':
+    'JPEG, PNG или WebP до 2 МБ. Файл можно перетащить в это поле или вставить из буфера обмена — большие картинки уменьшим до 1280 px.',
+  'card.imageAlt': 'Изображение карточки',
+  'card.imageError': 'Не удалось загрузить изображение',
+  'card.imageTypeError': 'Нужен файл JPEG, PNG или WebP',
+  'card.imageTooLarge': 'Изображение больше 2 МБ даже после уменьшения',
 
   'speech.listen': 'Прослушать',
   'speech.stop': 'Остановить',
@@ -195,6 +206,7 @@ const ru = {
   'study.swipeUnlearned': 'НЕ ИЗУЧЕНО',
   'study.cardAria':
     'Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено',
+  'study.imageAlt': 'Изображение к карточке',
 
   'trophy.title': 'Модуль пройден!',
   'trophy.summary': 'Изучено {learned} из {total}.',
@@ -374,6 +386,17 @@ const en: Record<TranslationKey, string> = {
   'card.translateGroup': 'Translation',
   'card.translateAria': 'Translate from {from} to {to}',
   'card.translateError': 'Could not translate the text',
+  'card.imageEmpty': 'No image',
+  'card.imageAdd': 'Add image',
+  'card.imageReplace': 'Replace image',
+  'card.imageRemove': 'Remove image',
+  'card.imageUploading': 'Uploading…',
+  'card.imageHint':
+    'JPEG, PNG or WebP up to 2 MB. Drop the file into this field or paste it from the clipboard — large images are scaled down to 1280 px.',
+  'card.imageAlt': 'Card image',
+  'card.imageError': 'Could not upload the image',
+  'card.imageTypeError': 'Choose a JPEG, PNG or WebP file',
+  'card.imageTooLarge': 'The image is larger than 2 MB even after scaling',
 
   'speech.listen': 'Listen',
   'speech.stop': 'Stop',
@@ -410,6 +433,7 @@ const en: Record<TranslationKey, string> = {
   'study.swipeUnlearned': 'NOT LEARNED',
   'study.cardAria':
     'Card. Tap to flip; swipe up — learned, down — not learned',
+  'study.imageAlt': 'Image for the card',
 
   'trophy.title': 'Module complete!',
   'trophy.summary': 'Learned {learned} of {total}.',

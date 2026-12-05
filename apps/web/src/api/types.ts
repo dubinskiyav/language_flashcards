@@ -89,8 +89,23 @@ export interface Card {
   termSource: string;
   termTarget: string;
   position: number;
+  /** Изображение карточки → `GET /files/:fileId`; null — изображения нет. */
+  fileId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Метаданные загруженного изображения (ответ `POST /files`). */
+export interface UploadedFile {
+  id: string;
+  name: string;
+  /** Тип, определённый сервером по сигнатуре файла. */
+  mimeType: string;
+  size: number;
+  /** Размеры, переданные при загрузке; null — клиент их не сообщил. */
+  width: number | null;
+  height: number | null;
+  createdAt: string;
 }
 
 /** Ответ студента по карточке: свайп вверх — learned, вниз — unlearned. */
@@ -139,8 +154,11 @@ export interface UpdateModuleRequest {
 export interface CreateCardRequest {
   termSource: string;
   termTarget: string;
+  /** Изображение из `POST /files`; null или отсутствие — без изображения. */
+  fileId?: string | null;
 }
 
+/** `fileId: null` — убрать изображение, отсутствие поля — не менять. */
 export type UpdateCardRequest = Partial<CreateCardRequest>;
 
 /** Тело ошибки NestJS: ValidationPipe кладёт в `message` массив сообщений. */

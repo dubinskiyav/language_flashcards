@@ -14,3 +14,12 @@ export const moduleKeys = {
   cards: (moduleId: string) => [...moduleKeys.detail(moduleId), 'cards'] as const,
   progress: (moduleId: string) => [...moduleKeys.detail(moduleId), 'progress'] as const,
 };
+
+/**
+ * Байты изображений карточек. Ключ — `fileId`: содержимое файла неизменяемо,
+ * поэтому повторная загрузка всегда даёт новый ключ и старый кэш не мешает.
+ */
+export const fileKeys = {
+  all: ['files'] as const,
+  content: (fileId: string) => [...fileKeys.all, 'content', fileId] as const,
+};

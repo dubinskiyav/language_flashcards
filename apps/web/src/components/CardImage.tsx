@@ -1,0 +1,79 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+
+import { fetchImage } from '../api/files';
+import { fileKeys } from '../api/queryKeys';
+
+interface CardImageProps {
+  /** Изображение карточки; null — рисовать нечего. */
+  fileId: string | null;
+  /** Подпись для незрячих: термин карточки или общий текст. */
+  alt: string;
+  /** Дополнительный класс на `<img>`: размеры задаёт место показа. */
+  className?: string;
+}
+
+/**
+ * Изображение карточки.
+ *
+ * Байты лежат в базе за авторизацией, поэтому `<img src>` с прямым адресом не
+ * подходит: сначала `GET /files/:fileId` с токеном, затем `blob:`-адрес.
+ * Байты неизменяемы, так что кэш держим бессрочно — новый `fileId` всегда
+ * означает новую запись в кэше.
+ */
+export function CardImage({ fileId, alt, className }: CardImageProps) {
+  if (fileId === null) {
+    return null;
+  }
+
+  return <CardImageContent key={fileId} fileId={fileId} alt={alt} className={className} />;
+}
+
+interface CardImageContentProps {
+  fileId: string;
+  alt: string;
+  className?: string;
+}
+
+function CardImageContent({ fileId, alt, className }: CardImageContentProps) {
+  const { data } = useQuery({
+    queryKey: fileKeys.content(fileId),
+    queryFn: () => fetchImage(fileId),
+    // Содержимое `fileId` не меняется, поэтому перезапрашивать нечего.
+    staleTime: Infinity,
+    // Полчаса после ухода с экрана: возврат к модулю не дёргает сеть повторно,
+    // но и `Blob` не висит в памяти до перезагрузки страницы.
+    gcTime: 30 * 60 * 1000,
+    // 404 и 403 не пройдут: файл удалён или чужой — повторять бессмысленно.
+    retry: false,
+  });
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (data === undefined) {
+      setUrl(null);
+
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(data);
+    setUrl(objectUrl);
+
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [data]);
+
+  // Пока байты в пути, места в вёрстке не занимаем: у большинства карточек
+  // изображения нет, и пустая рамка ломала бы список.
+  if (url === null) {
+    return null;
+  }
+
+  return (
+    <img
+      className={className === undefined ? 'card-image' : `card-image ${className}`}
+      src={url}
+      alt={alt}
+      draggable={false}
+    />
+  );
+}

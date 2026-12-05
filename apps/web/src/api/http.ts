@@ -22,6 +22,7 @@ export class ApiError extends Error {
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  /** JSON-тело или `FormData` для загрузки файлов (multipart/form-data). */
   body?: unknown;
   /** Подставлять access-токен и обновлять сессию при 401 (по умолчанию да). */
   auth?: boolean;
@@ -67,9 +68,13 @@ export function setSessionExpiredHandler(handler: (() => void) | null): void {
 
 async function send(path: string, options: RequestOptions, withAuth: boolean): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  let body: string | undefined;
+  let body: string | FormData | undefined;
 
-  if (options.body !== undefined) {
+  if (options.body instanceof FormData) {
+    // Multipart: `Content-Type` с boundary браузер выставляет сам, вручную
+    // выставленный заголовок сломал бы разбор формы на сервере.
+    body = options.body;
+  } else if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(options.body);
   }
@@ -144,10 +149,10 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 /**
- * Выполняет запрос к API. При `401` один раз обновляет сессию и повторяет
- * запрос; если обновление не удалось — сообщает об истечении сессии.
+ * Выполняет запрос и при `401` один раз обновляет сессию и повторяет его.
+ * Возвращает ответ как есть: тело читает вызывающий — JSON или байты файла.
  */
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function perform(path: string, options: RequestOptions): Promise<Response> {
   const auth = options.auth ?? true;
   let response = await send(path, options, auth);
 
@@ -161,6 +166,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
   }
 
+  return response;
+}
+
+/** Выполняет запрос к API и разбирает ответ как JSON. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await perform(path, options);
+
   if (!response.ok) {
     throw await toApiError(response);
   }
@@ -171,3 +183,23 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   return (await response.json()) as T;
 }
+
+/**
+ * Выполняет запрос к API и возвращает тело как `Blob` (изображения карточек).
+ *
+ * Требуется отдельный путь, потому что содержимое файла — не JSON, а `Blob`
+ * из ответа нужен, чтобы показать картинку через `URL.createObjectURL`.
+ */
+export async function apiRequestBlob(
+  path: string,
+  options: RequestOptions = {},
+): Promise<Blob> {
+  const response = await perform(path, options);
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return await response.blob();
+}
+

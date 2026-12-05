@@ -12,6 +12,8 @@ import { moduleKeys } from '../api/queryKeys';
 import { translateText } from '../api/translate';
 import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
 import { DictationButton } from '../components/DictationButton';
+import { CardImage } from '../components/CardImage';
+import { CardImageField, useCardImage } from '../components/CardImageField';
 import { SpeechButton } from '../components/SpeechButton';
 import { useI18n } from '../i18n/I18nContext';
 import { stopDictation } from '../speech/dictation';
@@ -41,8 +43,12 @@ export function ModulePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftSource, setDraftSource] = useState('');
   const [draftTarget, setDraftTarget] = useState('');
+  /** Изображение редактируемой карточки: `null` — без изображения. */
+  const [draftFileId, setDraftFileId] = useState<string | null>(null);
   const [deletingCardId, setDeletingCardId] = useState<string | null>(null);
   const [confirmingModuleDelete, setConfirmingModuleDelete] = useState(false);
+
+  const editImage = useCardImage(draftFileId, setDraftFileId);
 
   const enabled = moduleId !== '';
   const moduleQuery = useQuery({
@@ -133,13 +139,16 @@ export function ModulePage() {
 
   function startEditing(card: Card) {
     editMutation.reset();
+    editImage.reset();
     setEditingId(card.id);
     setDraftSource(card.termSource);
     setDraftTarget(card.termTarget);
+    setDraftFileId(card.fileId);
   }
 
   function cancelEditing() {
     editMutation.reset();
+    editImage.reset();
     setEditingId(null);
   }
 
@@ -153,12 +162,23 @@ export function ModulePage() {
       return;
     }
 
-    if (termSource === card.termSource && termTarget === card.termTarget) {
+    // Изображение сравниваем тоже: замена или удаление картинки — это тоже
+    // изменение карточки, даже если термины остались прежними.
+    if (
+      termSource === card.termSource &&
+      termTarget === card.termTarget &&
+      draftFileId === card.fileId
+    ) {
       cancelEditing();
       return;
     }
 
-    editMutation.mutate({ cardId: card.id, input: { termSource, termTarget } });
+    // `fileId` отправляем всегда: сервер удалит старые байты при замене и
+    // снимет изображение при `null`.
+    editMutation.mutate({
+      cardId: card.id,
+      input: { termSource, termTarget, fileId: draftFileId },
+    });
   }
 
   return (
@@ -210,6 +230,7 @@ export function ModulePage() {
                   <textarea
                     value={draftSource}
                     onChange={(event) => setDraftSource(event.target.value)}
+                    onPaste={editImage.handlePaste}
                     rows={2}
                     aria-label={sourceLabel}
                     autoFocus
@@ -218,15 +239,21 @@ export function ModulePage() {
                   <textarea
                     value={draftTarget}
                     onChange={(event) => setDraftTarget(event.target.value)}
+                    onPaste={editImage.handlePaste}
                     rows={2}
                     aria-label={targetLabel}
                     required
+                  />
+                  <CardImageField
+                    image={editImage}
+                    disabled={editMutation.isPending}
+                    alt={t('card.imageAlt')}
                   />
                   <span className="card-row-actions">
                     <button
                       type="submit"
                       className="button button-small"
-                      disabled={editMutation.isPending}
+                      disabled={editMutation.isPending || editImage.uploading}
                     >
                       {editMutation.isPending ? t('common.saving') : t('common.save')}
                     </button>
@@ -242,25 +269,34 @@ export function ModulePage() {
                 </form>
               ) : (
                 <>
-                  <span className="card-terms">
-                    <span className="card-term-wrap">
-                      <span className="card-term">{card.termSource}</span>
-                      <SpeechButton
-                        speechKey={`card:${card.id}:source`}
-                        text={card.termSource}
-                        languageCode={flashcardModule.sourceLanguageCode}
+                  <span className="card-body">
+                    {card.fileId !== null && (
+                      <CardImage
+                        fileId={card.fileId}
+                        alt={t('card.imageAlt')}
+                        className="card-thumb"
                       />
-                    </span>
-                    <span className="card-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span className="card-term-wrap">
-                      <span className="card-term">{card.termTarget}</span>
-                      <SpeechButton
-                        speechKey={`card:${card.id}:target`}
-                        text={card.termTarget}
-                        languageCode={flashcardModule.targetLanguageCode}
-                      />
+                    )}
+                    <span className="card-terms">
+                      <span className="card-term-wrap">
+                        <span className="card-term">{card.termSource}</span>
+                        <SpeechButton
+                          speechKey={`card:${card.id}:source`}
+                          text={card.termSource}
+                          languageCode={flashcardModule.sourceLanguageCode}
+                        />
+                      </span>
+                      <span className="card-arrow" aria-hidden="true">
+                        →
+                      </span>
+                      <span className="card-term-wrap">
+                        <span className="card-term">{card.termTarget}</span>
+                        <SpeechButton
+                          speechKey={`card:${card.id}:target`}
+                          text={card.termTarget}
+                          languageCode={flashcardModule.targetLanguageCode}
+                        />
+                      </span>
                     </span>
                   </span>
 
@@ -425,6 +461,9 @@ function AddCardForm({
   const { t } = useI18n();
   const [termSource, setTermSource] = useState('');
   const [termTarget, setTermTarget] = useState('');
+  /** Изображение новой карточки: загружается до отправки формы. */
+  const [fileId, setFileId] = useState<string | null>(null);
+  const image = useCardImage(fileId, setFileId);
   const [translating, setTranslating] = useState<TranslateDirection | null>(null);
   const [translateError, setTranslateError] = useState<unknown>(null);
   const sourceRef = useRef<HTMLTextAreaElement | null>(null);
@@ -474,9 +513,11 @@ function AddCardForm({
     }
 
     try {
-      await onAdd({ termSource: source, termTarget: target });
+      await onAdd({ termSource: source, termTarget: target, fileId });
       setTermSource('');
       setTermTarget('');
+      // Файл уже принадлежит новой карточке: форма начинается с чистого листа.
+      image.clear();
       // Диктовка относилась к введённой паре — после отправки микрофон лишний.
       stopDictation();
     } catch {
@@ -540,6 +581,7 @@ function AddCardForm({
             ref={sourceRef}
             value={termSource}
             onChange={(event) => setTermSource(event.target.value)}
+            onPaste={image.handlePaste}
             rows={2}
             required
           />
@@ -580,11 +622,13 @@ function AddCardForm({
             ref={targetRef}
             value={termTarget}
             onChange={(event) => setTermTarget(event.target.value)}
+            onPaste={image.handlePaste}
             rows={2}
             required
           />
         </label>
       </div>
+      <CardImageField image={image} disabled={pending} alt={t('card.imageAlt')} />
       {translateError !== null && (
         <p className="form-error" role="alert">
           {describeError(translateError, t('card.translateError'))}
@@ -595,7 +639,7 @@ function AddCardForm({
           {describeError(error, t('card.addError'))}
         </p>
       )}
-      <button type="submit" className="button" disabled={pending}>
+      <button type="submit" className="button" disabled={pending || image.uploading}>
         {pending ? t('card.adding') : t('card.add')}
       </button>
     </form>
