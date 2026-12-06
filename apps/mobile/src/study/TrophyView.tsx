@@ -36,10 +36,12 @@ interface TrophyViewProps {
   total: number;
   /** Возврат к списку модулей. */
   onDone: () => void;
+  /** Начать модуль заново: прогресс сбрасывается, круг начинается сначала. */
+  onRepeat: () => void;
 }
 
-/** Финал модуля: кубок, салют и кнопка возврата. */
-export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
+/** Финал модуля: кубок, салют, возврат к списку и повторное прохождение. */
+export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
@@ -123,14 +125,28 @@ export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
         Изучено {cardsCountLabel(learned)} из {total}.
       </Text>
 
-      <Pressable
-        onPress={onDone}
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-        ]}>
-        <Text style={[styles.buttonText, { color: colors.background }]}>К списку модулей</Text>
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={onDone}
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+          ]}>
+          <Text style={[styles.buttonText, { color: colors.background }]}>К списку модулей</Text>
+        </Pressable>
+
+        {/* Повтор — это очистка прогресса модуля и новый круг: на экране финала
+            он нужен явной кнопкой, иначе пройденный модуль не запустить. */}
+        <Pressable
+          onPress={onRepeat}
+          style={({ pressed }) => [
+            styles.button,
+            styles.buttonSecondary,
+            { borderColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+          ]}>
+          <Text style={[styles.buttonText, { color: colors.tint }]}>Повторить</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -169,11 +185,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
   },
-  button: {
+  actions: {
     marginTop: 20,
+    alignSelf: 'stretch',
+    gap: 10,
+  },
+  button: {
+    alignItems: 'center',
     paddingHorizontal: 22,
     paddingVertical: 11,
     borderRadius: 10,
+  },
+  buttonSecondary: {
+    borderWidth: 1,
+    backgroundColor: 'transparent',
   },
   buttonText: {
     fontSize: 16,

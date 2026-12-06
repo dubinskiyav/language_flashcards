@@ -1,6 +1,7 @@
 import type { Card } from '@/src/api/types';
 
 import { getDatabase } from './client';
+import { enqueueWrite } from './write-queue';
 
 /** Карточка в локальной базе: серверные даты для изучения не нужны. */
 export type StoredCard = Pick<
@@ -67,32 +68,35 @@ export async function listAllCardFileIds(): Promise<string[]> {
  * Приводит локальные карточки модуля к снимку сервера: карточки модуля
  * заменяются целиком. Прогресс в `card_progress` не затрагивается.
  */
-export async function replaceCardsFromServer(
+export function replaceCardsFromServer(
   moduleId: string,
   cards: readonly Card[],
 ): Promise<void> {
-  const database = await getDatabase();
   const syncedAt = new Date().toISOString();
 
-  await database.withTransactionAsync(async () => {
-    await database.runAsync('DELETE FROM card WHERE card_module_id = ?', [moduleId]);
+  return enqueueWrite(async () => {
+    const database = await getDatabase();
 
-    for (const card of cards) {
-      await database.runAsync(
-        `INSERT INTO card (
-           card_id, card_module_id, card_term_source, card_term_target,
-           card_position, card_file_id, card_synced_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          card.id,
-          moduleId,
-          card.termSource,
-          card.termTarget,
-          card.position,
-          card.fileId,
-          syncedAt,
-        ],
-      );
-    }
+    await database.withTransactionAsync(async () => {
+      await database.runAsync('DELETE FROM card WHERE card_module_id = ?', [moduleId]);
+
+      for (const card of cards) {
+        await database.runAsync(
+          `INSERT INTO card (
+             card_id, card_module_id, card_term_source, card_term_target,
+             card_position, card_file_id, card_synced_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            card.id,
+            moduleId,
+            card.termSource,
+            card.termTarget,
+            card.position,
+            card.fileId,
+            syncedAt,
+          ],
+        );
+      }
+    });
   });
 }

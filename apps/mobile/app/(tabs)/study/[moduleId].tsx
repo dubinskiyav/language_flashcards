@@ -29,6 +29,7 @@ import {
   saveCardAnswer,
   setCurrentCard,
 } from '@/src/db/progress.repo';
+import { waitForWrites } from '@/src/db/write-queue';
 import { useLocalDataRevision } from '@/src/db/revision';
 import { prefetchCardImages } from '@/src/files/card-images';
 import { FlashCard } from '@/src/study/FlashCard';
@@ -116,6 +117,10 @@ export default function StudyScreen() {
     void prefetchCardImages(
       moduleCards.map((item) => item.fileId).filter((fileId): fileId is string => fileId !== null),
     );
+
+    // Ответы, нажатые секунду назад, могут быть ещё не записаны: читаем прогресс
+    // только после них, иначе экран покажет карточку, ответ по которой уже дан.
+    await waitForWrites();
 
     const progress = await loadModuleProgress(targetModuleId);
     const learned = new Set<string>();
@@ -331,7 +336,13 @@ export default function StudyScreen() {
       setStep(0);
       setPhase(nextCard === null ? 'finished' : 'study');
 
-      void saveCardAnswer(moduleId, card.id, answer, nextCard?.id ?? null, startsNewRound);
+      // Запись ответа шла в очередь: ошибку показываем, а не теряем молча —
+      // иначе экран считает карточку выученной, а в SQLite этого нет.
+      void saveCardAnswer(moduleId, card.id, answer, nextCard?.id ?? null, startsNewRound).catch(
+        (saveError: unknown) => {
+          Alert.alert('Ошибка', describeError(saveError, 'Не удалось сохранить ответ'));
+        },
+      );
     },
     [cards, index, learnedIds, moduleId, queue, unlearnedIds],
   );
@@ -622,7 +633,12 @@ export default function StudyScreen() {
             learned={learnedCount}
           />
 
-          <TrophyView learned={learnedCount} total={cards.length} onDone={goBackToModules} />
+          <TrophyView
+            learned={learnedCount}
+            total={cards.length}
+            onDone={goBackToModules}
+            onRepeat={resetProgress}
+          />
         </View>
       )}
 
