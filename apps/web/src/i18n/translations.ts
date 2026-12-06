@@ -56,6 +56,9 @@ const ru = {
   'login.submit': 'Войти',
   'login.noAccount': 'Нет аккаунта?',
   'login.registerLink': 'Зарегистрироваться',
+  'login.diagnostics': 'Почему снова просят пароль?',
+  'login.diagnosticsHint':
+    'Последние события сессии. Если разлогин повторяется — покажите эту строку разработчику.',
 
   'register.title': 'Регистрация',
   'register.login': 'Логин',
@@ -283,6 +286,9 @@ const en: Record<TranslationKey, string> = {
   'login.submit': 'Log in',
   'login.noAccount': 'No account?',
   'login.registerLink': 'Sign up',
+  'login.diagnostics': 'Why am I asked to log in again?',
+  'login.diagnosticsHint':
+    'Latest session events. If logging out repeats, show these lines to the developer.',
 
   'register.title': 'Sign up',
   'register.login': 'Login',

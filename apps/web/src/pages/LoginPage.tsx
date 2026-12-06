@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
@@ -6,6 +6,7 @@ import { ApiError } from '../api/http';
 import { useAuth } from '../auth/AuthContext';
 import { PasswordField } from '../components/PasswordField';
 import { useI18n } from '../i18n/I18nContext';
+import { formatAuthLogEntry, recentSessionDiagnostics } from '../utils/authLog';
 
 interface LocationState {
   from?: string;
@@ -21,6 +22,9 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const from = (location.state as LocationState | null)?.from ?? '/';
+  // Почему пользователь оказался здесь: на телефоне консоль не открыть,
+  // поэтому недавние события сессии показываем прямо на форме.
+  const sessionDiagnostics = useMemo(() => recentSessionDiagnostics(), []);
 
   if (status === 'authenticated') {
     return <Navigate to={from} replace />;
@@ -69,6 +73,19 @@ export function LoginPage() {
           {submitting ? t('login.submitting') : t('login.submit')}
         </button>
       </form>
+      {sessionDiagnostics.length > 0 && (
+        <details className="session-diagnostics">
+          <summary>{t('login.diagnostics')}</summary>
+          <p>{t('login.diagnosticsHint')}</p>
+          <ul>
+            {sessionDiagnostics.map((entry) => (
+              <li key={`${entry.at}-${entry.event}`}>
+                <code>{formatAuthLogEntry(entry)}</code>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <p className="muted">
         {t('login.noAccount')} <Link to="/register">{t('login.registerLink')}</Link>
       </p>

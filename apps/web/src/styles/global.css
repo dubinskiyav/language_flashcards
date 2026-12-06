@@ -145,6 +145,33 @@ a {
   color: #1d7a3c;
 }
 
+/* Причина недавнего разлогина на странице входа (см. utils/authLog.ts). */
+.session-diagnostics {
+  margin-top: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.session-diagnostics summary {
+  cursor: pointer;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.session-diagnostics ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.session-diagnostics code {
+  font-size: 0.8rem;
+}
+
 .password-field {
   position: relative;
   display: flex;

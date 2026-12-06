@@ -1,8 +1,10 @@
+import { logAuth } from '../utils/authLog';
 import type { ApiErrorBody, AuthResponse } from './types';
 
 /** Все запросы идут относительным путём: в dev — прокси Vite, в prod — nginx. */
 const API_BASE = '/api/v1';
-const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
+/** Ключ также слушает `AuthProvider`: смена значения означает refresh из другой вкладки. */
+export const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
 
 /**
  * Ошибка API. `status === 0` — сеть недоступна, ответа от сервера не было;
@@ -98,24 +100,45 @@ async function requestRefresh(): Promise<boolean> {
   const refreshToken = getStoredRefreshToken();
 
   if (refreshToken === null) {
+    logAuth('refresh:no-token');
     return false;
   }
 
-  const response = await send(
-    '/auth/refresh',
-    { method: 'POST', body: { refreshToken }, auth: false },
-    false,
-  );
+  let response: Response;
+
+  try {
+    response = await send(
+      '/auth/refresh',
+      { method: 'POST', body: { refreshToken }, auth: false },
+      false,
+    );
+  } catch (error) {
+    // Сервер недоступен: сессия не отозвана, токен не трогаем — сеть вернётся,
+    // и следующая попытка пройдёт. Это не повод показывать форму входа.
+    logAuth('refresh:network-error', {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
 
   if (!response.ok) {
+    const error = await toApiError(response);
+
     storeRefreshToken(null);
     setAccessToken(null);
+    logAuth('refresh:fail', {
+      status: error.status,
+      message: error.message,
+      refreshTokenCleared: true,
+    });
+
     return false;
   }
 
   const data = (await response.json()) as AuthResponse;
   setAccessToken(data.tokens.accessToken);
   storeRefreshToken(data.tokens.refreshToken);
+  logAuth('refresh:ok');
 
   return true;
 }
@@ -161,7 +184,14 @@ async function perform(path: string, options: RequestOptions): Promise<Response>
 
     if (refreshed) {
       response = await send(path, options, true);
+
+      // Повторный 401 после успешного refresh: access-токен не принят
+      // (например, сервер перезапущен с другим JWT_SECRET).
+      if (response.status === 401) {
+        logAuth('request:401-after-refresh', { path });
+      }
     } else {
+      logAuth('session:expired', { path });
       onSessionExpired?.();
     }
   }

@@ -8,7 +8,7 @@ import {
   logout as logoutRequest,
   register as registerRequest,
 } from '../api/auth';
-import { setSessionExpiredHandler } from '../api/http';
+import { REFRESH_TOKEN_STORAGE_KEY, setSessionExpiredHandler } from '../api/http';
 import { fetchMe as fetchMeRequest, updateProfile as updateProfileRequest } from '../api/students';
 import type {
   ChangePasswordRequest,
@@ -17,6 +17,7 @@ import type {
   Student,
   UpdateStudentRequest,
 } from '../api/types';
+import { logAuth } from '../utils/authLog';
 import { restoreSession } from './session';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
@@ -43,11 +44,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     // Сессия протухла посреди работы (refresh не удался) — уводим в анонимность.
+    // Причину уже записал `perform` событием `session:expired`.
     setSessionExpiredHandler(() => {
       clearAuth();
       setStudent(null);
       setStatus('anonymous');
     });
+
+    // Диагностика гонки вкладок: если refresh-токен сменила другая вкладка,
+    // эта продолжит работать со старым — сервер сочтёт это кражей и отзовёт
+    // все токены. В журнале это видно как storage-событие перед разлогином.
+    function handleStorage(event: StorageEvent): void {
+      if (event.key === REFRESH_TOKEN_STORAGE_KEY) {
+        logAuth('storage:refresh-token-changed', { cleared: event.newValue === null });
+      }
+    }
+
+    window.addEventListener('storage', handleStorage);
 
     void restoreSession()
       .then((restored) => {
@@ -67,22 +80,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       setSessionExpiredHandler(null);
+      window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
   const login = useCallback(async (input: LoginRequest) => {
     const response = await loginRequest(input);
+    logAuth('login:ok');
     setStudent(response.student);
     setStatus('authenticated');
   }, []);
 
   const register = useCallback(async (input: RegisterRequest) => {
     const response = await registerRequest(input);
+    logAuth('register:ok');
     setStudent(response.student);
     setStatus('authenticated');
   }, []);
 
   const logout = useCallback(async () => {
+    logAuth('logout:user');
     await logoutRequest();
     setStudent(null);
     setStatus('anonymous');
