@@ -5,6 +5,8 @@ import type { ApiErrorBody, AuthResponse } from './types';
 const API_BASE = '/api/v1';
 /** Ключ также слушает `AuthProvider`: смена значения означает refresh из другой вкладки. */
 export const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
+/** Имя блокировки Web Locks: refresh выполняется по очереди во всех вкладках. */
+const REFRESH_LOCK_NAME = 'languageFlashcards.auth.refresh';
 
 /**
  * Ошибка API. `status === 0` — сеть недоступна, ответа от сервера не было;
@@ -143,9 +145,25 @@ async function requestRefresh(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Один refresh на все вкладки. Без блокировки две вкладки могли отправить один
+ * и тот же refresh-токен одновременно: первая ротировала бы его, вторая
+ * получила 401, и сервер отозвал бы все токены студента («просит пароль»).
+ * `navigator.locks` есть во всех современных браузерах; без него — как раньше.
+ */
+async function withRefreshLock(task: () => Promise<boolean>): Promise<boolean> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+
+  if (locks === undefined || typeof locks.request !== 'function') {
+    return task();
+  }
+
+  return locks.request(REFRESH_LOCK_NAME, () => task());
+}
+
 /** Обновляет пару токенов; параллельные вызовы ждут один запрос. */
 export function refreshSession(): Promise<boolean> {
-  refreshPromise ??= requestRefresh().finally(() => {
+  refreshPromise ??= withRefreshLock(requestRefresh).finally(() => {
     refreshPromise = null;
   });
 

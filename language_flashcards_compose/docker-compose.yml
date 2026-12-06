@@ -93,6 +93,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env (готовое значение есть в .env.example)}
       JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      # Окно допуска для повторно присланного refresh-токена, секунды. Вторая
+      # вкладка/устройство может прислать тот же токен почти одновременно с
+      # ротацией; в пределах окна это не считается кражей. 0 — строгий режим.
+      REFRESH_TOKEN_REUSE_GRACE_SECONDS: ${REFRESH_TOKEN_REUSE_GRACE_SECONDS:-30}
       # Пусто — CORS разрешён для любых origin'ов. На сервере задать список через запятую.
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Подтверждение email: ссылка в письме ведёт на сайт, а не на API

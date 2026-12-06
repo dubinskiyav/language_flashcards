@@ -52,8 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     // Диагностика гонки вкладок: если refresh-токен сменила другая вкладка,
-    // эта продолжит работать со старым — сервер сочтёт это кражей и отзовёт
-    // все токены. В журнале это видно как storage-событие перед разлогином.
+    // эта продолжит работать со своим access-токеном, а затем возьмёт новый
+    // refresh из localStorage. Повторный refresh того же токена сервер теперь
+    // прощает в пределах окна допуска (REFRESH_TOKEN_REUSE_GRACE_SECONDS).
     function handleStorage(event: StorageEvent): void {
       if (event.key === REFRESH_TOKEN_STORAGE_KEY) {
         logAuth('storage:refresh-token-changed', { cleared: event.newValue === null });

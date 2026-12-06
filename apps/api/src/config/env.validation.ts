@@ -17,6 +17,13 @@ export interface EnvironmentVariables {
   JWT_ACCESS_TTL_SECONDS: number;
   /** Время жизни refresh-токена в днях. */
   REFRESH_TOKEN_TTL_DAYS: number;
+  /**
+   * Окно допуска для повторно присланного refresh-токена, секунды: вторая
+   * вкладка или восстановленная вкладка телефона может прислать тот же токен
+   * почти одновременно с легитимной ротацией. 0 — строгий режим (любое
+   * повторное использование считается кражей и отзывает все токены).
+   */
+  REFRESH_TOKEN_REUSE_GRACE_SECONDS: number;
   /** Базовый URL веб-приложения: из него собирается ссылка подтверждения email. */
   WEB_APP_URL: string;
   /** Время жизни ссылки подтверждения email в часах. */
@@ -62,6 +69,20 @@ function readInt(name: string, value: unknown, fallback: number): number {
 
   if (!Number.isInteger(parsed) || parsed <= 0) {
     throw new Error(`Переменная ${name} должна быть целым положительным числом, получено: ${String(value)}`);
+  }
+
+  return parsed;
+}
+
+function readNonNegativeInt(name: string, value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === '') {
+    return fallback;
+  }
+
+  const parsed = Number.parseInt(String(value), 10);
+
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`Переменная ${name} должна быть целым неотрицательным числом, получено: ${String(value)}`);
   }
 
   return parsed;
@@ -153,6 +174,12 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
     JWT_SECRET: jwtSecret,
     JWT_ACCESS_TTL_SECONDS: readInt('JWT_ACCESS_TTL_SECONDS', raw.JWT_ACCESS_TTL_SECONDS, 900),
     REFRESH_TOKEN_TTL_DAYS: readInt('REFRESH_TOKEN_TTL_DAYS', raw.REFRESH_TOKEN_TTL_DAYS, 30),
+    // 0 допустим: строгий режим без окна допуска.
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: readNonNegativeInt(
+      'REFRESH_TOKEN_REUSE_GRACE_SECONDS',
+      raw.REFRESH_TOKEN_REUSE_GRACE_SECONDS,
+      30,
+    ),
     WEB_APP_URL: webAppUrl,
     EMAIL_VERIFICATION_TTL_HOURS: readInt('EMAIL_VERIFICATION_TTL_HOURS', raw.EMAIL_VERIFICATION_TTL_HOURS, 24),
     EMAIL_RESEND_COOLDOWN_SECONDS: readInt(

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { PoolClient } from 'pg';
 
@@ -23,12 +23,25 @@ interface StudentLoginRow {
   student_login: string;
 }
 
-/** Итог попытки ротации; решение по ошибке принимается уже после COMMIT/ROLLBACK. */
+/**
+ * Итог попытки ротации; решение по ошибке принимается уже после COMMIT/ROLLBACK.
+ * `tokenHashPrefix` — первые символы хэша: по ним токен находится в журнале,
+ * а сам токен в лог не попадает.
+ */
 type RotationResult =
-  | { kind: 'rotated'; studentId: string; login: string; refreshToken: string; expiresAt: Date }
-  | { kind: 'reused'; studentId: string }
-  | { kind: 'expired' }
-  | { kind: 'not-found' };
+  | {
+      kind: 'rotated';
+      studentId: string;
+      login: string;
+      refreshToken: string;
+      expiresAt: Date;
+      /** Токен прислали повторно, но в пределах окна допуска — это не кража. */
+      reusedWithinGrace: boolean;
+      tokenHashPrefix: string;
+    }
+  | { kind: 'reused'; studentId: string; revokedAgoMs: number; tokenHashPrefix: string }
+  | { kind: 'expired'; tokenHashPrefix: string }
+  | { kind: 'not-found'; tokenHashPrefix: string };
 
 /** Хэш refresh-токена: в базе лежит только он (SHA-256 hex). */
 export function hashRefreshToken(token: string): string {
@@ -38,11 +51,18 @@ export function hashRefreshToken(token: string): string {
 /**
  * Access-токен — подписанный JWT (короткий TTL, без состояния).
  * Refresh-токен — случайная строка, в базе хранится хэш; при каждом обновлении
- * старый отзывается и выдаётся новый (rotation). Повторное использование
- * уже ротированного токена трактуется как кража: отзываются все токены студента.
+ * старый отзывается и выдаётся новый (rotation).
+ *
+ * Повторное использование уже ротированного токена обычно трактуется как кража:
+ * отзываются все токены студента. Исключение — окно допуска
+ * (`REFRESH_TOKEN_REUSE_GRACE_SECONDS`): вторая вкладка или восстановленная
+ * вкладка телефона может прислать тот же токен через секунды после легитимной
+ * ротации, и разлогинивать за это всю сессию нельзя.
  */
 @Injectable()
 export class TokenService {
+  private readonly logger = new Logger(TokenService.name);
+
   constructor(
     private readonly jwt: JwtService,
     private readonly database: DatabaseService,
@@ -58,6 +78,9 @@ export class TokenService {
   async rotateRefreshToken(
     rawToken: string,
   ): Promise<{ studentId: string; tokens: AuthTokensDto }> {
+    const tokenHashPrefix = hashRefreshToken(rawToken).slice(0, 12);
+    const graceMs = this.config.refreshTokenReuseGraceSeconds * 1000;
+
     const result = await this.database.transaction<RotationResult>(async (client) => {
       const found = await client.query<RefreshTokenRow>(
         `SELECT refresh_token_id,
@@ -72,15 +95,29 @@ export class TokenService {
       const row = found.rows[0];
 
       if (row === undefined) {
-        return { kind: 'not-found' };
+        return { kind: 'not-found', tokenHashPrefix };
+      }
+
+      const now = Date.now();
+
+      if (row.refresh_token_expires_at.getTime() <= now) {
+        return { kind: 'expired', tokenHashPrefix };
       }
 
       if (row.refresh_token_revoked_at !== null) {
-        return { kind: 'reused', studentId: row.refresh_token_student_id };
-      }
+        const revokedAgoMs = now - row.refresh_token_revoked_at.getTime();
 
-      if (row.refresh_token_expires_at.getTime() <= Date.now()) {
-        return { kind: 'expired' };
+        // Токен уже ротирован. В пределах окна допуска считаем, что его
+        // прислала вторая вкладка/устройство (гонка), а не злоумышленник:
+        // выдаём новую пару и не трогаем остальные сессии. Вне окна — кража.
+        if (graceMs <= 0 || revokedAgoMs > graceMs) {
+          return {
+            kind: 'reused',
+            studentId: row.refresh_token_student_id,
+            revokedAgoMs,
+            tokenHashPrefix,
+          };
+        }
       }
 
       const student = await client.query<StudentLoginRow>(
@@ -90,13 +127,15 @@ export class TokenService {
       const login = student.rows[0]?.student_login;
 
       if (login === undefined) {
-        return { kind: 'not-found' };
+        return { kind: 'not-found', tokenHashPrefix };
       }
 
-      await client.query(
-        'UPDATE refresh_token SET refresh_token_revoked_at = now() WHERE refresh_token_id = $1',
-        [row.refresh_token_id],
-      );
+      if (row.refresh_token_revoked_at === null) {
+        await client.query(
+          'UPDATE refresh_token SET refresh_token_revoked_at = now() WHERE refresh_token_id = $1',
+          [row.refresh_token_id],
+        );
+      }
 
       const { refreshToken, expiresAt } = await this.insertRefreshToken(
         row.refresh_token_student_id,
@@ -109,11 +148,20 @@ export class TokenService {
         login,
         refreshToken,
         expiresAt,
+        reusedWithinGrace: row.refresh_token_revoked_at !== null,
+        tokenHashPrefix,
       };
     });
 
     switch (result.kind) {
       case 'rotated':
+        if (result.reusedWithinGrace) {
+          this.logger.warn(
+            `Refresh-токен ${result.tokenHashPrefix} пришёл повторно в пределах окна допуска: ` +
+              `выдана новая пара для «${result.login}», остальные сессии не отозваны`,
+          );
+        }
+
         return {
           studentId: result.studentId,
           tokens: this.buildTokens(
@@ -124,11 +172,18 @@ export class TokenService {
         };
       case 'reused':
         // Отзыв выполняется вне транзакции: иначе ROLLBACK отменил бы его.
+        this.logger.warn(
+          `Повторное использование отозванного refresh-токена ${result.tokenHashPrefix} ` +
+            `(отозван ${Math.round(result.revokedAgoMs / 1000)} с назад): ` +
+            `отзываются все токены студента ${result.studentId}`,
+        );
         await this.revokeAllForStudent(result.studentId);
         throw new UnauthorizedException('Refresh-токен уже использован');
       case 'expired':
+        this.logger.warn(`Истёк срок действия refresh-токена ${result.tokenHashPrefix}`);
         throw new UnauthorizedException('Срок действия refresh-токена истёк');
       case 'not-found':
+        this.logger.warn(`Refresh-токен ${result.tokenHashPrefix} не найден`);
         throw new UnauthorizedException('Refresh-токен не найден');
     }
   }
