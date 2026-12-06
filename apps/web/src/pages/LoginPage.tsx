@@ -53,7 +53,7 @@ export function LoginPage() {
             value={loginValue}
             onChange={(event) => setLoginValue(event.target.value)}
             autoComplete="username"
-            maxLength={64}
+            maxLength={254}
             required
             autoFocus
           />

@@ -71,7 +71,7 @@ export default function LoginScreen() {
         <TextInput
           value={login}
           onChangeText={setLogin}
-          placeholder="Логин"
+          placeholder="Логин или email"
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           autoCorrect={false}

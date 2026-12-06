@@ -53,7 +53,7 @@ const ru = {
   'notFound.home': '← На главную',
 
   'login.title': 'Вход',
-  'login.login': 'Логин',
+  'login.login': 'Логин или email',
   'login.password': 'Пароль',
   'login.error': 'Не удалось войти',
   'login.submitting': 'Входим…',
@@ -289,7 +289,7 @@ const en: Record<TranslationKey, string> = {
   'notFound.home': '← Home',
 
   'login.title': 'Log in',
-  'login.login': 'Login',
+  'login.login': 'Login or email',
   'login.password': 'Password',
   'login.error': 'Could not log in',
   'login.submitting': 'Logging in…',

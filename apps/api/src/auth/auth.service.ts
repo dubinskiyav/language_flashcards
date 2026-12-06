@@ -58,7 +58,12 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {
-    const row = await this.student.findByLogin(dto.login);
+    // В одном поле принимается и логин, и email. Логин по правилам регистрации
+    // состоит только из латиницы, цифр, «_ . -», поэтому «@» однозначно
+    // означает email. Логин регистрозависимый, email — нет.
+    const row = dto.login.includes('@')
+      ? await this.student.findByEmailWithPassword(dto.login)
+      : await this.student.findByLogin(dto.login);
     // Для несуществующего логина проверяется хэш-заглушка: время ответа
     // не должно выдавать, зарегистрирован ли пользователь.
     const passwordOk = await this.passwords.verify(

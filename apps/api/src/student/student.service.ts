@@ -54,6 +54,20 @@ export class StudentService {
     return result.rows[0] === undefined ? null : mapStudentRow(result.rows[0]);
   }
 
+  /**
+   * То же, но вместе с хэшем пароля: вход принимает и логин, и email.
+   * Регистр email не важен, логин — регистрозависимый.
+   */
+  async findByEmailWithPassword(email: string): Promise<StudentWithPasswordRow | null> {
+    const result = await this.database.query<StudentWithPasswordRow>(
+      `SELECT ${STUDENT_COLUMNS}, student_password_hash FROM student
+        WHERE lower(student_email) = lower($1)`,
+      [email],
+    );
+
+    return result.rows[0] ?? null;
+  }
+
   /** @returns false, если студента нет (удалён между проверками) */
   async markEmailVerified(studentId: string): Promise<boolean> {
     const result = await this.database.query(

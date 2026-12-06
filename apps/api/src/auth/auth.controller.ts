@@ -65,7 +65,7 @@ export class AuthController {
   @UseGuards(RateLimitGuard)
   // 10 попыток в минуту с IP: перебор пароля становится невыгодным.
   @RateLimit({ windowMs: MINUTE_MS, max: 10 })
-  @ApiOperation({ summary: 'Вход по логину и паролю' })
+  @ApiOperation({ summary: 'Вход по логину или email и паролю' })
   @ApiOkResponse({ type: AuthResponseDto })
   @ApiUnauthorizedResponse({ description: 'Неверный логин или пароль' })
   @ApiTooManyRequestsResponse({ description: 'Слишком много попыток входа' })
