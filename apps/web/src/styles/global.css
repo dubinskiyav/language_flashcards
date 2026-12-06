@@ -1135,6 +1135,9 @@ button.study-counter-learned:hover:not(:disabled) {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Палец прокручивает текст руками карточки: нативный скролл этого контейнера
+     перехватывал жест и обрывал свайп на телефоне. */
+  touch-action: none;
 }
 
 .study-flashcard-content {

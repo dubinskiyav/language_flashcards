@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 
 import { useI18n } from '../i18n/I18nContext';
@@ -57,9 +57,39 @@ export function FlashCard({
   const { t } = useI18n();
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture | null>(null);
+
+  /**
+   * На телефоне браузер запускает нативную прокрутку раньше первого
+   * `pointermove`: жест обрывается `pointercancel`, и свайп не доживает до
+   * порога. Поэтому во время касания внутри карточки гасим нативный скролл
+   * сами. `touchmove` из JSX не годится — React вешает его пассивным, и
+   * `preventDefault` из него не действует; нужен свой слушатель с
+   * `passive: false`.
+   */
+  useEffect(() => {
+    const element = rootRef.current;
+
+    if (element === null) {
+      return;
+    }
+
+    const blockNativeScroll = (event: TouchEvent): void => {
+      // Прокрутку текста карточка делает сама, по scrollTop.
+      if (gestureRef.current !== null) {
+        event.preventDefault();
+      }
+    };
+
+    element.addEventListener('touchmove', blockNativeScroll, { passive: false });
+
+    return () => {
+      element.removeEventListener('touchmove', blockNativeScroll);
+    };
+  }, []);
 
   function activeScroll(): HTMLDivElement | null {
     return flipped ? backRef.current : frontRef.current;
@@ -93,7 +123,14 @@ export function FlashCard({
     }
 
     const scroll = activeScroll();
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // На iOS Safari захват может бросить, если палец уже оторван: жест от
+    // этого не должен разваливаться — события и так идут в эту карточку.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Захват не критичен: без него доставку держит сам контейнер карточки.
+    }
+
     gestureRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -218,6 +255,7 @@ export function FlashCard({
 
   return (
     <div
+      ref={rootRef}
       className={`study-flashcard${dragging ? ' is-dragging' : ''}`}
       style={{ transform: `translateY(${dragY}px)` }}
       role="button"
