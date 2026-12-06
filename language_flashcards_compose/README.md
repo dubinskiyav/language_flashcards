@@ -468,6 +468,16 @@ Let's Encrypt для `APP_DOMAIN` и `www.APP_DOMAIN`, сам их продле�
 `http://` на `https://` и проксирует запросы в `web:80`. Конфигурация — в
 `Caddyfile`, домены и почта — в `.env`.
 
+Редирект `http://` → `https://` для `APP_DOMAIN` и `www.APP_DOMAIN` объявлен в
+`Caddyfile` явно — блок `http://{$APP_DOMAIN}, http://www.{$APP_DOMAIN}` — и
+отдаёт `308` с `Cache-Control: no-store`. Автоматический редирект Caddy идёт без
+`Cache-Control`, а такой ответ Safari (в том числе на iOS) кэширует почти
+бессрочно: после неудачного деплоя устройство могло запомнить редирект на
+нерабочий https, и ввод домена без схемы («langflash.xyz») перестал открываться,
+хотя `https://langflash.xyz/` работал. Путь `/.well-known/acme-challenge/*` блок
+не перехватывает: на время ACME-проверки Caddy подставляет свой обработчик
+раньше остальных маршрутов, а основной способ проверки — TLS-ALPN-01 на 443.
+
 `www.APP_DOMAIN` отдаёт 301 на `APP_DOMAIN`. Если задан `OLD_APP_DOMAIN`
 (прежний домен), он тоже обслуживается: `/api/*` на нём проксируется в `web:80`
 без редиректа — этого требуют уже установленные APK, потому что 301/302 на POST
@@ -496,6 +506,7 @@ Let's Encrypt для `APP_DOMAIN` и `www.APP_DOMAIN`, сам их продле�
 
 ```bash
 curl -sI https://langflash.xyz | head -n 1                     # 200
+curl -sI http://langflash.xyz | head -n 1                      # 308 → https (Cache-Control: no-store)
 curl -sI https://www.langflash.xyz | head -n 1                 # 301 → https://langflash.xyz/
 curl -sI https://flashcards.adubinskiy.ru | head -n 1          # 301 → https://langflash.xyz/
 curl -s  https://flashcards.adubinskiy.ru/api/v1/health        # 200 — API для старых APK

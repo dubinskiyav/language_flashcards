@@ -1,7 +1,9 @@
 # Caddyfile
 # HTTPS-вход сайта: Caddy сам получает и продлевает сертификаты Let's Encrypt
 # (APP_DOMAIN, www.APP_DOMAIN, OLD_APP_DOMAIN), редиректит http:// на https://
-# и проксирует запросы в контейнер web (nginx).
+# и проксирует запросы в контейнер web (nginx). Редирект http → https для
+# APP_DOMAIN и www отдаётся явно (блок http://…), а не автоматикой Caddy:
+# так к ответу добавляется Cache-Control: no-store — см. комментарий у блока.
 #
 # APP_DOMAIN, OLD_APP_DOMAIN и ACME_EMAIL приходят из .env (см. docker-compose.yml,
 # сервис caddy). Правки этого файла применяются перезапуском: docker compose restart caddy
@@ -33,6 +35,26 @@
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 	}
+}
+
+# http://langflash.xyz и http://www.langflash.xyz → https://langflash.xyz.
+#
+# Редирект объявлен явно, а не оставлен автоматике Caddy. Причина — кэш
+# браузеров: автоматический редирект Caddy отдаёт 308 без Cache-Control, а
+# такой ответ Safari (в частности, на iOS) запоминает практически бессрочно.
+# Если в момент неудачного деплоя (сертификат не выпущен, сервер недоступен)
+# устройство запомнило редирект на нерабочий https, «голый» ввод домена —
+# langflash.xyz без схемы — перестаёт открываться, хотя https://langflash.xyz/
+# работает: Safari сначала идёт на http, получает из кэша битый редирект и
+# показывает ошибку. no-store запрещает кэшировать сам редирект, 308 сохраняет
+# метод запроса (как и автоматический редирект Caddy).
+#
+# ACME HTTP-01 challenge (/.well-known/acme-challenge/*) этот блок не ломает:
+# маршрут для челленджа Caddy подставляет в начало обработчиков на время
+# проверки, а основной способ проверки — TLS-ALPN-01 на 443.
+http://{$APP_DOMAIN}, http://www.{$APP_DOMAIN} {
+	redir https://{$APP_DOMAIN}{uri} 308
+	header Cache-Control "no-store"
 }
 
 # www основного домена: только HTTPS-редирект на apex (www.{$APP_DOMAIN} → {$APP_DOMAIN}).

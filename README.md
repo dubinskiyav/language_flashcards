@@ -315,6 +315,16 @@ ACME_EMAIL=admin@adubinskiy.ru
 на POST превратился бы в GET без тела запроса. Сайт и `/downloads/` на старом
 домене отдают 301 на новый.
 
+Редирект `http://` → `https://` для основного домена объявлен в `Caddyfile`
+явно — блок `http://{$APP_DOMAIN}, http://www.{$APP_DOMAIN}` — и отдаёт `308` с
+`Cache-Control: no-store`. Автоматический редирект Caddy приходит без
+`Cache-Control`, а такой ответ Safari (в том числе на iOS) кэширует почти
+бессрочно: если в момент неудачного деплоя устройство запомнило редирект на
+нерабочий https, перестаёт открываться ввод домена без схемы («langflash.xyz»),
+хотя `https://langflash.xyz/` работает. Путь `/.well-known/acme-challenge/*`
+этот блок не перехватывает: на время ACME-проверки Caddy подставляет свой
+обработчик раньше остальных маршрутов (основной способ — TLS-ALPN-01 на 443).
+
 Условия для выпуска сертификата:
 
 - A-записи `langflash.xyz`, `www.langflash.xyz` и `flashcards.adubinskiy.ru`
@@ -326,6 +336,7 @@ ACME_EMAIL=admin@adubinskiy.ru
 
 ```bash
 curl -sI https://langflash.xyz | head -n 1                        # 200
+curl -sI http://langflash.xyz | head -n 1                         # 308 → https (Cache-Control: no-store)
 curl -sI https://www.langflash.xyz | head -n 1                    # 301 → https://langflash.xyz/
 curl -sI https://flashcards.adubinskiy.ru | head -n 1             # 301 → https://langflash.xyz/
 curl -s  https://flashcards.adubinskiy.ru/api/v1/health           # 200 (API для старых APK)
