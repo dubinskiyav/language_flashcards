@@ -9,12 +9,13 @@ import { languageLabel, useLanguages } from '../api/languages';
 import type { Language } from '../api/languages';
 import { deleteModule, fetchModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
-import { translateText } from '../api/translate';
+import { translateText, TranslateTimeoutError } from '../api/translate';
 import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
 import { DictationButton } from '../components/DictationButton';
 import { CardImage } from '../components/CardImage';
 import { CardImageField, useCardImage } from '../components/CardImageField';
 import { SpeechButton } from '../components/SpeechButton';
+import { Toast } from '../components/Toast';
 import { useI18n } from '../i18n/I18nContext';
 import { stopDictation } from '../speech/dictation';
 import { describeError } from '../utils/errors';
@@ -465,7 +466,8 @@ function AddCardForm({
   const [fileId, setFileId] = useState<string | null>(null);
   const image = useCardImage(fileId, setFileId);
   const [translating, setTranslating] = useState<TranslateDirection | null>(null);
-  const [translateError, setTranslateError] = useState<unknown>(null);
+  /** Текст для тоста: ошибку перевода на телефоне иначе не видно. */
+  const [toast, setToast] = useState<string | null>(null);
   const sourceRef = useRef<HTMLTextAreaElement | null>(null);
   const targetRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -533,7 +535,7 @@ function AddCardForm({
       return;
     }
 
-    setTranslateError(null);
+    setToast(null);
     setTranslating(direction);
 
     try {
@@ -549,7 +551,13 @@ function AddCardForm({
         setTermSource(translated);
       }
     } catch (caught) {
-      setTranslateError(caught);
+      // Тост, а не строка под формой: на телефоне кнопка и сообщение могут
+      // оказаться в разных частях экрана, и ошибку легко не заметить.
+      setToast(
+        caught instanceof TranslateTimeoutError
+          ? t('card.translateTimeout', { seconds: String(caught.timeoutMs / 1000) })
+          : describeError(caught, t('card.translateError')),
+      );
     } finally {
       setTranslating(null);
     }
@@ -629,11 +637,6 @@ function AddCardForm({
         </label>
       </div>
       <CardImageField image={image} disabled={pending} alt={t('card.imageAlt')} />
-      {translateError !== null && (
-        <p className="form-error" role="alert">
-          {describeError(translateError, t('card.translateError'))}
-        </p>
-      )}
       {error !== null && (
         <p className="form-error" role="alert">
           {describeError(error, t('card.addError'))}
@@ -642,6 +645,7 @@ function AddCardForm({
       <button type="submit" className="button" disabled={pending || image.uploading}>
         {pending ? t('card.adding') : t('card.add')}
       </button>
+      {toast !== null && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </form>
   );
 }

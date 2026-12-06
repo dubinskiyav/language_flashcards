@@ -30,6 +30,8 @@ interface RequestOptions {
   body?: unknown;
   /** Подставлять access-токен и обновлять сессию при 401 (по умолчанию да). */
   auth?: boolean;
+  /** Прервать запрос: используется таймаутами (перевод текста). */
+  signal?: AbortSignal;
 }
 
 /** Access-токен живёт только в памяти вкладки; на диск попадает лишь refresh. */
@@ -92,6 +94,7 @@ async function send(path: string, options: RequestOptions, withAuth: boolean): P
       method: options.method ?? (body === undefined ? 'GET' : 'POST'),
       headers,
       body,
+      signal: options.signal,
     });
   } catch {
     throw new ApiError(0, 'Нет соединения с сервером', null);

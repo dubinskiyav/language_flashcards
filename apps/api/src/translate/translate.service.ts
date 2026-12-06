@@ -14,7 +14,17 @@ import { LanguageService } from '../language/language.service.js';
 const GOOGLE_ENDPOINT = 'https://clients5.google.com/translate_a/t';
 /** Резервный сервис: ключ не нужен, но память пользовательская, качество ниже. */
 const MYMEMORY_ENDPOINT = 'https://api.mymemory.translated.net/get';
-const REQUEST_TIMEOUT_MS = 8_000;
+/**
+ * Предел ожидания одного сервиса: медленный провайдер не должен съедать весь
+ * бюджет, иначе резервный вариант уже не успеет ответить.
+ */
+const REQUEST_TIMEOUT_MS = 2_500;
+/**
+ * Сколько всего ждём перевод, включая резервный сервис. Клиент обрывает запрос
+ * через 5 с (`TRANSLATE_TIMEOUT_MS` в веб-приложении), поэтому сервер обязан
+ * ответить раньше — понятной ошибкой, а не молчанием.
+ */
+const TOTAL_TIMEOUT_MS = 4_500;
 
 interface MyMemoryMatch {
   segment?: unknown;
@@ -67,9 +77,12 @@ export class TranslateService {
       throw new ServiceUnavailableException('Перевод отключён на сервере');
     }
 
+    // Единый бюджет на оба сервиса: клиент не должен ждать дольше своего таймаута.
+    const deadline = Date.now() + TOTAL_TIMEOUT_MS;
+
     if (provider === 'google') {
       try {
-        return await this.translateWithGoogle(text, from, to);
+        return await this.translateWithGoogle(text, from, to, deadline);
       } catch (error) {
         if (!(error instanceof ServiceUnavailableException)) {
           throw error;
@@ -79,7 +92,23 @@ export class TranslateService {
       }
     }
 
-    return this.translateWithMyMemory(text, from, to);
+    return this.translateWithMyMemory(text, from, to, deadline);
+  }
+
+  /**
+   * Сигнал отмены на оставшуюся часть общего бюджета.
+   *
+   * Когда бюджет исчерпан, второй сервис уже не поможет — отвечаем 503 сразу,
+   * не занимая соединение клиента.
+   */
+  private timeoutSignal(deadline: number): AbortSignal {
+    const remaining = deadline - Date.now();
+
+    if (remaining <= 0) {
+      throw new ServiceUnavailableException('Сервис перевода не отвечает, попробуйте позже');
+    }
+
+    return AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remaining));
   }
 
   /**
@@ -88,19 +117,25 @@ export class TranslateService {
    * Ответ — JSON-массив, где первый элемент является переводом целиком; для
    * нескольких строк перевод приходит одной строкой с сохранёнными `\n`.
    */
-  private async translateWithGoogle(text: string, from: string, to: string): Promise<string> {
+  private async translateWithGoogle(
+    text: string,
+    from: string,
+    to: string,
+    deadline: number,
+  ): Promise<string> {
     const url = new URL(GOOGLE_ENDPOINT);
     url.searchParams.set('client', 'dict-chrome-ex');
     url.searchParams.set('sl', from);
     url.searchParams.set('tl', to);
     url.searchParams.set('q', text);
 
+    const signal = this.timeoutSignal(deadline);
     let response: Awaited<ReturnType<typeof fetch>>;
 
     try {
       response = await fetch(url, {
         headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal,
       });
     } catch {
       throw new ServiceUnavailableException('Сервис перевода не отвечает, попробуйте позже');
@@ -130,7 +165,12 @@ export class TranslateService {
   }
 
   /** Перевод через MyMemory с отбраковкой мусорных записей пользовательской памяти. */
-  private async translateWithMyMemory(text: string, from: string, to: string): Promise<string> {
+  private async translateWithMyMemory(
+    text: string,
+    from: string,
+    to: string,
+    deadline: number,
+  ): Promise<string> {
     const url = new URL(MYMEMORY_ENDPOINT);
     url.searchParams.set('q', text);
     url.searchParams.set('langpair', `${from}|${to}`);
@@ -139,10 +179,11 @@ export class TranslateService {
       url.searchParams.set('de', this.config.myMemoryEmail);
     }
 
+    const signal = this.timeoutSignal(deadline);
     let response: Awaited<ReturnType<typeof fetch>>;
 
     try {
-      response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      response = await fetch(url, { signal });
     } catch {
       throw new ServiceUnavailableException('Сервис перевода не отвечает, попробуйте позже');
     }
