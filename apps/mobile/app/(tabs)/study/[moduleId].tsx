@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +20,7 @@ import { SpeechButton } from '@/src/components/SpeechButton';
 import { Toast } from '@/src/components/Toast';
 import type { ToastHandle } from '@/src/components/Toast';
 import type { StoredCard } from '@/src/db/cards.repo';
+import { listCards } from '@/src/db/cards.repo';
 import { getModule } from '@/src/db/modules.repo';
 import {
   findCurrentCardId,
@@ -28,6 +29,7 @@ import {
   saveCardAnswer,
   setCurrentCard,
 } from '@/src/db/progress.repo';
+import { useLocalDataRevision } from '@/src/db/revision';
 import { prefetchCardImages } from '@/src/files/card-images';
 import { FlashCard } from '@/src/study/FlashCard';
 import type { FlashCardHandle } from '@/src/study/FlashCard';
@@ -86,6 +88,8 @@ export default function StudyScreen() {
   const toastRef = useRef<ToastHandle>(null);
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
   const isRefreshingRef = useRef(false);
+  /** Загрузка модуля уже идёт: второй параллельный запуск не нужен. */
+  const isLoadingRef = useRef(false);
 
   /** Прокрутка текста активной стороны: экран двигает её теми же жестами, что и свайп. */
   const cardRef = useRef<FlashCardHandle>(null);
@@ -159,10 +163,11 @@ export default function StudyScreen() {
   }, []);
 
   /**
-   * Открытие модуля: карточки берём из SQLite, а если их там нет — один раз
-   * скачиваем снимок с сервера. Дальше всё работает локально.
+   * Открытие модуля: карточки берём из SQLite, а если их там нет — сразу
+   * скачиваем снимок с сервера. Наличие хотя бы одной карточки означает, что
+   * модуль уже на устройстве, и сеть ему не нужна.
    */
-  const load = useCallback(async () => {
+  const loadModule = useCallback(async () => {
     if (moduleId === undefined) {
       setError('Модуль не найден');
       setPhase('error');
@@ -199,6 +204,21 @@ export default function StudyScreen() {
     await showCards(moduleId, outcome.cards);
   }, [moduleId, showCards]);
 
+  /** Запускает открытие модуля; одновременно идёт только одна такая загрузка. */
+  const load = useCallback(async () => {
+    if (isLoadingRef.current) {
+      return;
+    }
+
+    isLoadingRef.current = true;
+
+    try {
+      await loadModule();
+    } finally {
+      isLoadingRef.current = false;
+    }
+  }, [loadModule]);
+
   useEffect(() => {
     if (status === 'guest') {
       setPhase('guest');
@@ -209,6 +229,47 @@ export default function StudyScreen() {
       void load();
     }
   }, [status, load]);
+
+  const dataRevision = useLocalDataRevision();
+  /** Версия данных, которую экран уже показал. */
+  const shownDataRevisionRef = useRef(dataRevision);
+
+  /**
+   * Данные на устройстве стёрли или скачали заново в настройках. Срабатывает при
+   * возвращении на экран — пока он в фоне, ничего не происходит.
+   *
+   * Если карточки модуля на устройстве есть — перечитываем только SQLite: сеть
+   * тут не нужна, иначе удалённые карточки сразу скачались бы обратно. Если
+   * карточек нет совсем — это ещё не скачанный модуль, и его надо загрузить.
+   */
+  useFocusEffect(
+    useCallback(() => {
+      if (shownDataRevisionRef.current === dataRevision) {
+        return;
+      }
+
+      shownDataRevisionRef.current = dataRevision;
+
+      if (status !== 'authenticated' || moduleId === undefined) {
+        return;
+      }
+
+      void (async () => {
+        const cached = await listCards(moduleId).catch(() => []);
+
+        // Карточек нет — значит на устройстве модуль ещё не скачан (например,
+        // данные очистили, а список модулей обновили вручную): качаем снимок.
+        if (cached.length === 0) {
+          await load();
+          return;
+        }
+
+        // Карточки уже на устройстве — перечитываем только SQLite, без сети:
+        // иначе удалённые карточки тут же скачались бы обратно.
+        await showCards(moduleId, cached);
+      })();
+    }, [dataRevision, load, moduleId, showCards, status]),
+  );
 
   /** Записывает ответ и переходит к следующей карточке или к новому кругу. */
   const finishSwipe = useCallback(
@@ -498,6 +559,7 @@ export default function StudyScreen() {
       {phase === 'loading' && (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.tint} />
+          <Text style={[styles.text, { color: colors.muted }]}>Загружаем карточки…</Text>
         </View>
       )}
 
@@ -537,8 +599,18 @@ export default function StudyScreen() {
         <View style={styles.centered}>
           <Text style={[styles.title, { color: colors.text }]}>В модуле пока нет карточек</Text>
           <Text style={[styles.text, { color: colors.muted }]}>
-            Добавьте карточки на сайте — и они появятся здесь.
+            На сервере у этого модуля карточек нет. Добавьте их на сайте — и они появятся здесь.
           </Text>
+          <Pressable
+            onPress={() => void load()}
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+            ]}>
+            <Text style={[styles.buttonText, { color: colors.background }]}>
+              Скачать с сервера
+            </Text>
+          </Pressable>
         </View>
       )}
 

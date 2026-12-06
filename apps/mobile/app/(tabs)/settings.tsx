@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
+import { StepsProgress } from '@/src/components/StepsProgress';
 import { Toast } from '@/src/components/Toast';
 import type { ToastHandle } from '@/src/components/Toast';
 import { listAllCardFileIds } from '@/src/db/cards.repo';
@@ -57,6 +58,9 @@ export default function SettingsScreen() {
   const [isDownloading, setIsDownloading] = useState(false);
   /** Загрузка перешла к картинкам — меняет текст на кнопке. */
   const [isDownloadingImages, setIsDownloadingImages] = useState(false);
+  /** Заполненные деления полоски: отдельно для данных и отдельно для картинок. */
+  const [downloadFilled, setDownloadFilled] = useState(0);
+  const [imagesFilled, setImagesFilled] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const toastRef = useRef<ToastHandle>(null);
@@ -68,6 +72,8 @@ export default function SettingsScreen() {
   /**
    * Скачивание идёт последовательно: модули, карточки, сообщение — и только
    * потом картинки в фоне, по окончании которых приходит второе сообщение.
+   * Полоска прогресса перезапускается с нуля на каждом этапе: у карточек и
+   * изображений свои десять делений.
    */
   const handleDownload = async () => {
     if (isBusy || status !== 'authenticated') {
@@ -75,9 +81,11 @@ export default function SettingsScreen() {
     }
 
     setIsDownloading(true);
+    setDownloadFilled(0);
+    setImagesFilled(0);
 
     try {
-      const outcome = await downloadAllModulesAndCards();
+      const outcome = await downloadAllModulesAndCards({ onProgress: setDownloadFilled });
 
       if (!outcome.ok) {
         toastRef.current?.show(describeError(outcome.error, 'Не удалось скачать данные'));
@@ -92,7 +100,9 @@ export default function SettingsScreen() {
 
       setIsDownloadingImages(true);
 
-      const result = await prefetchCardImages(await listAllCardFileIds());
+      const result = await prefetchCardImages(await listAllCardFileIds(), {
+        onProgress: setImagesFilled,
+      });
 
       toastRef.current?.show(describeImagesDownload(result));
     } catch (error) {
@@ -212,6 +222,13 @@ export default function SettingsScreen() {
                 </Text>
               )}
             </Pressable>
+          )}
+
+          {isDownloading && (
+            <StepsProgress
+              filled={isDownloadingImages ? imagesFilled : downloadFilled}
+              label={isDownloadingImages ? 'Изображения карточек' : 'Модули и карточки'}
+            />
           )}
 
           <Pressable

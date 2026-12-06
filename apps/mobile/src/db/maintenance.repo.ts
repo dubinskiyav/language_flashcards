@@ -1,4 +1,5 @@
 import { getDatabase } from './client';
+import { bumpLocalDataRevision } from './revision';
 
 /**
  * Удаляет все локальные данные приложения: модули, карточки, прогресс изучения
@@ -15,4 +16,8 @@ export async function deleteAllLocalData(): Promise<void> {
     await database.runAsync('DELETE FROM module');
     await database.runAsync('DELETE FROM app_flag');
   });
+
+  // Список модулей и открытый модуль держат данные в состоянии экрана:
+  // без этого сигнала они показывали бы стёртое до ручного обновления.
+  bumpLocalDataRevision();
 }

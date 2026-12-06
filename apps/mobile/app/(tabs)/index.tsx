@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -16,6 +16,7 @@ import type { Module } from '@/src/api/types';
 import { useAuth } from '@/src/auth/AuthContext';
 import { ModuleListItem } from '@/src/components/ModuleListItem';
 import { listModules } from '@/src/db/modules.repo';
+import { useLocalDataRevision } from '@/src/db/revision';
 import { syncModulesFromServer } from '@/src/sync/modules.sync';
 import { describeError } from '@/src/utils/errors';
 
@@ -70,6 +71,21 @@ export default function ModulesScreen() {
 
     void sync();
   }, [status, sync]);
+
+  const dataRevision = useLocalDataRevision();
+  /** Версия данных, которую список уже показал. */
+  const shownDataRevisionRef = useRef(dataRevision);
+
+  // Данные на устройстве стёрли или скачали заново в настройках — перечитываем
+  // SQLite сами: иначе список показывал бы старое до pull-to-refresh.
+  useEffect(() => {
+    if (shownDataRevisionRef.current === dataRevision) {
+      return;
+    }
+
+    shownDataRevisionRef.current = dataRevision;
+    void loadFromCache();
+  }, [dataRevision, loadFromCache]);
 
   const isGuest = status === 'guest';
   const isLoading = modules === null;

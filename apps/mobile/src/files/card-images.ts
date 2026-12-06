@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { getAccessToken, getApiUrl, refreshSession } from '@/src/api/http';
+import { createProgressPacer } from '@/src/utils/progress';
 
 /**
  * Изображения карточек на диске телефона.
@@ -44,6 +45,26 @@ export interface CardImagesDownloadResult {
   failed: number;
 }
 
+/** Сколько делений у полоски прогресса загрузки изображений. */
+export const IMAGES_PROGRESS_STEPS = 10;
+
+/**
+ * Первое деление — «количество изображений известно»; остальные девять
+ * растянуты на сами загрузки.
+ */
+const IMAGES_FREE_STEPS = 1;
+
+/** Быстрее трёх секунд прогресс не идёт, даже если картинки уже в кэше. */
+const IMAGES_MIN_DURATION_MS = 3000;
+
+/** Параметры фоновой закачки изображений. */
+export interface PrefetchCardImagesOptions {
+  /** Заполненные деления прогресса: 1 — количество известно, 10 — всё обработано. */
+  onProgress?: (filled: number) => void;
+  /** Минимальная длительность полоски прогресса, мс. */
+  minDurationMs?: number;
+}
+
 /** Адрес уже скачанного изображения; `null` — файла ещё нет. */
 export function getCardImageUri(fileId: string): string | null {
   if (IS_WEB) {
@@ -79,20 +100,68 @@ export async function downloadCardImage(fileId: string): Promise<string | null> 
 }
 
 /**
- * Фоновая закачка изображений модуля: открыли модуль — карточки уже на диске,
+ * Фоновая закачка изображений: открыли модуль — карточки уже на диске,
  * и при показе им не приходится ждать сеть. Ошибки не пробрасываются: картинка
  * докачается при первом показе карточки. Возвращает итог — по нему экран
  * настроек сообщает, что загрузка закончена.
+ *
+ * Прогресс сообщается номерами делений (0…10): первое — «количество известно»,
+ * дальше по мере загрузки. Пейсер держит темп: даже если все файлы уже в кэше,
+ * полоска заполняется не быстрее трёх секунд, иначе загрузка выглядит как
+ * мгновенный скачок и непонятно, что вообще произошло.
+ *
+ * Деления всегда идут строго по порядку, без пропусков: воркеров несколько,
+ * а `report` выстраивает их в очередь. В конце остаток добирается по одному
+ * делению — иначе при одной-двух картинках полоска прыгала бы с первого деления
+ * сразу к десятому.
  */
 export async function prefetchCardImages(
   fileIds: readonly string[],
+  options: PrefetchCardImagesOptions = {},
 ): Promise<CardImagesDownloadResult> {
   const pending = Array.from(new Set(fileIds)).filter(
     (fileId) => getCardImageUri(fileId) === null,
   );
   const result: CardImagesDownloadResult = { downloaded: 0, failed: 0 };
 
+  const pace = createProgressPacer({
+    totalSteps: IMAGES_PROGRESS_STEPS,
+    minDurationMs: options.minDurationMs ?? IMAGES_MIN_DURATION_MS,
+    freeSteps: IMAGES_FREE_STEPS,
+  });
+  const pacedSteps = IMAGES_PROGRESS_STEPS - IMAGES_FREE_STEPS;
+  let completed = 0;
+  let reported = 0;
+  /** Хвост очереди сообщений о прогрессе. */
+  let queue: Promise<void> = Promise.resolve();
+
+  /** Ставит деление в очередь: повторные и отставшие шаги гасятся, порядок строгий. */
+  const report = (filled: number): Promise<void> => {
+    const target = Math.min(Math.max(filled, 0), IMAGES_PROGRESS_STEPS);
+
+    queue = queue.then(async () => {
+      if (target <= reported) {
+        return;
+      }
+
+      reported = target;
+      await pace(target);
+      options.onProgress?.(target);
+    });
+
+    return queue;
+  };
+
+  // Количество изображений известно — первое деление.
+  await report(IMAGES_FREE_STEPS);
+
   if (pending.length === 0) {
+    // Качать нечего, но этапы всё равно проходим по одному: иначе полоска
+    // мигала бы сразу заполненной и было бы не понять, всё ли в порядке.
+    for (let step = IMAGES_FREE_STEPS + 1; step <= IMAGES_PROGRESS_STEPS; step += 1) {
+      await report(step);
+    }
+
     return result;
   }
 
@@ -109,12 +178,21 @@ export async function prefetchCardImages(
       } else {
         result.downloaded += 1;
       }
+
+      completed += 1;
+      await report(IMAGES_FREE_STEPS + Math.round((pacedSteps * completed) / pending.length));
     }
   };
 
   await Promise.all(
     Array.from({ length: Math.min(PREFETCH_CONCURRENCY, pending.length) }, () => worker()),
   );
+
+  // Добираем оставшиеся деления по одному: один-два файла не должны прыжком
+  // заполнять полоску до конца.
+  for (let step = reported + 1; step <= IMAGES_PROGRESS_STEPS; step += 1) {
+    await report(step);
+  }
 
   return result;
 }
