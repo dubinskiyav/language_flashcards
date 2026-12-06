@@ -18,6 +18,7 @@ const MAX_ENTRIES = 50;
 const FAILURE_EVENTS: ReadonlySet<string> = new Set([
   'refresh:fail',
   'refresh:network-error',
+  'refresh:server-error',
   'restore:error',
   'session:expired',
   'request:401-after-refresh',

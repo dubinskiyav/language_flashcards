@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -19,12 +27,19 @@ import type {
 } from '../api/types';
 import { logAuth } from '../utils/authLog';
 import { restoreSession } from './session';
+import type { RestoreResult } from './session';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
+/**
+ * `unavailable` — сервер или сеть недоступны: сессия не потеряна, но профиль
+ * получить не удалось. Пользователю показывается «Повторить», а не форма входа.
+ */
+export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
 
 interface AuthContextValue {
   status: AuthStatus;
   student: Student | null;
+  /** Повторить восстановление сессии после сетевого сбоя. */
+  retryRestore: () => void;
   login: (input: LoginRequest) => Promise<void>;
   register: (input: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
@@ -39,9 +54,34 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<Student | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
+  /** `restoreSession` асинхронный: после размонтирования его результат не нужен. */
+  const mountedRef = useRef(true);
+
+  const applyRestore = useCallback((result: RestoreResult) => {
+    if (!mountedRef.current) {
+      return;
+    }
+
+    if (result.status === 'authenticated') {
+      setStudent(result.student);
+      setStatus('authenticated');
+      return;
+    }
+
+    setStudent(null);
+    setStatus(result.status === 'unavailable' ? 'unavailable' : 'anonymous');
+  }, []);
+
+  const restore = useCallback(async () => {
+    if (mountedRef.current) {
+      setStatus('loading');
+    }
+
+    applyRestore(await restoreSession());
+  }, [applyRestore]);
 
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
 
     // Сессия протухла посреди работы (refresh не удался) — уводим в анонимность.
     // Причину уже записал `perform` событием `session:expired`.
@@ -63,27 +103,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener('storage', handleStorage);
 
-    void restoreSession()
-      .then((restored) => {
-        if (!active) {
-          return;
-        }
-
-        setStudent(restored);
-        setStatus(restored === null ? 'anonymous' : 'authenticated');
-      })
-      .catch(() => {
-        if (active) {
-          setStatus('anonymous');
-        }
-      });
+    void restore();
 
     return () => {
-      active = false;
+      mountedRef.current = false;
       setSessionExpiredHandler(null);
       window.removeEventListener('storage', handleStorage);
     };
-  }, []);
+  }, [restore]);
+
+  const retryRestore = useCallback(() => {
+    void restore();
+  }, [restore]);
 
   const login = useCallback(async (input: LoginRequest) => {
     const response = await loginRequest(input);
@@ -126,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       student,
+      retryRestore,
       login,
       register,
       logout,
@@ -133,7 +165,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reloadStudent,
       changePassword,
     }),
-    [status, student, login, register, logout, saveProfile, reloadStudent, changePassword],
+    [
+      status,
+      student,
+      retryRestore,
+      login,
+      register,
+      logout,
+      saveProfile,
+      reloadStudent,
+      changePassword,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

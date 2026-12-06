@@ -44,6 +44,10 @@ const ru = {
   'nav.verifyInProfile': 'Подтвердите адрес в профиле',
   'nav.emailSent': '— на него отправлено письмо.',
 
+  'session.offlineTitle': 'Нет связи с сервером',
+  'session.offlineText':
+    'Сессия сохранена — пароль вводить не нужно. Проверьте интернет и попробуйте снова.',
+
   'notFound.title': 'Страница не найдена',
   'notFound.text': 'Такого адреса в приложении нет.',
   'notFound.home': '← На главную',
@@ -273,6 +277,10 @@ const en: Record<TranslationKey, string> = {
   'nav.emailNotVerified': 'Email is not verified.',
   'nav.verifyInProfile': 'Verify it in your profile',
   'nav.emailSent': '— we sent you a letter.',
+
+  'session.offlineTitle': 'Cannot reach the server',
+  'session.offlineText':
+    'Your session is kept — there is no need to enter your password. Check your connection and try again.',
 
   'notFound.title': 'Page not found',
   'notFound.text': 'There is no such page in the app.',

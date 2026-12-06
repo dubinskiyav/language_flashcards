@@ -5,12 +5,28 @@ import { useAuth } from './AuthContext';
 
 /** Пропускает только авторизованных; адрес возврата передаётся в state. */
 export function RequireAuth() {
-  const { status } = useAuth();
+  const { status, retryRestore } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
 
   if (status === 'loading') {
     return <p className="muted">{t('common.loading')}</p>;
+  }
+
+  // Сервер недоступен: сессия не потеряна (refresh-токен в localStorage),
+  // поэтому вместо формы входа предлагаем повторить попытку.
+  if (status === 'unavailable') {
+    return (
+      <section className="page page-narrow">
+        <h1>{t('session.offlineTitle')}</h1>
+        <p className="muted">{t('session.offlineText')}</p>
+        <p className="session-offline-actions">
+          <button type="button" className="button" onClick={retryRestore}>
+            {t('common.retry')}
+          </button>
+        </p>
+      </section>
+    );
   }
 
   if (status === 'anonymous') {
@@ -21,3 +37,4 @@ export function RequireAuth() {
 
   return <Outlet />;
 }
+

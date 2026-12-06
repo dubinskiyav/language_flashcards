@@ -172,6 +172,11 @@ a {
   font-size: 0.8rem;
 }
 
+/* Экран «Нет связи с сервером»: подсказка и кнопка «Повторить». */
+.session-offline-actions {
+  margin: 16px 0 0;
+}
+
 .password-field {
   position: relative;
   display: flex;

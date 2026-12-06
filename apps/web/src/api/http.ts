@@ -126,6 +126,14 @@ async function requestRefresh(): Promise<boolean> {
   if (!response.ok) {
     const error = await toApiError(response);
 
+    // 5xx — сервер временно недоступен (деплой, перегрузка, упавшая база):
+    // refresh-токен в силе, поэтому не стираем его и не считаем сессию
+    // завершённой. Клиент покажет «Нет связи» и предложит повторить.
+    if (error.status >= 500) {
+      logAuth('refresh:server-error', { status: error.status, message: error.message });
+      throw error;
+    }
+
     storeRefreshToken(null);
     setAccessToken(null);
     logAuth('refresh:fail', {
