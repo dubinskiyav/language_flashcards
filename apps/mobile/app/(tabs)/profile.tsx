@@ -4,7 +4,6 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { getApiBaseUrl } from '@/src/api/http';
 import { useAuth } from '@/src/auth/AuthContext';
 import { Avatar } from '@/src/components/Avatar';
 
@@ -87,10 +86,6 @@ export default function ProfileScreen() {
           </Pressable>
         </>
       )}
-
-      <Text style={[styles.apiUrl, { color: colors.muted }]} numberOfLines={1}>
-        API: {getApiBaseUrl()}
-      </Text>
     </View>
   );
 }
@@ -128,10 +123,5 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
-  },
-  apiUrl: {
-    marginTop: 'auto',
-    marginBottom: 24,
-    fontSize: 12,
   },
 });

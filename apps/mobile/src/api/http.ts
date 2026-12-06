@@ -217,11 +217,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return (await response.json()) as T;
 }
 
-/** Базовый адрес API — для диагностики на экране профиля. */
-export function getApiBaseUrl(): string {
-  return API_BASE;
-}
-
 /** Абсолютный адрес ресурса API — например, байтов изображения карточки. */
 export function getApiUrl(path: string): string {
   return `${API_BASE}${path}`;
