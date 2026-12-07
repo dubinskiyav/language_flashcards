@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -7,6 +7,12 @@ import { useI18n } from '@/src/i18n/I18nContext';
 
 const CONFETTI_COLORS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#ff2d55', '#5e5ce6'];
 const CONFETTI_COUNT = 26;
+
+/**
+ * Сколько держится экран финала до автоматического возврата к списку модулей,
+ * мс. Дольше салюта (частицы летят ~1.1 с), но не заставляет ждать.
+ */
+const TROPHY_REDIRECT_DELAY = 1800;
 
 interface ConfettiPiece {
   color: string;
@@ -34,14 +40,15 @@ interface TrophyViewProps {
   learned: number;
   /** Сколько всего карточек в модуле. */
   total: number;
-  /** Возврат к списку модулей. */
+  /** Возврат к списку модулей после салюта. */
   onDone: () => void;
-  /** Начать модуль заново: прогресс сбрасывается, круг начинается сначала. */
-  onRepeat: () => void;
 }
 
-/** Финал модуля: кубок, салют, возврат к списку и повторное прохождение. */
-export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps) {
+/**
+ * Финал модуля: кубок и салют. Кнопок нет — после салюта экран сам возвращается
+ * к списку модулей (через `onDone`).
+ */
+export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { t, cardsCount } = useI18n();
@@ -70,6 +77,13 @@ export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps
       }).start();
     });
   }, [pieces, progress, trophyScale]);
+
+  // Салют летит ~1.1 с: даём ему закончиться и сами уходим к списку модулей.
+  useEffect(() => {
+    const timer = setTimeout(onDone, TROPHY_REDIRECT_DELAY);
+
+    return () => clearTimeout(timer);
+  }, [onDone]);
 
   return (
     <View style={styles.container}>
@@ -125,31 +139,6 @@ export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps
       <Text style={[styles.subtitle, { color: colors.muted }]}>
         {t('trophy.summary', { learned: cardsCount(learned), total })}
       </Text>
-
-      <View style={styles.actions}>
-        <Pressable
-          onPress={onDone}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-          ]}>
-          <Text style={[styles.buttonText, { color: colors.background }]}>
-            {t('trophy.toModules')}
-          </Text>
-        </Pressable>
-
-        {/* Повтор — это очистка прогресса модуля и новый круг: на экране финала
-            он нужен явной кнопкой, иначе пройденный модуль не запустить. */}
-        <Pressable
-          onPress={onRepeat}
-          style={({ pressed }) => [
-            styles.button,
-            styles.buttonSecondary,
-            { borderColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-          ]}>
-          <Text style={[styles.buttonText, { color: colors.tint }]}>{t('trophy.repeat')}</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -187,24 +176,5 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 15,
     textAlign: 'center',
-  },
-  actions: {
-    marginTop: 20,
-    alignSelf: 'stretch',
-    gap: 10,
-  },
-  button: {
-    alignItems: 'center',
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    borderRadius: 10,
-  },
-  buttonSecondary: {
-    borderWidth: 1,
-    backgroundColor: 'transparent',
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

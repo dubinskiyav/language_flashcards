@@ -63,7 +63,7 @@ export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
   const { status } = useAuth();
-  const { t } = useI18n();
+  const { t, cardsCount } = useI18n();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const insets = useSafeAreaInsets();
@@ -85,8 +85,17 @@ export default function StudyScreen() {
   /** Меняется на каждой новой карточке: пересоздаёт FlashCard и сбрасывает её скролл. */
   const [viewKey, setViewKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** Номер круга: растёт, когда отложенные карточки возвращаются в «Осталось». */
+  const [round, setRound] = useState(0);
+  /**
+   * Модуль только что пройден в этом сеансе: кубок и салют показываем один раз.
+   * При повторном входе в пройденный модуль вместо кубка — кнопка «Начать заново».
+   */
+  const [justFinished, setJustFinished] = useState(false);
 
   const pan = useRef(new Animated.ValueXY()).current;
+  /** Чёрная вспышка на весь экран в начале нового круга. */
+  const roundFlash = useRef(new Animated.Value(0)).current;
   /** Подтверждения действий («Карточки обновлены»). */
   const toastRef = useRef<ToastHandle>(null);
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
@@ -156,6 +165,9 @@ export default function StudyScreen() {
     );
 
     setViewKey((value) => value + 1);
+    // Новый сеанс (вход в модуль, сброс, перечитывание): кубка и вспышки нет.
+    setJustFinished(false);
+    setRound(0);
     setCards(moduleCards);
     setLearnedIds(learned);
     setUnlearnedIds(unlearned);
@@ -236,6 +248,22 @@ export default function StudyScreen() {
       void load();
     }
   }, [status, load]);
+
+  // Новый круг начался: весь экран коротко вспыхивает чёрным.
+  useEffect(() => {
+    if (round === 0) {
+      return;
+    }
+
+    roundFlash.setValue(0);
+    const animation = Animated.sequence([
+      Animated.timing(roundFlash, { toValue: 0.85, duration: 210, useNativeDriver: true }),
+      Animated.timing(roundFlash, { toValue: 0, duration: 490, useNativeDriver: true }),
+    ]);
+    animation.start();
+
+    return () => animation.stop();
+  }, [round, roundFlash]);
 
   const dataRevision = useLocalDataRevision();
   /** Версия данных, которую экран уже показал. */
@@ -329,6 +357,17 @@ export default function StudyScreen() {
       }
 
       const nextCard = nextQueue[nextIndex] ?? null;
+
+      // Кубок — только в момент завершения в этом сеансе; повторный вход в уже
+      // пройденный модуль сюда не доходит (круг пустой с самого начала).
+      if (nextCard === null) {
+        setJustFinished(true);
+      }
+
+      // Новый круг начинается — коротко мигаем чёрным.
+      if (startsNewRound) {
+        setRound((value) => value + 1);
+      }
 
       setViewKey((value) => value + 1);
       setLearnedIds(nextLearned);
@@ -433,7 +472,7 @@ export default function StudyScreen() {
     router.replace('/');
   }, [router]);
 
-  /** Кнопка «Очистить прогресс» в нижнем меню: сброс прогресса этого модуля. */
+  /** Кнопка «Начать заново» (нижнее меню и экран пройденного модуля): сброс прогресса. */
   const resetProgress = useCallback(() => {
     if (moduleId === undefined) {
       return;
@@ -635,12 +674,18 @@ export default function StudyScreen() {
             learned={learnedCount}
           />
 
-          <TrophyView
-            learned={learnedCount}
-            total={cards.length}
-            onDone={goBackToModules}
-            onRepeat={resetProgress}
-          />
+          {justFinished ? (
+            // Завершили модуль только что: кубок + салют, затем сами уходим к списку.
+            <TrophyView learned={learnedCount} total={cards.length} onDone={goBackToModules} />
+          ) : (
+            // Уже пройденный модуль: кубка нет. Запуск заново — кнопкой внизу.
+            <View style={styles.centered}>
+              <Text style={[styles.title, { color: colors.text }]}>{t('trophy.title')}</Text>
+              <Text style={[styles.text, { color: colors.muted }]}>
+                {t('trophy.summary', { learned: cardsCount(learnedCount), total: cards.length })}
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -701,6 +746,10 @@ export default function StudyScreen() {
             </Animated.View>
           </View>
         </View>
+      )}
+
+      {round > 0 && (
+        <Animated.View pointerEvents="none" style={[styles.roundFlash, { opacity: roundFlash }]} />
       )}
 
       <Toast ref={toastRef} />
@@ -798,5 +847,16 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  /* Вспышка на весь экран в начале нового круга. */
+  roundFlash: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#000',
+    zIndex: 40,
+    elevation: 40,
   },
 });
