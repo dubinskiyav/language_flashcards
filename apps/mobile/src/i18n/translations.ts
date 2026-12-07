@@ -74,7 +74,7 @@ const ru = {
   'study.learned': 'Изучено',
   'study.unlearnedAria': 'Не изучено, отметить карточку как невыученную',
   'study.learnedAria': 'Изучено, отметить карточку как выученную',
-  'study.reset': 'Очистить прогресс',
+  'study.reset': 'Начать заново',
   'study.refreshFromServer': 'Перечитать с сервера',
   'study.imageAlt': 'Изображение карточки',
 
@@ -231,7 +231,7 @@ const en: Record<TranslationKey, string> = {
   'study.learned': 'Learned',
   'study.unlearnedAria': 'Not learned, mark the card as not learned',
   'study.learnedAria': 'Learned, mark the card as learned',
-  'study.reset': 'Reset progress',
+  'study.reset': 'Start over',
   'study.refreshFromServer': 'Reload from server',
   'study.imageAlt': 'Card image',
 

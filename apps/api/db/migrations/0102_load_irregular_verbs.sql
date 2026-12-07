@@ -6,7 +6,7 @@
 -- Раскладка по модели карточек (card): исходная сторона (card_term_source) —
 -- перевод на русском, сторона перевода (card_term_target) — три английские
 -- формы через тире: «Simple — Past Simple — Past Participle».
--- Модуль привязывается к демо-студенту dubinskiyav (см. 0101_load_data.sql).
+-- Модуль привязывается к служебному студенту system (см. 0101_load_data.sql).
 --
 -- Идемпотентно: модуль ищется по (автор, название), карточки — с ON CONFLICT
 -- DO NOTHING, поэтому повторное применение ничего не дублирует.
@@ -14,7 +14,7 @@
 -- migrate:up
 SET search_path = main, public;
 
--- Модуль создаётся, только если демо-студент уже существует.
+-- Модуль создаётся, только если служебный студент system уже существует.
 INSERT INTO module (
     module_id,
     module_student_id,
@@ -33,7 +33,7 @@ SELECT
     'ru',
     'en'
   FROM student s
- WHERE s.student_login = 'dubinskiyav'
+ WHERE s.student_login = 'system'
 ON CONFLICT (module_student_id, module_title) DO NOTHING;
 
 -- Карточки привязываются к модулю по известному module_id (см. INSERT выше).

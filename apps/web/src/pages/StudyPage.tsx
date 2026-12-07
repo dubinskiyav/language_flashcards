@@ -66,12 +66,6 @@ async function waitForProgressSaves(moduleId: string): Promise<void> {
 }
 
 /**
- * Сколько держится подсветка счётчиков в начале нового круга, мс. Чуть больше
- * длительности `study-counters-flash` из `global.css`.
- */
-const ROUND_FLASH_DURATION = 2100;
-
-/**
  * Сколько карточек вперёд подгружаем изображения. Байты идут отдельным
  * запросом, и без предзагрузки картинка появлялась бы уже после переворота.
  */
@@ -345,7 +339,6 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const [error, setError] = useState<string | null>(null);
   /** Номер круга: растёт, когда отложенные карточки возвращаются в «Осталось». */
   const [round, setRound] = useState(0);
-  const [roundFlash, setRoundFlash] = useState(false);
 
   const stateRef = useRef(state);
   const pendingRef = useRef<PendingAction>(null);
@@ -414,20 +407,6 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       });
     }
   }, [queryClient, module.isOwner, state.queue, state.index]);
-
-  // Круг заканчивается обнулением «Не изучено» и ростом «Осталось» — без
-  // подсветки это проходит незаметно, поэтому счётчики вспыхивают на 2 секунды.
-  useEffect(() => {
-    if (round === 0) {
-      return;
-    }
-
-    setRoundFlash(true);
-
-    const timer = window.setTimeout(() => setRoundFlash(false), ROUND_FLASH_DURATION);
-
-    return () => window.clearTimeout(timer);
-  }, [round]);
 
   function flip(): void {
     // Озвучка относится к видимой стороне: после переворота она уже не нужна.
@@ -632,11 +611,16 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
 
   return (
     <>
+      {/* Начало нового круга: весь экран коротко вспыхивает чёрным. Ключ по
+          номеру круга перезапускает анимацию при каждом новом круге. */}
+      {round > 0 && state.phase === 'study' && (
+        <div key={round} className="study-round-blackout" aria-hidden="true" />
+      )}
+
       <StudyCounters
         unlearned={unlearnedCount}
         remaining={remainingCount}
         learned={learnedCount}
-        flash={roundFlash}
         busy={busy}
         onUnlearnedPress={studying ? () => answer('down') : undefined}
         onLearnedPress={studying ? () => answer('up') : undefined}
@@ -682,16 +666,20 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         </div>
       )}
 
-      <div className="study-controls">
-        <button
-          type="button"
-          className="button button-secondary study-reset-button"
-          onClick={() => void handleReset()}
-          disabled={busy}
-        >
-          {pending === 'reset' ? t('study.resetting') : t('study.reset')}
-        </button>
-      </div>
+      {/* На экране финала кнопок нет: после салюта экран сам уходит к списку
+          модулей, поэтому «Начать заново» показываем только во время учёбы. */}
+      {state.phase === 'study' && (
+        <div className="study-controls">
+          <button
+            type="button"
+            className="button button-secondary study-reset-button"
+            onClick={() => void handleReset()}
+            disabled={busy}
+          >
+            {pending === 'reset' ? t('study.resetting') : t('study.reset')}
+          </button>
+        </div>
+      )}
     </>
   );
 }

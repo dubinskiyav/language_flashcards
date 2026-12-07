@@ -1,7 +1,9 @@
 -- 0101_load_data.sql
--- Тестовые данные для локальной проверки: студент dubinskiyav / masterkey,
--- три модуля с карточками. Модули видны только автору (флаг публичности
--- в API пока не используется), поэтому в общий список они не попадают.
+-- Тестовые данные для локальной проверки: студенты dubinskiyav / masterkey
+-- (личные модули) и служебный system / masterkey (владелец общих модулей
+-- Irregular/Popular verbs — см. 0102/0103), три модуля с карточками.
+-- Модули видны только автору (флаг публичности в API пока не используется),
+-- поэтому в общий список они не попадают.
 --
 -- Идемпотентно: студент ищется по логину, модули и карточки — с ON CONFLICT
 -- DO NOTHING, поэтому повторное применение ничего не дублирует.
@@ -28,6 +30,27 @@ VALUES (
     now(),
     '$argon2id$v=19$m=19456,t=2,p=1$L2Wn1DYTqF0pj7eXCuHe6w$dmJo1Y0LbH86sZ6Bt+u35If6AO96WSWf76KI3eX+2vA',
     'Дубинский'
+)
+ON CONFLICT (student_login) DO NOTHING;
+
+-- Служебный аккаунт system / masterkey — владелец общих модулей
+-- (Irregular verbs, Popular verbs). Email — из конфигурации деплоя
+-- (ACME_EMAIL в .env). Аккаунт сразу считается подтверждённым.
+INSERT INTO student (
+    student_id,
+    student_login,
+    student_email,
+    student_email_verified_at,
+    student_password_hash,
+    student_nickname
+)
+VALUES (
+    'a1111111-1111-4111-8111-000000000002',
+    'system',
+    'admin@adubinskiy.ru',
+    now(),
+    '$argon2id$v=19$m=19456,t=2,p=1$L2Wn1DYTqF0pj7eXCuHe6w$dmJo1Y0LbH86sZ6Bt+u35If6AO96WSWf76KI3eX+2vA',
+    'system'
 )
 ON CONFLICT (student_login) DO NOTHING;
 
@@ -90,3 +113,6 @@ DELETE FROM module
 
 -- Студент удаляется, только если его создал этот seed.
 DELETE FROM student WHERE student_id = 'a1111111-1111-4111-8111-000000000001';
+
+-- Служебный аккаунт system (удаляется последним: сначала модули, затем студент).
+DELETE FROM student WHERE student_id = 'a1111111-1111-4111-8111-000000000002';

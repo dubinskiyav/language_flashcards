@@ -7,8 +7,6 @@ interface StudyCountersProps {
   remaining: number;
   /** Сколько карточек изучено. */
   learned: number;
-  /** Подсветка начала нового круга: отложенные карточки вернулись в «Осталось». */
-  flash?: boolean;
   /** Идёт сохранение предыдущего ответа — кнопки-счётчики временно неактивны. */
   busy?: boolean;
   /** Нажатие на «Не изучено»: то же, что свайп вниз. */
@@ -58,7 +56,6 @@ export function StudyCounters({
   unlearned,
   remaining,
   learned,
-  flash = false,
   busy = false,
   onUnlearnedPress,
   onLearnedPress,
@@ -66,7 +63,7 @@ export function StudyCounters({
   const { t } = useI18n();
 
   return (
-    <div className={`study-counters${flash ? ' is-round-flash' : ''}`}>
+    <div className="study-counters">
       <Counter
         value={unlearned}
         label={t('study.unlearned')}

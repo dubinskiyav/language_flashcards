@@ -1016,59 +1016,40 @@ button.study-counter-learned:hover:not(:disabled) {
   color: #2e7d32;
 }
 
-/* Начало нового круга: «Не изучено» обнулилось, «Осталось» выросло — строка
-   счётчиков подсвечивается на две секунды, иначе подмена проходит незаметно. */
-.study-counters.is-round-flash {
-  border-radius: 12px;
-  animation: study-counters-flash 2000ms ease-out;
+/* Начало нового круга: «Не изучено» обнулилось, «Осталось» выросло, очередь
+   подменилась. Чтобы это не прошло незаметно, весь экран коротко вспыхивает
+   чёрным (панель счётчиков больше не подсвечивается). */
+.study-round-blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  animation: study-round-blackout 700ms ease-out;
 }
 
-.study-counters.is-round-flash .study-counter-value {
-  animation: study-counter-bump 600ms ease-out;
-}
-
-@keyframes study-counters-flash {
+@keyframes study-round-blackout {
   0% {
-    background: rgb(47 111 235 / 14%);
-    box-shadow: 0 0 0 8px rgb(47 111 235 / 12%);
+    opacity: 0;
   }
 
-  /* Держим подсветку почти две трети времени и только потом гасим — так её
-     успеваешь заметить, а не «мигание на один кадр». */
-  70% {
-    background: rgb(47 111 235 / 12%);
-    box-shadow: 0 0 0 8px rgb(47 111 235 / 10%);
+  30% {
+    opacity: 0.85;
   }
 
   100% {
-    background: rgb(47 111 235 / 0%);
-    box-shadow: 0 0 0 12px rgb(47 111 235 / 0%);
-  }
-}
-
-@keyframes study-counter-bump {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-
-  35% {
-    transform: scale(1.22);
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Без движения остаётся подсветка: сигнал «круг начался» сохраняется. */
-  .study-counters.is-round-flash {
+  /* Вспышку не показываем, но кнопки-счётчики не подпрыгивают — остаётся рамка. */
+  .study-round-blackout {
     animation: none;
-    background: rgb(47 111 235 / 12%);
+    opacity: 0;
   }
 
-  .study-counters.is-round-flash .study-counter-value {
-    animation: none;
-  }
-
-  /* Кнопки-счётчики не подпрыгивают, но остаются с рамкой и тенью. */
   button.study-counter {
     transition: none;
   }
