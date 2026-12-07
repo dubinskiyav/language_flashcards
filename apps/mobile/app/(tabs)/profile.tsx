@@ -6,11 +6,13 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
 import { Avatar } from '@/src/components/Avatar';
+import { useI18n } from '@/src/i18n/I18nContext';
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { status, student, signOut } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -42,17 +44,15 @@ export default function ProfileScreen() {
 
       {student === null ? (
         <>
-          <Text style={[styles.title, { color: colors.text }]}>Вы не вошли</Text>
-          <Text style={[styles.muted, { color: colors.muted }]}>
-            Вход нужен, чтобы загружать модули с сервера.
-          </Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t('auth.guestTitle')}</Text>
+          <Text style={[styles.muted, { color: colors.muted }]}>{t('profile.guestText')}</Text>
           <Pressable
             onPress={() => router.push('/login')}
             style={({ pressed }) => [
               styles.button,
               { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
             ]}>
-            <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+            <Text style={[styles.buttonText, { color: colors.background }]}>{t('nav.login')}</Text>
           </Pressable>
         </>
       ) : (
@@ -60,11 +60,13 @@ export default function ProfileScreen() {
           <Text style={[styles.title, { color: colors.text }]}>
             {student.nickname ?? student.login}
           </Text>
-          <Text style={[styles.muted, { color: colors.muted }]}>Логин: {student.login}</Text>
+          <Text style={[styles.muted, { color: colors.muted }]}>
+            {t('profile.loginLabel', { login: student.login })}
+          </Text>
           <Text style={[styles.muted, { color: colors.muted }]}>{student.email}</Text>
           {student.emailVerifiedAt === null && (
             <Text style={[styles.muted, { color: colors.muted }]}>
-              Email не подтверждён — подтвердите его в веб-версии (профиль).
+              {t('profile.emailNotVerifiedMobile')}
             </Text>
           )}
 
@@ -81,7 +83,7 @@ export default function ProfileScreen() {
             {isSigningOut ? (
               <ActivityIndicator color={colors.text} />
             ) : (
-              <Text style={[styles.buttonText, { color: colors.text }]}>Выйти</Text>
+              <Text style={[styles.buttonText, { color: colors.text }]}>{t('nav.logout')}</Text>
             )}
           </Pressable>
         </>

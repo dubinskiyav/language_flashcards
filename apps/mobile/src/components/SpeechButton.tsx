@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useI18n } from '@/src/i18n/I18nContext';
 import { getSpeechSnapshot, subscribeSpeech, toggleSpeech } from '@/src/speech/speech';
 
 interface SpeechButtonProps {
@@ -27,6 +28,7 @@ const ICON_FAILED = { ios: 'speaker.slash', android: 'volume_off', web: 'volume_
  */
 export function SpeechButton({ speechKey, text, languageCode }: SpeechButtonProps) {
   const colors = Colors[useColorScheme()];
+  const { t } = useI18n();
   const speech = useSyncExternalStore(subscribeSpeech, getSpeechSnapshot, getSpeechSnapshot);
 
   if (text.trim() === '') {
@@ -35,7 +37,7 @@ export function SpeechButton({ speechKey, text, languageCode }: SpeechButtonProp
 
   const speaking = speech.activeKey === speechKey;
   const failed = speech.errorKey === speechKey;
-  const label = failed ? 'Не удалось озвучить' : speaking ? 'Остановить озвучку' : 'Прослушать';
+  const label = failed ? t('speech.error') : speaking ? t('speech.stop') : t('speech.listen');
   const tint = failed ? colors.danger : speaking ? colors.tint : colors.muted;
 
   return (

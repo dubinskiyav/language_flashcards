@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { cardsCountLabel } from '@/src/utils/plural';
+import { useI18n } from '@/src/i18n/I18nContext';
 
 const CONFETTI_COLORS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#ff2d55', '#5e5ce6'];
 const CONFETTI_COUNT = 26;
@@ -44,6 +44,7 @@ interface TrophyViewProps {
 export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
+  const { t, cardsCount } = useI18n();
 
   const pieces = useMemo(createConfetti, []);
   const progress = useRef(pieces.map(() => new Animated.Value(0))).current;
@@ -120,9 +121,9 @@ export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps
         🏆
       </Animated.Text>
 
-      <Text style={[styles.title, { color: colors.text }]}>Модуль пройден!</Text>
+      <Text style={[styles.title, { color: colors.text }]}>{t('trophy.title')}</Text>
       <Text style={[styles.subtitle, { color: colors.muted }]}>
-        Изучено {cardsCountLabel(learned)} из {total}.
+        {t('trophy.summary', { learned: cardsCount(learned), total })}
       </Text>
 
       <View style={styles.actions}>
@@ -132,7 +133,9 @@ export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps
             styles.button,
             { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
           ]}>
-          <Text style={[styles.buttonText, { color: colors.background }]}>К списку модулей</Text>
+          <Text style={[styles.buttonText, { color: colors.background }]}>
+            {t('trophy.toModules')}
+          </Text>
         </Pressable>
 
         {/* Повтор — это очистка прогресса модуля и новый круг: на экране финала
@@ -144,7 +147,7 @@ export function TrophyView({ learned, total, onDone, onRepeat }: TrophyViewProps
             styles.buttonSecondary,
             { borderColor: colors.tint, opacity: pressed ? 0.8 : 1 },
           ]}>
-          <Text style={[styles.buttonText, { color: colors.tint }]}>Повторить</Text>
+          <Text style={[styles.buttonText, { color: colors.tint }]}>{t('trophy.repeat')}</Text>
         </Pressable>
       </View>
     </View>

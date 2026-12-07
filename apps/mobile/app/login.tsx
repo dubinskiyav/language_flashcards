@@ -15,6 +15,7 @@ import {
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
+import { useI18n } from '@/src/i18n/I18nContext';
 import { describeError } from '@/src/utils/errors';
 
 export default function LoginScreen() {
@@ -22,6 +23,7 @@ export default function LoginScreen() {
   const colors = Colors[colorScheme];
   const router = useRouter();
   const { status, signIn } = useAuth();
+  const { t } = useI18n();
 
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -50,7 +52,7 @@ export default function LoginScreen() {
       await signIn({ login: login.trim(), password });
       close();
     } catch (caught) {
-      setError(describeError(caught, 'Не удалось войти'));
+      setError(describeError(caught, t('login.error')));
     } finally {
       setPending(false);
     }
@@ -66,12 +68,12 @@ export default function LoginScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>Вход</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('login.title')}</Text>
 
         <TextInput
           value={login}
           onChangeText={setLogin}
-          placeholder="Логин или email"
+          placeholder={t('login.login')}
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -85,7 +87,7 @@ export default function LoginScreen() {
           <TextInput
             value={password}
             onChangeText={setPassword}
-            placeholder="Пароль"
+            placeholder={t('login.password')}
             placeholderTextColor={colors.muted}
             secureTextEntry={!showPassword}
             autoCapitalize="none"
@@ -100,7 +102,7 @@ export default function LoginScreen() {
             onPress={() => setShowPassword((shown) => !shown)}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+            accessibilityLabel={showPassword ? t('password.hide') : t('password.show')}
             style={styles.passwordToggle}>
             <SymbolView
               name={{
@@ -130,13 +132,13 @@ export default function LoginScreen() {
           {pending ? (
             <ActivityIndicator color={colors.background} />
           ) : (
-            <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+            <Text style={[styles.buttonText, { color: colors.background }]}>{t('login.submit')}</Text>
           )}
         </Pressable>
 
         <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
           <Text style={[styles.cancelText, { color: colors.muted }]}>
-            {status === 'authenticated' ? 'Закрыть' : 'Отмена'}
+            {status === 'authenticated' ? t('common.close') : t('common.cancel')}
           </Text>
         </Pressable>
       </View>

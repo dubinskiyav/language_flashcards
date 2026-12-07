@@ -14,6 +14,10 @@ import { listAllCardFileIds } from '@/src/db/cards.repo';
 import { deleteAllLocalData } from '@/src/db/maintenance.repo';
 import { deleteAllCardImages, prefetchCardImages } from '@/src/files/card-images';
 import type { CardImagesDownloadResult } from '@/src/files/card-images';
+import { useI18n } from '@/src/i18n/I18nContext';
+import type { I18nContextValue } from '@/src/i18n/I18nContext';
+import { UI_LOCALES } from '@/src/i18n/translations';
+import type { UiLocale } from '@/src/i18n/translations';
 import { downloadAllModulesAndCards } from '@/src/sync/full.sync';
 import { confirmAction } from '@/src/utils/confirm';
 import { describeError } from '@/src/utils/errors';
@@ -31,16 +35,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Сообщение после закачки картинок: сколько доехало и сколько нет. */
-function describeImagesDownload(result: CardImagesDownloadResult): string {
+function describeImagesDownload(
+  result: CardImagesDownloadResult,
+  t: I18nContextValue['t'],
+): string {
   if (result.failed > 0) {
-    return `Не удалось скачать изображений: ${result.failed}`;
+    return t('settings.imagesFailed', { count: result.failed });
   }
 
   if (result.downloaded === 0) {
-    return 'Изображения уже скачаны';
+    return t('settings.imagesUpToDate');
   }
 
-  return `Изображения скачаны: ${result.downloaded}`;
+  return t('settings.imagesDownloaded', { count: result.downloaded });
 }
 
 /**
@@ -51,6 +58,7 @@ function describeImagesDownload(result: CardImagesDownloadResult): string {
 export default function SettingsScreen() {
   const colors = Colors[useColorScheme()];
   const { status } = useAuth();
+  const { t, locale, setLocale } = useI18n();
   const router = useRouter();
 
   /** Картинки качаются и удаляются вместе с данными, только если отмечено. */
@@ -88,11 +96,11 @@ export default function SettingsScreen() {
       const outcome = await downloadAllModulesAndCards({ onProgress: setDownloadFilled });
 
       if (!outcome.ok) {
-        toastRef.current?.show(describeError(outcome.error, 'Не удалось скачать данные'));
+        toastRef.current?.show(describeError(outcome.error, t('settings.downloadError')));
         return;
       }
 
-      toastRef.current?.show('Модули и карточки скачаны');
+      toastRef.current?.show(t('settings.downloaded'));
 
       if (!withImages) {
         return;
@@ -104,9 +112,9 @@ export default function SettingsScreen() {
         onProgress: setImagesFilled,
       });
 
-      toastRef.current?.show(describeImagesDownload(result));
+      toastRef.current?.show(describeImagesDownload(result, t));
     } catch (error) {
-      toastRef.current?.show(describeError(error, 'Не удалось скачать данные'));
+      toastRef.current?.show(describeError(error, t('settings.downloadError')));
     } finally {
       setIsDownloadingImages(false);
       setIsDownloading(false);
@@ -124,7 +132,7 @@ export default function SettingsScreen() {
     try {
       await deleteAllLocalData();
     } catch (error) {
-      toastRef.current?.show(describeError(error, 'Не удалось удалить данные'));
+      toastRef.current?.show(describeError(error, t('settings.deleteError')));
       setIsDeleting(false);
       return;
     }
@@ -136,9 +144,9 @@ export default function SettingsScreen() {
         deleteAllCardImages();
       }
 
-      toastRef.current?.show(withImages ? 'Данные и изображения удалены' : 'Данные удалены');
+      toastRef.current?.show(t(withImages ? 'settings.deletedAll' : 'settings.deleted'));
     } catch {
-      toastRef.current?.show('Данные удалены, изображения удалить не удалось');
+      toastRef.current?.show(t('settings.deletedImagesFailed'));
     } finally {
       setIsDeleting(false);
     }
@@ -151,11 +159,11 @@ export default function SettingsScreen() {
     }
 
     confirmAction({
-      title: 'Скачать данные?',
+      title: t('settings.downloadConfirmTitle'),
       message: withImages
-        ? 'На устройство будут скачаны все модули, карточки и изображения карточек.'
-        : 'На устройство будут скачаны все модули и карточки.',
-      confirmText: 'Скачать',
+        ? t('settings.downloadConfirmWithImages')
+        : t('settings.downloadConfirmWithoutImages'),
+      confirmText: t('settings.downloadConfirmYes'),
       onConfirm: () => void handleDownload(),
     });
   };
@@ -167,11 +175,11 @@ export default function SettingsScreen() {
     }
 
     confirmAction({
-      title: 'Удалить данные?',
+      title: t('settings.deleteConfirmTitle'),
       message: withImages
-        ? 'Модули, карточки, прогресс изучения и скачанные изображения будут удалены с этого устройства.'
-        : 'Модули, карточки и прогресс изучения будут удалены с этого устройства.',
-      confirmText: 'Удалить',
+        ? t('settings.deleteConfirmWithImages')
+        : t('settings.deleteConfirmWithoutImages'),
+      confirmText: t('common.delete'),
       destructive: true,
       onConfirm: () => void handleDelete(),
     });
@@ -180,11 +188,44 @@ export default function SettingsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <Section title="Данные на устройстве">
+        <Section title={t('settings.languageSection')}>
+          <Text style={[styles.hint, { color: colors.muted }]}>{t('settings.languageHint')}</Text>
+
+          {UI_LOCALES.map((option: { code: UiLocale; label: string }) => {
+            const selected = option.code === locale;
+
+            return (
+              <Pressable
+                key={option.code}
+                onPress={() => setLocale(option.code)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [styles.checkboxRow, { opacity: pressed ? 0.6 : 1 }]}>
+                <View
+                  style={[
+                    styles.checkbox,
+                    {
+                      borderColor: selected ? colors.tint : colors.muted,
+                      backgroundColor: selected ? colors.tint : 'transparent',
+                    },
+                  ]}>
+                  {selected && (
+                    <SymbolView
+                      name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                      tintColor={colors.background}
+                      size={14}
+                    />
+                  )}
+                </View>
+                <Text style={[styles.checkboxLabel, { color: colors.text }]}>{option.label}</Text>
+              </Pressable>
+            );
+          })}
+        </Section>
+
+        <Section title={t('settings.dataSection')}>
           <Text style={[styles.text, { color: colors.text }]}>
-            {isGuest
-              ? 'Войдите, чтобы скачивать модули и карточки с сервера.'
-              : 'Скачайте все модули и карточки, чтобы учиться без интернета.'}
+            {isGuest ? t('settings.guestText') : t('settings.downloadHint')}
           </Text>
 
           {isGuest ? (
@@ -194,7 +235,7 @@ export default function SettingsScreen() {
                 styles.action,
                 { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
               ]}>
-              <Text style={[styles.actionText, { color: colors.background }]}>Войти</Text>
+              <Text style={[styles.actionText, { color: colors.background }]}>{t('nav.login')}</Text>
             </Pressable>
           ) : (
             <Pressable
@@ -212,13 +253,13 @@ export default function SettingsScreen() {
                   <ActivityIndicator color={colors.background} />
                   <Text style={[styles.actionText, { color: colors.background }]}>
                     {isDownloadingImages
-                      ? 'Скачиваем изображения…'
-                      : 'Скачиваем модули и карточки…'}
+                      ? t('settings.downloadingImages')
+                      : t('settings.downloadingData')}
                   </Text>
                 </View>
               ) : (
                 <Text style={[styles.actionText, { color: colors.background }]}>
-                  Скачать все модули и карточки
+                  {t('settings.downloadButton')}
                 </Text>
               )}
             </Pressable>
@@ -227,7 +268,7 @@ export default function SettingsScreen() {
           {isDownloading && (
             <StepsProgress
               filled={isDownloadingImages ? imagesFilled : downloadFilled}
-              label={isDownloadingImages ? 'Изображения карточек' : 'Модули и карточки'}
+              label={isDownloadingImages ? t('settings.imagesLabel') : t('settings.dataLabel')}
             />
           )}
 
@@ -252,19 +293,16 @@ export default function SettingsScreen() {
                 />
               )}
             </View>
-            <Text style={[styles.checkboxLabel, { color: colors.text }]}>С изображениями</Text>
+            <Text style={[styles.checkboxLabel, { color: colors.text }]}>
+              {t('settings.withImages')}
+            </Text>
           </Pressable>
 
-          <Text style={[styles.hint, { color: colors.muted }]}>
-            Изображения карточек скачиваются после карточек и хранятся на устройстве.
-          </Text>
+          <Text style={[styles.hint, { color: colors.muted }]}>{t('settings.withImagesHint')}</Text>
         </Section>
 
-        <Section title="Удаление данных">
-          <Text style={[styles.text, { color: colors.text }]}>
-            Удаляет модули, карточки и прогресс изучения из памяти приложения. После этого данные
-            можно скачать заново.
-          </Text>
+        <Section title={t('settings.deleteSection')}>
+          <Text style={[styles.text, { color: colors.text }]}>{t('settings.deleteText')}</Text>
 
           <Pressable
             onPress={askDelete}
@@ -281,14 +319,14 @@ export default function SettingsScreen() {
             {isDeleting ? (
               <ActivityIndicator color={colors.danger} />
             ) : (
-              <Text style={[styles.actionText, { color: colors.danger }]}>Удалить данные</Text>
+              <Text style={[styles.actionText, { color: colors.danger }]}>
+                {t('settings.deleteButton')}
+              </Text>
             )}
           </Pressable>
 
           <Text style={[styles.hint, { color: colors.muted }]}>
-            {withImages
-              ? 'Скачанные изображения тоже будут удалены.'
-              : 'Скачанные изображения останутся на устройстве.'}
+            {withImages ? t('settings.deleteHintWithImages') : t('settings.deleteHintKeepImages')}
           </Text>
         </Section>
       </ScrollView>

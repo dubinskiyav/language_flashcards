@@ -5,12 +5,14 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
 import { Avatar } from '@/src/components/Avatar';
+import { useI18n } from '@/src/i18n/I18nContext';
 import { StudyTabBar } from '@/src/study/StudyTabBar';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { student } = useAuth();
+  const { t } = useI18n();
   const avatarLabel = student === null ? null : (student.nickname ?? student.login);
 
   return (
@@ -29,7 +31,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Модули',
+          title: t('nav.modules'),
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'rectangle.stack', android: 'style', web: 'style' }}
@@ -42,7 +44,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="help"
         options={{
-          title: 'Помощь',
+          title: t('nav.help'),
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'questionmark.circle', android: 'help', web: 'help' }}
@@ -55,7 +57,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Настройки',
+          title: t('nav.settings'),
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
@@ -68,7 +70,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Профиль',
+          title: t('profile.title'),
           tabBarIcon: ({ color }) => <Avatar label={avatarLabel} tintColor={color} />,
         }}
       />
@@ -77,7 +79,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="study/[moduleId]"
         options={{
-          title: 'Изучение',
+          title: t('study.title'),
           headerShown: false,
           tabBarItemStyle: { display: 'none' },
         }}

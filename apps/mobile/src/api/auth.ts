@@ -4,7 +4,7 @@ import {
   setAccessToken,
   storeRefreshToken,
 } from './http';
-import type { AuthResponse, LoginRequest, Student } from './types';
+import type { AuthResponse, LoginRequest, Student, UpdateStudentRequest } from './types';
 
 /** Сохраняет пару токенов: access — в память, refresh — в SecureStore. */
 export async function applyAuth(response: AuthResponse): Promise<void> {
@@ -32,6 +32,14 @@ export async function login(input: LoginRequest): Promise<AuthResponse> {
 
 export function fetchMe(): Promise<Student> {
   return apiRequest<Student>('/students/me');
+}
+
+/** Частичное обновление профиля: `nickname: null` очищает ник (см. PATCH /students/me). */
+export function updateProfile(input: UpdateStudentRequest): Promise<Student> {
+  return apiRequest<Student>('/students/me', {
+    method: 'PATCH',
+    body: input,
+  });
 }
 
 /**

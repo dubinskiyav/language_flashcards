@@ -1,18 +1,19 @@
-/** Короткие названия месяцев в родительном падеже: «23 дек». */
-const MONTHS_SHORT = [
-  'янв',
-  'фев',
-  'мар',
-  'апр',
-  'мая',
-  'июн',
-  'июл',
-  'авг',
-  'сен',
-  'окт',
-  'ноя',
-  'дек',
-] as const;
+import type { UiLocale } from '@/src/i18n/translations';
+
+/**
+ * Короткие названия месяцев. Для `ru` — 3-буквенные формы в родительном
+ * падеже, как в вебе («23 дек»); для `en` — обычные сокращения («23 Dec»).
+ */
+const MONTHS_SHORT: Record<UiLocale, readonly string[]> = {
+  ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
+/** Относительные подписи для «вчера» и «позавчера». */
+const RELATIVE: Record<UiLocale, { yesterday: string; dayBefore: string }> = {
+  ru: { yesterday: 'вчера', dayBefore: 'позавчера' },
+  en: { yesterday: 'yesterday', dayBefore: 'day before yesterday' },
+};
 
 /** Начало суток (локальное) — для сравнения по календарным дням. */
 function startOfDay(date: Date): Date {
@@ -24,12 +25,12 @@ function startOfDay(date: Date): Date {
  * хранится в UTC):
  *
  * - сегодня       → «11:21»
- * - вчера         → «вчера 11:21»
- * - позавчера     → «позавчера 11:21»
+ * - вчера         → «вчера 11:21» / «yesterday 11:21»
+ * - позавчера     → «позавчера 11:21» / «day before yesterday 11:21»
  * - иначе, тот же год, что и сейчас → «23 дек 11:21»
  * - иначе, другой год               → «23 дек 2026 11:21»
  */
-export function formatCompactDateTime(iso: string): string {
+export function formatCompactDateTime(iso: string, locale: UiLocale): string {
   const date = new Date(iso);
 
   if (Number.isNaN(date.getTime())) {
@@ -49,15 +50,15 @@ export function formatCompactDateTime(iso: string): string {
   }
 
   if (dayDiff === 1) {
-    return `вчера ${time}`;
+    return `${RELATIVE[locale].yesterday} ${time}`;
   }
 
   if (dayDiff === 2) {
-    return `позавчера ${time}`;
+    return `${RELATIVE[locale].dayBefore} ${time}`;
   }
 
   const day = String(date.getDate());
-  const month = MONTHS_SHORT[date.getMonth()];
+  const month = MONTHS_SHORT[locale][date.getMonth()];
   const year = date.getFullYear();
 
   if (year === new Date().getFullYear()) {

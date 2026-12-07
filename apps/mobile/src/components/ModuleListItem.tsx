@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import type { Module } from '@/src/api/types';
-import { formatCompactDateTime } from '@/src/utils/datetime';
-import { cardsCountLabel } from '@/src/utils/plural';
+import { useI18n } from '@/src/i18n/I18nContext';
 
 /** Строка списка модулей: название, описание, число карточек и дата прогресса. */
 export function ModuleListItem({ module }: { module: Module }) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const router = useRouter();
+  const { cardsCount, formatCompactDateTime } = useI18n();
 
   // Полностью выучен — все карточки отмечены; иначе любой ответ по модулю
   // считается начатым модулем (простого открытия изучения недостаточно).
@@ -40,7 +40,7 @@ export function ModuleListItem({ module }: { module: Module }) {
 
         <View style={styles.meta}>
           <Text style={[styles.metaText, { color: colors.muted }]}>
-            {cardsCountLabel(module.cardCount)}
+            {cardsCount(module.cardCount)}
           </Text>
 
           {module.progressUpdatedAt !== null && (

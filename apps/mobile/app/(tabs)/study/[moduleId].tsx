@@ -32,6 +32,7 @@ import {
 import { waitForWrites } from '@/src/db/write-queue';
 import { useLocalDataRevision } from '@/src/db/revision';
 import { prefetchCardImages } from '@/src/files/card-images';
+import { useI18n } from '@/src/i18n/I18nContext';
 import { FlashCard } from '@/src/study/FlashCard';
 import type { FlashCardHandle } from '@/src/study/FlashCard';
 import { onStudyCardsRefreshRequested, onStudyProgressResetRequested } from '@/src/study/studyEvents';
@@ -62,6 +63,7 @@ export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
   const { status } = useAuth();
+  const { t } = useI18n();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const insets = useSafeAreaInsets();
@@ -174,7 +176,7 @@ export default function StudyScreen() {
    */
   const loadModule = useCallback(async () => {
     if (moduleId === undefined) {
-      setError('Модуль не найден');
+      setError(t('study.moduleNotFound'));
       setPhase('error');
       return;
     }
@@ -195,19 +197,19 @@ export default function StudyScreen() {
     try {
       outcome = await ensureCardsLoaded(moduleId);
     } catch (loadError) {
-      setError(describeError(loadError, 'Не удалось загрузить карточки'));
+      setError(describeError(loadError, t('study.loadCardsError')));
       setPhase('error');
       return;
     }
 
     if (!outcome.ok) {
-      setError(describeError(outcome.error, 'Не удалось загрузить карточки'));
+      setError(describeError(outcome.error, t('study.loadCardsError')));
       setPhase('error');
       return;
     }
 
     await showCards(moduleId, outcome.cards);
-  }, [moduleId, showCards]);
+  }, [moduleId, showCards, t]);
 
   /** Запускает открытие модуля; одновременно идёт только одна такая загрузка. */
   const load = useCallback(async () => {
@@ -340,11 +342,11 @@ export default function StudyScreen() {
       // иначе экран считает карточку выученной, а в SQLite этого нет.
       void saveCardAnswer(moduleId, card.id, answer, nextCard?.id ?? null, startsNewRound).catch(
         (saveError: unknown) => {
-          Alert.alert('Ошибка', describeError(saveError, 'Не удалось сохранить ответ'));
+          Alert.alert(t('common.error'), describeError(saveError, t('study.saveAnswerError')));
         },
       );
     },
-    [cards, index, learnedIds, moduleId, queue, unlearnedIds],
+    [cards, index, learnedIds, moduleId, queue, t, unlearnedIds],
   );
 
   /** Ответ на карточку свайпом или нажатием на счётчик: без анимации улёта. */
@@ -442,12 +444,12 @@ export default function StudyScreen() {
         await resetModuleProgress(moduleId);
         await load();
       } catch {
-        Alert.alert('Ошибка', 'Не удалось очистить прогресс. Попробуйте ещё раз.');
+        Alert.alert(t('common.error'), t('study.resetErrorDetail'));
       }
     };
 
     void clear();
-  }, [load, moduleId]);
+  }, [load, moduleId, t]);
 
   useEffect(() => onStudyProgressResetRequested(resetProgress), [resetProgress]);
 
@@ -469,21 +471,21 @@ export default function StudyScreen() {
         const outcome = await refreshCardsFromServer(moduleId);
 
         if (!outcome.ok) {
-          Alert.alert('Ошибка', describeError(outcome.error, 'Не удалось перечитать карточки'));
+          Alert.alert(t('common.error'), describeError(outcome.error, t('study.refreshCardsError')));
           return;
         }
 
         await showCards(moduleId, outcome.cards);
-        toastRef.current?.show('Карточки пересчитаны с сервера');
+        toastRef.current?.show(t('study.cardsRefreshed'));
       } catch (error) {
-        Alert.alert('Ошибка', describeError(error, 'Не удалось перечитать карточки'));
+        Alert.alert(t('common.error'), describeError(error, t('study.refreshCardsError')));
       } finally {
         isRefreshingRef.current = false;
       }
     };
 
     void run();
-  }, [moduleId, showCards, status]);
+  }, [moduleId, showCards, status, t]);
 
   useEffect(() => onStudyCardsRefreshRequested(refreshCards), [refreshCards]);
 
@@ -538,7 +540,7 @@ export default function StudyScreen() {
   const cardFileId = card?.fileId ?? null;
   const hasImage = cardFileId !== null;
   const frontImage = hasImage ? (
-    <CardImage fileId={cardFileId} accessibilityLabel="Изображение карточки" radius={17} />
+    <CardImage fileId={cardFileId} accessibilityLabel={t('study.imageAlt')} radius={17} />
   ) : undefined;
   const lastStep = hasImage ? 2 : 1;
 
@@ -563,37 +565,37 @@ export default function StudyScreen() {
       <View
         style={[styles.header, { paddingTop: insets.top + 6, borderBottomColor: colors.border }]}>
         <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.text }]}>
-          {title ?? 'Изучение'}
+          {title ?? t('study.title')}
         </Text>
       </View>
 
       {phase === 'loading' && (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.tint} />
-          <Text style={[styles.text, { color: colors.muted }]}>Загружаем карточки…</Text>
+          <Text style={[styles.text, { color: colors.muted }]}>{t('study.loading')}</Text>
         </View>
       )}
 
       {phase === 'guest' && (
         <View style={styles.centered}>
-          <Text style={[styles.title, { color: colors.text }]}>Вы не вошли</Text>
-          <Text style={[styles.text, { color: colors.muted }]}>
-            Войдите, чтобы учить карточки.
-          </Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t('auth.guestTitle')}</Text>
+          <Text style={[styles.text, { color: colors.muted }]}>{t('study.guestText')}</Text>
           <Pressable
             onPress={() => router.push('/login')}
             style={({ pressed }) => [
               styles.button,
               { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
             ]}>
-            <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+            <Text style={[styles.buttonText, { color: colors.background }]}>
+              {t('nav.login')}
+            </Text>
           </Pressable>
         </View>
       )}
 
       {phase === 'error' && (
         <View style={styles.centered}>
-          <Text style={[styles.title, { color: colors.text }]}>Не удалось открыть модуль</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t('study.openError')}</Text>
           <Text style={[styles.text, { color: colors.muted }]}>{error}</Text>
           <Pressable
             onPress={() => void load()}
@@ -601,17 +603,17 @@ export default function StudyScreen() {
               styles.button,
               { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
             ]}>
-            <Text style={[styles.buttonText, { color: colors.background }]}>Повторить</Text>
+            <Text style={[styles.buttonText, { color: colors.background }]}>
+              {t('common.retry')}
+            </Text>
           </Pressable>
         </View>
       )}
 
       {phase === 'empty' && (
         <View style={styles.centered}>
-          <Text style={[styles.title, { color: colors.text }]}>В модуле пока нет карточек</Text>
-          <Text style={[styles.text, { color: colors.muted }]}>
-            На сервере у этого модуля карточек нет. Добавьте их на сайте — и они появятся здесь.
-          </Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t('study.emptyTitle')}</Text>
+          <Text style={[styles.text, { color: colors.muted }]}>{t('study.emptyText')}</Text>
           <Pressable
             onPress={() => void load()}
             style={({ pressed }) => [
@@ -619,7 +621,7 @@ export default function StudyScreen() {
               { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
             ]}>
             <Text style={[styles.buttonText, { color: colors.background }]}>
-              Скачать с сервера
+              {t('study.download')}
             </Text>
           </Pressable>
         </View>
@@ -686,7 +688,7 @@ export default function StudyScreen() {
               pointerEvents="none"
               style={[styles.badgeRow, styles.badgeRowTop, { opacity: learnedOpacity }]}>
               <View style={[styles.badge, styles.badgeLearned]}>
-                <Text style={styles.badgeText}>ВЫУЧЕНА</Text>
+                <Text style={styles.badgeText}>{t('study.badgeLearned')}</Text>
               </View>
             </Animated.View>
 
@@ -694,7 +696,7 @@ export default function StudyScreen() {
               pointerEvents="none"
               style={[styles.badgeRow, styles.badgeRowBottom, { opacity: unlearnedOpacity }]}>
               <View style={[styles.badge, styles.badgeUnlearned]}>
-                <Text style={styles.badgeText}>НЕ ВЫУЧЕНА</Text>
+                <Text style={styles.badgeText}>{t('study.badgeUnlearned')}</Text>
               </View>
             </Animated.View>
           </View>

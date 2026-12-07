@@ -17,6 +17,7 @@ import { useAuth } from '@/src/auth/AuthContext';
 import { ModuleListItem } from '@/src/components/ModuleListItem';
 import { listModules } from '@/src/db/modules.repo';
 import { useLocalDataRevision } from '@/src/db/revision';
+import { useI18n } from '@/src/i18n/I18nContext';
 import { syncModulesFromServer } from '@/src/sync/modules.sync';
 import { describeError } from '@/src/utils/errors';
 
@@ -24,6 +25,7 @@ export default function ModulesScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { status } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
 
   /** `null` — локальная база ещё не прочитана. */
@@ -36,23 +38,21 @@ export default function ModulesScreen() {
       setModules(await listModules());
     } catch {
       setModules([]);
-      setError('Не удалось прочитать локальную базу');
+      setError(t('modules.localReadError'));
     }
-  }, []);
+  }, [t]);
 
   const sync = useCallback(async () => {
     setIsSyncing(true);
 
     try {
       const outcome = await syncModulesFromServer();
-      setError(
-        outcome.ok ? null : describeError(outcome.error, 'Не удалось обновить список модулей'),
-      );
+      setError(outcome.ok ? null : describeError(outcome.error, t('modules.refreshError')));
       await loadFromCache();
     } finally {
       setIsSyncing(false);
     }
-  }, [loadFromCache]);
+  }, [loadFromCache, t]);
 
   // Сначала показываем локальные данные, даже если сети нет. Перечитываем их
   // и при каждом возвращении на экран: ответы на карточки меняют прогресс
@@ -113,7 +113,7 @@ export default function ModulesScreen() {
           <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
             <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
             <Pressable onPress={() => void sync()} hitSlop={8}>
-              <Text style={[styles.retryText, { color: colors.tint }]}>Повторить</Text>
+              <Text style={[styles.retryText, { color: colors.tint }]}>{t('common.retry')}</Text>
             </Pressable>
           </View>
         ) : undefined
@@ -124,12 +124,10 @@ export default function ModulesScreen() {
         ) : (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              {isGuest ? 'Вы не вошли' : 'Модулей пока нет'}
+              {isGuest ? t('auth.guestTitle') : t('modules.emptyTitle')}
             </Text>
             <Text style={[styles.emptyText, { color: colors.muted }]}>
-              {isGuest
-                ? 'Войдите, чтобы загрузить модули с сервера.'
-                : 'Потяните список вниз, чтобы обновить его с сервера.'}
+              {isGuest ? t('modules.guestText') : t('modules.pullToRefresh')}
             </Text>
             {isGuest && (
               <Pressable
@@ -138,7 +136,9 @@ export default function ModulesScreen() {
                   styles.button,
                   { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
                 ]}>
-                <Text style={[styles.buttonText, { color: colors.background }]}>Войти</Text>
+                <Text style={[styles.buttonText, { color: colors.background }]}>
+                  {t('nav.login')}
+                </Text>
               </Pressable>
             )}
           </View>

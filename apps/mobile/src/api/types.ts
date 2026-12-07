@@ -11,8 +11,23 @@ export interface Student {
   /** Момент подтверждения email; null — адрес ещё не подтверждён. */
   emailVerifiedAt: string | null;
   nickname: string | null;
+  /** Язык изучения по умолчанию (ISO 639-1). */
+  sourceLanguageCode: string;
+  /** Язык перевода по умолчанию (ISO 639-1). */
+  targetLanguageCode: string;
+  /** Язык интерфейса: ru или en. */
+  uiLocale: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Тело `PATCH /students/me`: отсутствие поля — не менять, `nickname: null` — очистить. */
+export interface UpdateStudentRequest {
+  email?: string;
+  nickname?: string | null;
+  sourceLanguageCode?: string;
+  targetLanguageCode?: string;
+  uiLocale?: string;
 }
 
 export interface AuthTokens {

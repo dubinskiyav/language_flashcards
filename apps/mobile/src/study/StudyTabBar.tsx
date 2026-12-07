@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useI18n } from '@/src/i18n/I18nContext';
 import { requestStudyCardsRefresh, requestStudyProgressReset } from '@/src/study/studyEvents';
 
 /** Кнопки действий показываем только на экране изучения модуля. */
@@ -17,6 +18,7 @@ function isStudyRoute(routeName: string): boolean {
  */
 export function StudyTabBar(props: BottomTabBarProps) {
   const colors = Colors[useColorScheme()];
+  const { t } = useI18n();
   const activeRoute = props.state.routes[props.state.index];
   const showActions = activeRoute !== undefined && isStudyRoute(activeRoute.name);
 
@@ -27,7 +29,7 @@ export function StudyTabBar(props: BottomTabBarProps) {
           <Pressable
             onPress={requestStudyProgressReset}
             style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={styles.resetText}>Очистить прогресс</Text>
+            <Text style={styles.resetText}>{t('study.reset')}</Text>
           </Pressable>
 
           <Pressable
@@ -37,7 +39,9 @@ export function StudyTabBar(props: BottomTabBarProps) {
               styles.actionDivider,
               { borderLeftColor: colors.border, opacity: pressed ? 0.6 : 1 },
             ]}>
-            <Text style={[styles.refreshText, { color: colors.tint }]}>Перечитать с сервера</Text>
+            <Text style={[styles.refreshText, { color: colors.tint }]}>
+              {t('study.refreshFromServer')}
+            </Text>
           </Pressable>
         </View>
       )}

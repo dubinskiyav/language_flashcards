@@ -1,0 +1,356 @@
+/**
+ * Каталог строк интерфейса мобильного приложения. `ru` — язык по умолчанию,
+ * `en` — второй вариант. Ключи плоские: `область.смысл`, параметры — `{name}`.
+ *
+ * Мобильный каталог самостоятелен (у веб-версии свой): часть ключей совпадает,
+ * но наборы строк различаются. Новый язык — ещё один объект в `TRANSLATIONS`
+ * и строка в `UI_LOCALES`; экраны трогать не нужно.
+ */
+
+export type UiLocale = 'ru' | 'en';
+
+export const UI_LOCALES: readonly { code: UiLocale; label: string }[] = [
+  { code: 'ru', label: 'Русский' },
+  { code: 'en', label: 'English' },
+];
+
+const ru = {
+  'common.loading': 'Загрузка…',
+  'common.cancel': 'Отмена',
+  'common.delete': 'Удалить',
+  'common.retry': 'Повторить',
+  'common.close': 'Закрыть',
+  'common.error': 'Ошибка',
+
+  'cards.one': '{count} карточка',
+  'cards.few': '{count} карточки',
+  'cards.many': '{count} карточек',
+  'cards.other': '{count} карточек',
+
+  'nav.modules': 'Модули',
+  'nav.help': 'Помощь',
+  'nav.settings': 'Настройки',
+  'nav.login': 'Войти',
+  'nav.logout': 'Выйти',
+
+  'notFound.title': 'Не найдено',
+  'notFound.text': 'Такой страницы нет.',
+  'notFound.home': 'На главный экран',
+
+  'login.title': 'Вход',
+  'login.login': 'Логин или email',
+  'login.password': 'Пароль',
+  'login.error': 'Не удалось войти',
+  'login.submit': 'Войти',
+  'password.show': 'Показать пароль',
+  'password.hide': 'Скрыть пароль',
+
+  'auth.guestTitle': 'Вы не вошли',
+
+  'modules.localReadError': 'Не удалось прочитать локальную базу',
+  'modules.refreshError': 'Не удалось обновить список модулей',
+  'modules.emptyTitle': 'Модулей пока нет',
+  'modules.guestText': 'Войдите, чтобы загрузить модули с сервера.',
+  'modules.pullToRefresh': 'Потяните список вниз, чтобы обновить его с сервера.',
+
+  'study.title': 'Изучение',
+  'study.loading': 'Загружаем карточки…',
+  'study.moduleNotFound': 'Модуль не найден',
+  'study.loadCardsError': 'Не удалось загрузить карточки',
+  'study.saveAnswerError': 'Не удалось сохранить ответ',
+  'study.resetErrorDetail': 'Не удалось очистить прогресс. Попробуйте ещё раз.',
+  'study.refreshCardsError': 'Не удалось перечитать карточки',
+  'study.cardsRefreshed': 'Карточки пересчитаны с сервера',
+  'study.guestText': 'Войдите, чтобы учить карточки.',
+  'study.openError': 'Не удалось открыть модуль',
+  'study.emptyTitle': 'В модуле пока нет карточек',
+  'study.emptyText':
+    'На сервере у этого модуля карточек нет. Добавьте их на сайте — и они появятся здесь.',
+  'study.download': 'Скачать с сервера',
+  'study.badgeLearned': 'ВЫУЧЕНА',
+  'study.badgeUnlearned': 'НЕ ВЫУЧЕНА',
+  'study.unlearned': 'Не изучено',
+  'study.remaining': 'Осталось',
+  'study.learned': 'Изучено',
+  'study.unlearnedAria': 'Не изучено, отметить карточку как невыученную',
+  'study.learnedAria': 'Изучено, отметить карточку как выученную',
+  'study.reset': 'Очистить прогресс',
+  'study.refreshFromServer': 'Перечитать с сервера',
+  'study.imageAlt': 'Изображение карточки',
+
+  'trophy.title': 'Модуль пройден!',
+  'trophy.summary': 'Изучено {learned} из {total}.',
+  'trophy.toModules': 'К списку модулей',
+  'trophy.repeat': 'Повторить',
+
+  'speech.listen': 'Прослушать',
+  'speech.stop': 'Остановить озвучку',
+  'speech.error': 'Не удалось озвучить',
+
+  'profile.title': 'Профиль',
+  'profile.guestText': 'Вход нужен, чтобы загружать модули с сервера.',
+  'profile.loginLabel': 'Логин: {login}',
+  'profile.emailNotVerifiedMobile':
+    'Email не подтверждён — подтвердите его в веб-версии (профиль).',
+  'profile.uiLanguage': 'Язык интерфейса',
+
+  'settings.dataSection': 'Данные на устройстве',
+  'settings.guestText': 'Войдите, чтобы скачивать модули и карточки с сервера.',
+  'settings.downloadHint': 'Скачайте все модули и карточки, чтобы учиться без интернета.',
+  'settings.downloadingImages': 'Скачиваем изображения…',
+  'settings.downloadingData': 'Скачиваем модули и карточки…',
+  'settings.downloadButton': 'Скачать все модули и карточки',
+  'settings.imagesLabel': 'Изображения карточек',
+  'settings.dataLabel': 'Модули и карточки',
+  'settings.withImages': 'С изображениями',
+  'settings.withImagesHint':
+    'Изображения карточек скачиваются после карточек и хранятся на устройстве.',
+  'settings.deleteSection': 'Удаление данных',
+  'settings.deleteText':
+    'Удаляет модули, карточки и прогресс изучения из памяти приложения. После этого данные можно скачать заново.',
+  'settings.deleteButton': 'Удалить данные',
+  'settings.deleteHintWithImages': 'Скачанные изображения тоже будут удалены.',
+  'settings.deleteHintKeepImages': 'Скачанные изображения останутся на устройстве.',
+  'settings.imagesFailed': 'Не удалось скачать изображений: {count}',
+  'settings.imagesDownloaded': 'Изображения скачаны: {count}',
+  'settings.imagesUpToDate': 'Изображения уже скачаны',
+  'settings.downloadError': 'Не удалось скачать данные',
+  'settings.downloaded': 'Модули и карточки скачаны',
+  'settings.deleteError': 'Не удалось удалить данные',
+  'settings.deletedAll': 'Данные и изображения удалены',
+  'settings.deleted': 'Данные удалены',
+  'settings.deletedImagesFailed': 'Данные удалены, изображения удалить не удалось',
+  'settings.downloadConfirmTitle': 'Скачать данные?',
+  'settings.downloadConfirmWithImages':
+    'На устройство будут скачаны все модули, карточки и изображения карточек.',
+  'settings.downloadConfirmWithoutImages': 'На устройство будут скачаны все модули и карточки.',
+  'settings.downloadConfirmYes': 'Скачать',
+  'settings.deleteConfirmTitle': 'Удалить данные?',
+  'settings.deleteConfirmWithImages':
+    'Модули, карточки, прогресс изучения и скачанные изображения будут удалены с этого устройства.',
+  'settings.deleteConfirmWithoutImages':
+    'Модули, карточки и прогресс изучения будут удалены с этого устройства.',
+  'settings.languageSection': 'Язык интерфейса',
+  'settings.languageHint': 'Названия кнопок и подписи приложения.',
+
+  'help.addTitle': 'Добавление модулей и карточек',
+  'help.addText': 'Модули и карточки в модулях добавляются в веб-версии:',
+  'help.swipeTitle': 'Свайпы при изучении',
+  'help.swipeUp': 'Свайп вверх — карточка выучена, больше не появится.',
+  'help.swipeDown':
+    'Свайп вниз — карточка не выучена, будет появляться, пока не будет выучена.',
+  'help.swipeScroll':
+    'Если текст не помещается в карточку, свайп вверх и вниз сначала прокручивает его.',
+  'help.swipeCounters':
+    'Нажатие на счётчик «Не изучено» — то же, что свайп вниз, на «Изучено» — то же, что свайп вверх.',
+  'help.speechTitle': 'Озвучка',
+  'help.speechIcon':
+    'Значок динамика в правом верхнем углу карточки читает видимую сторону голосом устройства — без интернета. Язык берётся из настроек модуля.',
+  'help.speechStop':
+    'Пока текст звучит, значок подсвечен: нажатие на него останавливает озвучку. Переворот карточки и переход к следующей останавливают чтение сами.',
+  'help.speechMissing':
+    'Перечёркнутый динамик означает, что в системе нет голоса для этого языка — поставьте его в настройках: Android — «Языки → Синтез речи → Установить голосовые данные», iOS — «Универсальный доступ → Устная речь → Голоса».',
+  'help.progressTitle': 'Прогресс',
+  'help.progressLocal': 'Прогресс хранится только на этом устройстве и не связан с веб-версией.',
+  'help.progressDate':
+    'Дата справа в списке модулей — когда вы последний раз отвечали по карточкам модуля (любой ответ, включая «Не изучено»; открытие изучения без ответов дату не ставит): зелёная — выучен полностью, красная — начат.',
+  'help.progressReset': 'После «Очистить прогресс» дата пропадает до первого ответа.',
+  'help.refreshTitle': 'Обновление списка модулей',
+  'help.refreshText': 'Для обновления списка модулей потяните вниз.',
+  'help.downloadTitle': 'Закачка и очистка',
+  'help.downloadSave':
+    '«Настройки → Скачать все модули и карточки» кладёт данные на устройство — дальше можно учиться без интернета. Галочка «С изображениями» качает ещё и картинки карточек.',
+  'help.downloadDelete':
+    '«Настройки → Удалить данные» стирает модули, карточки и прогресс с устройства (с галочкой — и картинки) и освобождает место. Сервер и веб-версия не меняются: данные можно скачать заново.',
+
+  'error.network': 'Нет соединения с сервером',
+  'error.request': 'Ошибка запроса ({status})',
+
+  'language.select': 'Выберите язык',
+} as const;
+
+export type TranslationKey = keyof typeof ru;
+
+const en: Record<TranslationKey, string> = {
+  'common.loading': 'Loading…',
+  'common.cancel': 'Cancel',
+  'common.delete': 'Delete',
+  'common.retry': 'Retry',
+  'common.close': 'Close',
+  'common.error': 'Error',
+
+  'cards.one': '{count} card',
+  'cards.few': '{count} cards',
+  'cards.many': '{count} cards',
+  'cards.other': '{count} cards',
+
+  'nav.modules': 'Modules',
+  'nav.help': 'Help',
+  'nav.settings': 'Settings',
+  'nav.login': 'Log in',
+  'nav.logout': 'Log out',
+
+  'notFound.title': 'Not found',
+  'notFound.text': 'There is no such page.',
+  'notFound.home': 'Go to home screen',
+
+  'login.title': 'Log in',
+  'login.login': 'Login or email',
+  'login.password': 'Password',
+  'login.error': 'Could not log in',
+  'login.submit': 'Log in',
+  'password.show': 'Show password',
+  'password.hide': 'Hide password',
+
+  'auth.guestTitle': 'You are not logged in',
+
+  'modules.localReadError': 'Could not read the local database',
+  'modules.refreshError': 'Could not refresh the module list',
+  'modules.emptyTitle': 'No modules yet',
+  'modules.guestText': 'Log in to load modules from the server.',
+  'modules.pullToRefresh': 'Pull the list down to refresh it from the server.',
+
+  'study.title': 'Study',
+  'study.loading': 'Loading cards…',
+  'study.moduleNotFound': 'Module not found',
+  'study.loadCardsError': 'Could not load cards',
+  'study.saveAnswerError': 'Could not save the answer',
+  'study.resetErrorDetail': 'Could not reset progress. Please try again.',
+  'study.refreshCardsError': 'Could not reload the cards',
+  'study.cardsRefreshed': 'Cards reloaded from the server',
+  'study.guestText': 'Log in to study the cards.',
+  'study.openError': 'Could not open the module',
+  'study.emptyTitle': 'The module has no cards yet',
+  'study.emptyText':
+    'This module has no cards on the server. Add them on the website and they will appear here.',
+  'study.download': 'Download from server',
+  'study.badgeLearned': 'LEARNED',
+  'study.badgeUnlearned': 'NOT LEARNED',
+  'study.unlearned': 'Not learned',
+  'study.remaining': 'Remaining',
+  'study.learned': 'Learned',
+  'study.unlearnedAria': 'Not learned, mark the card as not learned',
+  'study.learnedAria': 'Learned, mark the card as learned',
+  'study.reset': 'Reset progress',
+  'study.refreshFromServer': 'Reload from server',
+  'study.imageAlt': 'Card image',
+
+  'trophy.title': 'Module complete!',
+  'trophy.summary': 'Learned {learned} of {total}.',
+  'trophy.toModules': 'Back to modules',
+  'trophy.repeat': 'Repeat',
+
+  'speech.listen': 'Listen',
+  'speech.stop': 'Stop speaking',
+  'speech.error': 'Could not speak the text',
+
+  'profile.title': 'Profile',
+  'profile.guestText': 'Logging in is needed to load modules from the server.',
+  'profile.loginLabel': 'Login: {login}',
+  'profile.emailNotVerifiedMobile':
+    'Email is not verified — verify it in the web version (profile).',
+  'profile.uiLanguage': 'Interface language',
+
+  'settings.dataSection': 'Data on this device',
+  'settings.guestText': 'Log in to download modules and cards from the server.',
+  'settings.downloadHint': 'Download all modules and cards to study offline.',
+  'settings.downloadingImages': 'Downloading images…',
+  'settings.downloadingData': 'Downloading modules and cards…',
+  'settings.downloadButton': 'Download all modules and cards',
+  'settings.imagesLabel': 'Card images',
+  'settings.dataLabel': 'Modules and cards',
+  'settings.withImages': 'With images',
+  'settings.withImagesHint':
+    'Card images are downloaded after the cards and stored on the device.',
+  'settings.deleteSection': 'Delete data',
+  'settings.deleteText':
+    'Deletes modules, cards and study progress from the app storage. You can download the data again afterwards.',
+  'settings.deleteButton': 'Delete data',
+  'settings.deleteHintWithImages': 'Downloaded images will be deleted too.',
+  'settings.deleteHintKeepImages': 'Downloaded images will stay on the device.',
+  'settings.imagesFailed': 'Could not download images: {count}',
+  'settings.imagesDownloaded': 'Images downloaded: {count}',
+  'settings.imagesUpToDate': 'Images are already downloaded',
+  'settings.downloadError': 'Could not download the data',
+  'settings.downloaded': 'Modules and cards downloaded',
+  'settings.deleteError': 'Could not delete the data',
+  'settings.deletedAll': 'Data and images deleted',
+  'settings.deleted': 'Data deleted',
+  'settings.deletedImagesFailed': 'Data deleted, but the images could not be deleted',
+  'settings.downloadConfirmTitle': 'Download the data?',
+  'settings.downloadConfirmWithImages':
+    'All modules, cards and card images will be downloaded to the device.',
+  'settings.downloadConfirmWithoutImages': 'All modules and cards will be downloaded to the device.',
+  'settings.downloadConfirmYes': 'Download',
+  'settings.deleteConfirmTitle': 'Delete the data?',
+  'settings.deleteConfirmWithImages':
+    'Modules, cards, study progress and downloaded images will be deleted from this device.',
+  'settings.deleteConfirmWithoutImages':
+    'Modules, cards and study progress will be deleted from this device.',
+  'settings.languageSection': 'Interface language',
+  'settings.languageHint': 'Button titles and app captions.',
+
+  'help.addTitle': 'Adding modules and cards',
+  'help.addText': 'Modules and cards inside them are added in the web version:',
+  'help.swipeTitle': 'Swipes while studying',
+  'help.swipeUp': 'Swipe up — the card is learned and will not appear again.',
+  'help.swipeDown':
+    'Swipe down — the card is not learned and will keep appearing until it is learned.',
+  'help.swipeScroll':
+    'If the text does not fit the card, swiping up and down scrolls it first.',
+  'help.swipeCounters':
+    'Tapping the "Not learned" counter is the same as swiping down, and "Learned" — the same as swiping up.',
+  'help.speechTitle': 'Speech',
+  'help.speechIcon':
+    'The speaker icon in the top-right corner of the card reads the visible side with the device voice — offline. The language comes from the module settings.',
+  'help.speechStop':
+    'While the text is being read, the icon is highlighted: tapping it stops the speech. Flipping the card and moving to the next one stop the reading automatically.',
+  'help.speechMissing':
+    'A crossed-out speaker means the system has no voice for this language — install it in the settings: Android — "Languages → Text-to-speech → Install voice data", iOS — "Accessibility → Spoken Content → Voices".',
+  'help.progressTitle': 'Progress',
+  'help.progressLocal': 'Progress is stored on this device only and is not linked to the web version.',
+  'help.progressDate':
+    'The date on the right in the module list is when you last answered cards of the module (any answer, including "Not learned"; opening study without answers does not set the date): green — fully learned, red — started.',
+  'help.progressReset': 'After "Reset progress" the date disappears until the first answer.',
+  'help.refreshTitle': 'Refreshing the module list',
+  'help.refreshText': 'To refresh the module list, pull it down.',
+  'help.downloadTitle': 'Downloading and clearing',
+  'help.downloadSave':
+    '"Settings → Download all modules and cards" puts the data on the device — then you can study offline. The "With images" checkbox also downloads card images.',
+  'help.downloadDelete':
+    '"Settings → Delete data" erases modules, cards and progress from the device (with the checkbox — images too) and frees up space. The server and web version are not changed: the data can be downloaded again.',
+
+  'error.network': 'Cannot reach the server',
+  'error.request': 'Request error ({status})',
+
+  'language.select': 'Choose a language',
+};
+
+export const TRANSLATIONS: Record<UiLocale, Record<TranslationKey, string>> = {
+  ru,
+  en,
+};
+
+export function isUiLocale(value: unknown): value is UiLocale {
+  return value === 'ru' || value === 'en';
+}
+
+/** Правило множественного числа для счётчика карточек. */
+export function pluralKey(locale: UiLocale, count: number): TranslationKey {
+  if (locale === 'ru') {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+
+    if (mod10 === 1 && mod100 !== 11) {
+      return 'cards.one';
+    }
+
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'cards.few';
+    }
+
+    return 'cards.many';
+  }
+
+  return count === 1 ? 'cards.one' : 'cards.other';
+}

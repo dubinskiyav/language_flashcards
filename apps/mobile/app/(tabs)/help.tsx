@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useI18n } from '@/src/i18n/I18nContext';
 
 /** Веб-версия: там создаются и редактируются модули и карточки. */
 const WEB_APP_URL = 'https://langflash.xyz/';
@@ -35,16 +36,15 @@ function Item({ children }: { children: ReactNode }) {
 /** Справка: где заводятся модули, свайпы, озвучка, прогресс, закачка и очистка данных. */
 export default function HelpScreen() {
   const colors = Colors[useColorScheme()];
+  const { t } = useI18n();
 
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic">
-      <Section title="Добавление модулей и карточек">
-        <Text style={[styles.text, { color: colors.text }]}>
-          Модули и карточки в модулях добавляются в веб-версии:
-        </Text>
+      <Section title={t('help.addTitle')}>
+        <Text style={[styles.text, { color: colors.text }]}>{t('help.addText')}</Text>
         <Pressable
           onPress={() => void openBrowserAsync(WEB_APP_URL)}
           style={({ pressed }) => [styles.linkButton, { opacity: pressed ? 0.6 : 1 }]}>
@@ -52,58 +52,32 @@ export default function HelpScreen() {
         </Pressable>
       </Section>
 
-      <Section title="Свайпы при изучении">
-        <Item>Свайп вверх — карточка выучена, больше не появится.</Item>
-        <Item>Свайп вниз — карточка не выучена, будет появляться, пока не будет выучена.</Item>
-        <Item>Если текст не помещается в карточку, свайп вверх и вниз сначала прокручивает его.</Item>
-        <Item>
-          Нажатие на счётчик «Не изучено» — то же, что свайп вниз, на «Изучено» — то же, что
-          свайп вверх.
-        </Item>
+      <Section title={t('help.swipeTitle')}>
+        <Item>{t('help.swipeUp')}</Item>
+        <Item>{t('help.swipeDown')}</Item>
+        <Item>{t('help.swipeScroll')}</Item>
+        <Item>{t('help.swipeCounters')}</Item>
       </Section>
 
-      <Section title="Озвучка">
-        <Item>
-          Значок динамика в правом верхнем углу карточки читает видимую сторону голосом устройства
-          — без интернета. Язык берётся из настроек модуля.
-        </Item>
-        <Item>
-          Пока текст звучит, значок подсвечен: нажатие на него останавливает озвучку. Переворот
-          карточки и переход к следующей останавливают чтение сами.
-        </Item>
-        <Item>
-          Перечёркнутый динамик означает, что в системе нет голоса для этого языка — поставьте его
-          в настройках: Android — «Языки → Синтез речи → Установить голосовые данные», iOS —
-          «Универсальный доступ → Устная речь → Голоса».
-        </Item>
+      <Section title={t('help.speechTitle')}>
+        <Item>{t('help.speechIcon')}</Item>
+        <Item>{t('help.speechStop')}</Item>
+        <Item>{t('help.speechMissing')}</Item>
       </Section>
 
-      <Section title="Прогресс">
-        <Item>Прогресс хранится только на этом устройстве и не связан с веб-версией.</Item>
-        <Item>
-          Дата справа в списке модулей — когда вы последний раз отвечали по карточкам модуля
-          (любой ответ, включая «Не изучено»; открытие изучения без ответов дату не ставит):
-          зелёная — выучен полностью, красная — начат.
-        </Item>
-        <Item>После «Очистить прогресс» дата пропадает до первого ответа.</Item>
+      <Section title={t('help.progressTitle')}>
+        <Item>{t('help.progressLocal')}</Item>
+        <Item>{t('help.progressDate')}</Item>
+        <Item>{t('help.progressReset')}</Item>
       </Section>
 
-      <Section title="Обновление списка модулей">
-        <Text style={[styles.text, { color: colors.text }]}>
-          Для обновления списка модулей потяните вниз.
-        </Text>
+      <Section title={t('help.refreshTitle')}>
+        <Text style={[styles.text, { color: colors.text }]}>{t('help.refreshText')}</Text>
       </Section>
 
-      <Section title="Закачка и очистка">
-        <Item>
-          «Настройки → Скачать все модули и карточки» кладёт данные на устройство — дальше можно
-          учиться без интернета. Галочка «С изображениями» качает ещё и картинки карточек.
-        </Item>
-        <Item>
-          «Настройки → Удалить данные» стирает модули, карточки и прогресс с устройства (с
-          галочкой — и картинки) и освобождает место. Сервер и веб-версия не меняются: данные можно
-          скачать заново.
-        </Item>
+      <Section title={t('help.downloadTitle')}>
+        <Item>{t('help.downloadSave')}</Item>
+        <Item>{t('help.downloadDelete')}</Item>
       </Section>
     </ScrollView>
   );

@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { translate } from '@/src/i18n/currentLocale';
+
 import type { ApiErrorBody, AuthResponse } from './types';
 
 /**
@@ -121,7 +123,7 @@ async function send(path: string, options: RequestOptions, withAuth: boolean): P
       console.warn('[http] request failed', `${API_BASE}${path}`, error);
     }
 
-    throw new ApiError(0, 'Нет соединения с сервером', null);
+    throw new ApiError(0, translate('error.network'), null);
   } finally {
     clearTimeout(timeout);
   }
@@ -183,7 +185,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     ? rawMessage.join('; ')
     : typeof rawMessage === 'string' && rawMessage.length > 0
       ? rawMessage
-      : `Ошибка запроса (${response.status})`;
+      : translate('error.request', { status: response.status });
 
   return new ApiError(response.status, message, body);
 }

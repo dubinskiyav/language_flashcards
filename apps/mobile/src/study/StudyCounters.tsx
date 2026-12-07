@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useI18n } from '@/src/i18n/I18nContext';
 
 /** Маркерные цвета счётчиков: как у бейджей «ВЫУЧЕНА» / «НЕ ВЫУЧЕНА». */
 const UNLEARNED_COLOR = '#ff3b30';
@@ -81,24 +82,25 @@ export function StudyCounters({
   onLearnedPress,
 }: StudyCountersProps) {
   const colors = Colors[useColorScheme()];
+  const { t } = useI18n();
 
   return (
     <View style={styles.row}>
       <Counter
         value={unlearned}
-        label="Не изучено"
+        label={t('study.unlearned')}
         color={UNLEARNED_COLOR}
-        accessibilityLabel="Не изучено, отметить карточку как невыученную"
+        accessibilityLabel={t('study.unlearnedAria')}
         onPress={onUnlearnedPress}
       />
 
-      <Counter value={remaining} label="Осталось" color={colors.text} />
+      <Counter value={remaining} label={t('study.remaining')} color={colors.text} />
 
       <Counter
         value={learned}
-        label="Изучено"
+        label={t('study.learned')}
         color={LEARNED_COLOR}
-        accessibilityLabel="Изучено, отметить карточку как выученную"
+        accessibilityLabel={t('study.learnedAria')}
         onPress={onLearnedPress}
       />
     </View>

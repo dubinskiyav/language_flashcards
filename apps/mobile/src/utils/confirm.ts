@@ -1,5 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
+import { translate } from '@/src/i18n/currentLocale';
+
 /** Параметры подтверждения действия. */
 interface ConfirmOptions {
   title: string;
@@ -28,7 +30,7 @@ export function confirmAction(options: ConfirmOptions): void {
   }
 
   Alert.alert(options.title, options.message, [
-    { text: 'Отмена', style: 'cancel' },
+    { text: translate('common.cancel'), style: 'cancel' },
     {
       text: options.confirmText,
       style: options.destructive === true ? 'destructive' : 'default',
