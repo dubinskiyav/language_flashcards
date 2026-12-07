@@ -146,7 +146,7 @@ const ru = {
   'modules.libraryEmpty': 'В библиотеке пока нет модулей.',
   'modules.copy': 'Скопировать',
   'modules.copying': 'Копируем…',
-  'modules.copied': 'Модуль копирован',
+  'modules.copied': 'Модуль скопирован',
   'modules.copyError': 'Не удалось скопировать модуль',
 
   'module.title': 'Модуль',
