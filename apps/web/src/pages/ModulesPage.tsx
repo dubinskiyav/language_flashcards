@@ -9,6 +9,7 @@ import { createModule, fetchModules } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import type { CreateModuleRequest, Module } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { ModuleDescription } from '../components/ModuleDescription';
 import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
 
@@ -115,7 +116,7 @@ export function ModulesPage() {
                 <Link className="module-card" to={`/modules/${item.id}`}>
                   <span className="module-card-title">{item.title}</span>
                   {item.description !== null && (
-                    <span className="module-card-description">{item.description}</span>
+                    <ModuleDescription text={item.description} />
                   )}
                   <span className="module-card-meta">
                     <span className="badge">{pairLabel(item, languages, t)}</span>

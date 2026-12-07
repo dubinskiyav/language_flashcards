@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { languageLabel, useLanguages } from '../api/languages';
 import { copyLibraryModule, fetchLibraryModules } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
+import { ModuleDescription } from '../components/ModuleDescription';
 import { Toast } from '../components/Toast';
 import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
@@ -71,7 +72,7 @@ export function LibraryPage() {
                 <div className="module-card module-card-static">
                   <span className="module-card-title">{item.title}</span>
                   {item.description !== null && (
-                    <span className="module-card-description">{item.description}</span>
+                    <ModuleDescription text={item.description} />
                   )}
                   <span className="module-card-meta">
                     <span className="badge">
