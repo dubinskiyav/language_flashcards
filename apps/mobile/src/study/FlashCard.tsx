@@ -370,7 +370,7 @@ const CardFace = forwardRef<FlashCardHandle, CardFaceProps>(function CardFace(
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    height: 280,
+    flex: 1,
   },
   face: {
     position: 'absolute',

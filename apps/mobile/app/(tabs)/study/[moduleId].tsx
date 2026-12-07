@@ -742,6 +742,7 @@ const styles = StyleSheet.create({
   },
   swipeArea: {
     width: '100%',
+    flex: 1,
   },
   /* Кнопка «Прослушать» внутри карточки: правый верхний угол, как в вебе. */
   cardSpeech: {
