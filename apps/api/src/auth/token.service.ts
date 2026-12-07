@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { PoolClient } from 'pg';
 
 import { AppConfigService } from '../config/app-config.service.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -24,22 +23,19 @@ interface StudentLoginRow {
 }
 
 /**
- * Итог попытки ротации; решение по ошибке принимается уже после COMMIT/ROLLBACK.
- * `tokenHashPrefix` — первые символы хэша: по ним токен находится в журнале,
- * а сам токен в лог не попадает.
+ * Итог проверки refresh-токена; решение по ошибке принимается уже после
+ * COMMIT/ROLLBACK. `tokenHashPrefix` — первые символы хэша: по ним токен
+ * находится в журнале, а сам токен в лог не попадает.
  */
-type RotationResult =
+type ExchangeResult =
   | {
-      kind: 'rotated';
+      kind: 'refreshed';
       studentId: string;
       login: string;
-      refreshToken: string;
       expiresAt: Date;
-      /** Токен прислали повторно, но в пределах окна допуска — это не кража. */
-      reusedWithinGrace: boolean;
       tokenHashPrefix: string;
     }
-  | { kind: 'reused'; studentId: string; revokedAgoMs: number; tokenHashPrefix: string }
+  | { kind: 'revoked'; tokenHashPrefix: string }
   | { kind: 'expired'; tokenHashPrefix: string }
   | { kind: 'not-found'; tokenHashPrefix: string };
 
@@ -50,14 +46,18 @@ export function hashRefreshToken(token: string): string {
 
 /**
  * Access-токен — подписанный JWT (короткий TTL, без состояния).
- * Refresh-токен — случайная строка, в базе хранится хэш; при каждом обновлении
- * старый отзывается и выдаётся новый (rotation).
+ * Refresh-токен — случайная строка, в базе хранится хэш; при обновлении
+ * он остаётся прежним, а срок действия продлевается (скользящее окно).
  *
- * Повторное использование уже ротированного токена обычно трактуется как кража:
- * отзываются все токены студента. Исключение — окно допуска
- * (`REFRESH_TOKEN_REUSE_GRACE_SECONDS`): вторая вкладка или восстановленная
- * вкладка телефона может прислать тот же токен через секунды после легитимной
- * ротации, и разлогинивать за это всю сессию нельзя.
+ * Токен НЕ ротируется намеренно. Раньше каждый обмен выдавал новый refresh и
+ * отзывал старый, а повторное предъявление отозванного токена считалось кражей
+ * и отзывало все сессии студента. Из-за этого пользователя разлогинивало после
+ * любого «потерянного ответа»: если сервер обмен уже выполнил, а браузер не
+ * успел сохранить новый токен (перезагрузка вкладки, заморозка вкладки на
+ * телефоне, обрыв связи), в localStorage оставался мёртвый токен, и следующая
+ * загрузка страницы выбрасывала на форму входа. Теперь обмен идемпотентен:
+ * тот же токен можно предъявлять сколько угодно раз (две вкладки, повтор
+ * запроса, восстановленная вкладка), срок жизни просто продлевается.
  */
 @Injectable()
 export class TokenService {
@@ -75,13 +75,19 @@ export class TokenService {
     return this.buildTokens(student, refreshToken, expiresAt);
   }
 
-  async rotateRefreshToken(
+  /**
+   * Обмен refresh-токена на новую пару. Сам refresh-токен не меняется,
+   * поэтому запрос идемпотентен: повтор после обрыва связи, две вкладки или
+   * восстановленная вкладка телефона просто получают ещё один access-токен.
+   * Продлевается только срок действия refresh-токена — сессия не истекает,
+   * пока ей пользуются.
+   */
+  async exchangeRefreshToken(
     rawToken: string,
   ): Promise<{ studentId: string; tokens: AuthTokensDto }> {
     const tokenHashPrefix = hashRefreshToken(rawToken).slice(0, 12);
-    const graceMs = this.config.refreshTokenReuseGraceSeconds * 1000;
 
-    const result = await this.database.transaction<RotationResult>(async (client) => {
+    const result = await this.database.transaction<ExchangeResult>(async (client) => {
       const found = await client.query<RefreshTokenRow>(
         `SELECT refresh_token_id,
                 refresh_token_student_id,
@@ -104,20 +110,10 @@ export class TokenService {
         return { kind: 'expired', tokenHashPrefix };
       }
 
+      // Отозванный токен — это выход или смена пароля (кражи больше не
+      // «детектируем»: повторный обмен теперь безопасен и не отзывает сессии).
       if (row.refresh_token_revoked_at !== null) {
-        const revokedAgoMs = now - row.refresh_token_revoked_at.getTime();
-
-        // Токен уже ротирован. В пределах окна допуска считаем, что его
-        // прислала вторая вкладка/устройство (гонка), а не злоумышленник:
-        // выдаём новую пару и не трогаем остальные сессии. Вне окна — кража.
-        if (graceMs <= 0 || revokedAgoMs > graceMs) {
-          return {
-            kind: 'reused',
-            studentId: row.refresh_token_student_id,
-            revokedAgoMs,
-            tokenHashPrefix,
-          };
-        }
+        return { kind: 'revoked', tokenHashPrefix };
       }
 
       const student = await client.query<StudentLoginRow>(
@@ -130,55 +126,37 @@ export class TokenService {
         return { kind: 'not-found', tokenHashPrefix };
       }
 
-      if (row.refresh_token_revoked_at === null) {
-        await client.query(
-          'UPDATE refresh_token SET refresh_token_revoked_at = now() WHERE refresh_token_id = $1',
-          [row.refresh_token_id],
-        );
-      }
+      const expiresAt = new Date(now + this.config.refreshTokenTtlDays * MS_PER_DAY);
 
-      const { refreshToken, expiresAt } = await this.insertRefreshToken(
-        row.refresh_token_student_id,
-        client,
+      await client.query(
+        'UPDATE refresh_token SET refresh_token_expires_at = $2 WHERE refresh_token_id = $1',
+        [row.refresh_token_id, expiresAt],
       );
 
       return {
-        kind: 'rotated',
+        kind: 'refreshed',
         studentId: row.refresh_token_student_id,
         login,
-        refreshToken,
         expiresAt,
-        reusedWithinGrace: row.refresh_token_revoked_at !== null,
         tokenHashPrefix,
       };
     });
 
     switch (result.kind) {
-      case 'rotated':
-        if (result.reusedWithinGrace) {
-          this.logger.warn(
-            `Refresh-токен ${result.tokenHashPrefix} пришёл повторно в пределах окна допуска: ` +
-              `выдана новая пара для «${result.login}», остальные сессии не отозваны`,
-          );
-        }
-
+      case 'refreshed':
         return {
           studentId: result.studentId,
           tokens: this.buildTokens(
             { studentId: result.studentId, login: result.login },
-            result.refreshToken,
+            rawToken,
             result.expiresAt,
           ),
         };
-      case 'reused':
-        // Отзыв выполняется вне транзакции: иначе ROLLBACK отменил бы его.
+      case 'revoked':
         this.logger.warn(
-          `Повторное использование отозванного refresh-токена ${result.tokenHashPrefix} ` +
-            `(отозван ${Math.round(result.revokedAgoMs / 1000)} с назад): ` +
-            `отзываются все токены студента ${result.studentId}`,
+          `Refresh-токен ${result.tokenHashPrefix} отозван (выход или смена пароля): нужен повторный вход`,
         );
-        await this.revokeAllForStudent(result.studentId);
-        throw new UnauthorizedException('Refresh-токен уже использован');
+        throw new UnauthorizedException('Сессия завершена, войдите заново');
       case 'expired':
         this.logger.warn(`Истёк срок действия refresh-токена ${result.tokenHashPrefix}`);
         throw new UnauthorizedException('Срок действия refresh-токена истёк');
@@ -199,7 +177,10 @@ export class TokenService {
     );
   }
 
-  /** Отзыв всех активных refresh-токенов студента (смена пароля, кража токена). */
+  /**
+   * Отзыв всех активных refresh-токенов студента: смена пароля (старые сессии
+   * должны умереть) или принудительный выход со всех устройств.
+   */
   async revokeAllForStudent(studentId: string): Promise<void> {
     await this.database.query(
       `UPDATE refresh_token
@@ -225,20 +206,16 @@ export class TokenService {
 
   private async insertRefreshToken(
     studentId: string,
-    client?: PoolClient,
   ): Promise<{ refreshToken: string; expiresAt: Date }> {
     const refreshToken = randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
     const expiresAt = new Date(Date.now() + this.config.refreshTokenTtlDays * MS_PER_DAY);
-    const sql = `INSERT INTO refresh_token
-                   (refresh_token_student_id, refresh_token_hash, refresh_token_expires_at)
-                 VALUES ($1, $2, $3)`;
-    const values = [studentId, hashRefreshToken(refreshToken), expiresAt];
 
-    if (client === undefined) {
-      await this.database.query(sql, values);
-    } else {
-      await client.query(sql, values);
-    }
+    await this.database.query(
+      `INSERT INTO refresh_token
+         (refresh_token_student_id, refresh_token_hash, refresh_token_expires_at)
+       VALUES ($1, $2, $3)`,
+      [studentId, hashRefreshToken(refreshToken), expiresAt],
+    );
 
     return { refreshToken, expiresAt };
   }

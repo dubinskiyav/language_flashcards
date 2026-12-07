@@ -40,11 +40,6 @@ export class AppConfigService {
     return this.config.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
   }
 
-  /** Окно допуска для повторно присланного refresh-токена; 0 — строгий режим. */
-  get refreshTokenReuseGraceSeconds(): number {
-    return this.config.get('REFRESH_TOKEN_REUSE_GRACE_SECONDS', { infer: true });
-  }
-
   get webAppUrl(): string {
     return this.config.get('WEB_APP_URL', { infer: true });
   }

@@ -100,9 +100,9 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Обновление пары токенов (refresh-токен ротируется)' })
+  @ApiOperation({ summary: 'Новый access-токен по refresh-токену (токен не меняется, срок продлевается)' })
   @ApiOkResponse({ type: AuthResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Refresh-токен неизвестен, истёк или уже использован' })
+  @ApiUnauthorizedResponse({ description: 'Refresh-токен неизвестен, отозван (выход/смена пароля) или истёк' })
   refresh(@Body() dto: RefreshTokenDto): Promise<AuthResponseDto> {
     return this.auth.refresh(dto);
   }

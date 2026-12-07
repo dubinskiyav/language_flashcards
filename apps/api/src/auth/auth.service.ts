@@ -85,7 +85,7 @@ export class AuthService {
   }
 
   async refresh(dto: RefreshTokenDto): Promise<AuthResponseDto> {
-    const { studentId, tokens } = await this.tokens.rotateRefreshToken(dto.refreshToken);
+    const { studentId, tokens } = await this.tokens.exchangeRefreshToken(dto.refreshToken);
     const student = await this.student.findById(studentId);
 
     if (student === null) {

@@ -3,7 +3,7 @@ import type { ApiErrorBody, AuthResponse } from './types';
 
 /** Все запросы идут относительным путём: в dev — прокси Vite, в prod — nginx. */
 const API_BASE = '/api/v1';
-/** Ключ также слушает `AuthProvider`: смена значения означает refresh из другой вкладки. */
+/** Ключ, под которым refresh-токен лежит в `localStorage` (одна сессия на браузер). */
 export const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
 /** Имя блокировки Web Locks: refresh выполняется по очереди во всех вкладках. */
 const REFRESH_LOCK_NAME = 'languageFlashcards.auth.refresh';
@@ -37,8 +37,8 @@ interface RequestOptions {
 /** Access-токен живёт только в памяти вкладки; на диск попадает лишь refresh. */
 let accessToken: string | null = null;
 /**
- * Один общий refresh на все параллельные 401: иначе запросы наперегонки
- * ротировали бы refresh-токен, и сервер отзывал бы всю сессию.
+ * Один общий refresh на все параллельные 401: лишние обмены не нужны, а
+ * ожидающие запросы получают уже готовый access-токен.
  */
 let refreshPromise: Promise<boolean> | null = null;
 let onSessionExpired: (() => void) | null = null;
@@ -137,6 +137,10 @@ async function requestRefresh(): Promise<boolean> {
       throw error;
     }
 
+    // 401 значит, что сессии больше нет: refresh-токен отозван (выход или смена
+    // пароля на другом устройстве) либо просрочен. Повторный обмен того же
+    // токена сервер не считает ошибкой, поэтому держать его в localStorage
+    // бессмысленно — выходим на форму входа.
     storeRefreshToken(null);
     setAccessToken(null);
     logAuth('refresh:fail', {
@@ -157,9 +161,9 @@ async function requestRefresh(): Promise<boolean> {
 }
 
 /**
- * Один refresh на все вкладки. Без блокировки две вкладки могли отправить один
- * и тот же refresh-токен одновременно: первая ротировала бы его, вторая
- * получила 401, и сервер отозвал бы все токены студента («просит пароль»).
+ * Один refresh на все вкладки: без блокировки каждая вкладка при загрузке
+ * отправляла бы свой запрос. Блокировка не обязательна для корректности
+ * (обмен идемпотентен и токен не меняется), но экономит запросы.
  * `navigator.locks` есть во всех современных браузерах; без него — как раньше.
  */
 async function withRefreshLock(task: () => Promise<boolean>): Promise<boolean> {

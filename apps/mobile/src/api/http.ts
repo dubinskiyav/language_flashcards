@@ -46,8 +46,8 @@ interface RequestOptions {
 /** Access-токен живёт только в памяти; на диск попадает лишь refresh. */
 let accessToken: string | null = null;
 /**
- * Один общий refresh на все параллельные 401: иначе запросы наперегонки
- * ротировали бы refresh-токен, и сервер отзывал бы всю сессию.
+ * Один общий refresh на все параллельные 401: лишние обмены не нужны, а
+ * ожидающие запросы получают уже готовый access-токен.
  */
 let refreshPromise: Promise<boolean> | null = null;
 let onSessionExpired: (() => void) | null = null;
