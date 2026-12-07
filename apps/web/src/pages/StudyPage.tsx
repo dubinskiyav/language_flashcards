@@ -339,6 +339,12 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const [error, setError] = useState<string | null>(null);
   /** Номер круга: растёт, когда отложенные карточки возвращаются в «Осталось». */
   const [round, setRound] = useState(0);
+  /**
+   * Модуль только что пройден в этом сеансе: показываем кубок и салют один раз.
+   * При повторном входе в уже пройденный модуль фаза сразу «finished», но флаг
+   * остаётся false — тогда вместо кубка показываем кнопку «Начать заново».
+   */
+  const [justFinished, setJustFinished] = useState(false);
 
   const stateRef = useRef(state);
   const pendingRef = useRef<PendingAction>(null);
@@ -471,6 +477,12 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     }
 
     const nextCard = nextQueue[nextIndex] ?? null;
+
+    // Кубок — только в момент завершения в этом сеансе. Повторный вход в уже
+    // пройденный модуль до сюда не доходит (очередь пустая с самого начала).
+    if (nextCard === null) {
+      setJustFinished(true);
+    }
 
     setViewKey((value) => value + 1);
     setError(null);
@@ -648,8 +660,25 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
             )}
           </div>
         </>
-      ) : (
+      ) : justFinished ? (
+        // Завершили модуль только что: кубок + салют, экран сам уходит к списку.
         <TrophyView learned={learnedCount} total={cards.length} />
+      ) : (
+        // Уже пройденный модуль: кубок больше не показываем, а даём начать заново.
+        <div className="study-trophy">
+          <h2>{t('trophy.title')}</h2>
+          <p className="muted">
+            {t('trophy.summary', { learned: learnedCount, total: cards.length })}
+          </p>
+          <button
+            type="button"
+            className="button study-reset-button"
+            onClick={() => void handleReset()}
+            disabled={busy}
+          >
+            {pending === 'reset' ? t('study.resetting') : t('study.reset')}
+          </button>
+        </div>
       )}
 
       {error !== null && (
