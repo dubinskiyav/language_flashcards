@@ -46,6 +46,9 @@ const ru = {
   'password.hide': 'Скрыть пароль',
 
   'auth.guestTitle': 'Вы не вошли',
+  'auth.offlineTitle': 'Нет связи с сервером',
+  'auth.offlineText':
+    'Сессия сохранена — пароль вводить не нужно. Проверьте интернет и попробуйте снова.',
 
   'modules.localReadError': 'Не удалось прочитать локальную базу',
   'modules.refreshError': 'Не удалось обновить список модулей',
@@ -203,6 +206,9 @@ const en: Record<TranslationKey, string> = {
   'password.hide': 'Hide password',
 
   'auth.guestTitle': 'You are not logged in',
+  'auth.offlineTitle': 'Cannot reach the server',
+  'auth.offlineText':
+    'Your session is kept — there is no need to enter your password. Check your connection and try again.',
 
   'modules.localReadError': 'Could not read the local database',
   'modules.refreshError': 'Could not refresh the module list',

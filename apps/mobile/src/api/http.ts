@@ -21,6 +21,15 @@ const REFRESH_TOKEN_STORAGE_KEY = 'languageFlashcards.refreshToken';
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
+ * Итог обмена refresh-токена на новый access:
+ * `ok` — сессия обновлена; `no-token` — на устройстве токена нет;
+ * `rejected` — сервер отозвал токен, сессия действительно закончилась;
+ * `unavailable` — сервер не ответил или ответил ошибкой: токен остаётся,
+ * обмен повторится при следующем запросе.
+ */
+export type RefreshOutcome = 'ok' | 'no-token' | 'rejected' | 'unavailable';
+
+/**
  * Ошибка API. `status === 0` — сеть недоступна, ответа от сервера не было;
  * `status === 401` — сессию восстановить не удалось.
  */
@@ -49,7 +58,7 @@ let accessToken: string | null = null;
  * Один общий refresh на все параллельные 401: лишние обмены не нужны, а
  * ожидающие запросы получают уже готовый access-токен.
  */
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<RefreshOutcome> | null = null;
 let onSessionExpired: (() => void) | null = null;
 
 /** Кэш refresh-токена: SecureStore читается один раз за запуск приложения. */
@@ -129,11 +138,11 @@ async function send(path: string, options: RequestOptions, withAuth: boolean): P
   }
 }
 
-async function requestRefresh(): Promise<boolean> {
+async function requestRefresh(): Promise<RefreshOutcome> {
   const refreshToken = await getStoredRefreshToken();
 
   if (refreshToken === null) {
-    return false;
+    return 'no-token';
   }
 
   let response: Response;
@@ -146,24 +155,32 @@ async function requestRefresh(): Promise<boolean> {
     );
   } catch {
     // Сеть недоступна: refresh-токен не отзываем, попробуем в следующий раз.
-    return false;
+    return 'unavailable';
+  }
+
+  if (response.status === 400 || response.status === 401) {
+    // Сервер сам отказал: токен отозван (выход, смена пароля) или истёк срок.
+    await storeRefreshToken(null);
+    setAccessToken(null);
+    return 'rejected';
   }
 
   if (!response.ok) {
-    await storeRefreshToken(null);
-    setAccessToken(null);
-    return false;
+    // 5xx и прочие ответы (деплой, прокси, перегрузка): токен, скорее всего,
+    // жив. Стирать его нельзя — иначе одно неудачное обновление разлогинит
+    // пользователя навсегда.
+    return 'unavailable';
   }
 
   const data = (await response.json()) as AuthResponse;
   setAccessToken(data.tokens.accessToken);
   await storeRefreshToken(data.tokens.refreshToken);
 
-  return true;
+  return 'ok';
 }
 
 /** Обновляет пару токенов; параллельные вызовы ждут один запрос. */
-export function refreshSession(): Promise<boolean> {
+export function refreshSession(): Promise<RefreshOutcome> {
   refreshPromise ??= requestRefresh().finally(() => {
     refreshPromise = null;
   });
@@ -192,17 +209,22 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 /**
  * Выполняет запрос к API. При `401` один раз обновляет сессию и повторяет
- * запрос; если обновление не удалось — сообщает об истечении сессии.
+ * запрос; если сервер отказал в обмене токена — сообщает об истечении сессии.
+ * Недоступность сети или ошибка сервера сессию не завершают.
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const auth = options.auth ?? true;
   let response = await send(path, options, auth);
 
   if (response.status === 401 && auth) {
-    const refreshed = await refreshSession();
+    const outcome = await refreshSession();
 
-    if (refreshed) {
+    if (outcome === 'ok') {
       response = await send(path, options, true);
+    } else if (outcome === 'unavailable') {
+      // Сессия, возможно, жива — сервер просто не ответил. Не разлогиниваем:
+      // показываем сетевую ошибку, обмен повторит следующий запрос.
+      throw new ApiError(0, translate('error.network'), null);
     } else {
       onSessionExpired?.();
     }

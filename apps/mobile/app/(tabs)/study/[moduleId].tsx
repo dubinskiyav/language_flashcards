@@ -62,7 +62,7 @@ type SwipeDirection = 'up' | 'down';
 export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
-  const { status } = useAuth();
+  const { status, retryRestore } = useAuth();
   const { t, cardsCount } = useI18n();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
@@ -244,10 +244,18 @@ export default function StudyScreen() {
       return;
     }
 
+    if (status === 'unavailable') {
+      // Сессия, возможно, жива, но сервер не ответил: ошибка с кнопкой повтора,
+      // которая заново восстанавливает сессию (а не отправляет на форму входа).
+      setError(t('auth.offlineText'));
+      setPhase('error');
+      return;
+    }
+
     if (status === 'authenticated') {
       void load();
     }
-  }, [status, load]);
+  }, [status, load, t]);
 
   // Новый круг начался: весь экран коротко вспыхивает чёрным.
   useEffect(() => {
@@ -637,7 +645,14 @@ export default function StudyScreen() {
           <Text style={[styles.title, { color: colors.text }]}>{t('study.openError')}</Text>
           <Text style={[styles.text, { color: colors.muted }]}>{error}</Text>
           <Pressable
-            onPress={() => void load()}
+            onPress={() => {
+              if (status === 'unavailable') {
+                retryRestore();
+                return;
+              }
+
+              void load();
+            }}
             style={({ pressed }) => [
               styles.button,
               { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },

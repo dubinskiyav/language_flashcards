@@ -11,7 +11,7 @@ import { useI18n } from '@/src/i18n/I18nContext';
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
-  const { status, student, signOut } = useAuth();
+  const { status, student, signOut, retryRestore } = useAuth();
   const { t } = useI18n();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -30,6 +30,25 @@ export default function ProfileScreen() {
     return (
       <View style={[styles.centered, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.tint} />
+      </View>
+    );
+  }
+
+  // Сессия, возможно, жива — сервер просто не ответил: не предлагаем входить заново.
+  if (status === 'unavailable') {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <Avatar label={null} size={72} tintColor={colors.tint} />
+        <Text style={[styles.title, { color: colors.text }]}>{t('auth.offlineTitle')}</Text>
+        <Text style={[styles.muted, { color: colors.muted }]}>{t('auth.offlineText')}</Text>
+        <Pressable
+          onPress={retryRestore}
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+          ]}>
+          <Text style={[styles.buttonText, { color: colors.background }]}>{t('common.retry')}</Text>
+        </Pressable>
       </View>
     );
   }

@@ -74,6 +74,8 @@ export default function SettingsScreen() {
   const toastRef = useRef<ToastHandle>(null);
 
   const isGuest = status === 'guest';
+  /** Сессия, возможно, жива, но сервер не ответил — скачивание недоступно. */
+  const isOffline = status === 'unavailable';
   const canDownload = status === 'authenticated';
   const isBusy = isDownloading || isDeleting;
 
@@ -225,7 +227,11 @@ export default function SettingsScreen() {
 
         <Section title={t('settings.dataSection')}>
           <Text style={[styles.text, { color: colors.text }]}>
-            {isGuest ? t('settings.guestText') : t('settings.downloadHint')}
+            {isGuest
+              ? t('settings.guestText')
+              : isOffline
+                ? t('auth.offlineText')
+                : t('settings.downloadHint')}
           </Text>
 
           {isGuest ? (

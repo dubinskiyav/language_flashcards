@@ -218,8 +218,9 @@ async function requestImage(fileId: string): Promise<ImageResponse> {
     let response = await sendImageRequest(fileId);
 
     if (response.status === 401) {
-      if (!(await refreshSession())) {
-        return { ok: false, unauthorized: true };
+      // Сессию обновляем один раз; сети нет — картинку просто не качаем сейчас.
+      if ((await refreshSession()) !== 'ok') {
+        return { ok: false, unauthorized: false };
       }
 
       response = await sendImageRequest(fileId);

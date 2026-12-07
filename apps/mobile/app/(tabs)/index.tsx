@@ -24,7 +24,7 @@ import { describeError } from '@/src/utils/errors';
 export default function ModulesScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
-  const { status } = useAuth();
+  const { status, retryRestore } = useAuth();
   const { t } = useI18n();
   const router = useRouter();
 
@@ -88,6 +88,8 @@ export default function ModulesScreen() {
   }, [dataRevision, loadFromCache]);
 
   const isGuest = status === 'guest';
+  /** Сессия, возможно, жива, но сервер не ответил: данные локальные, нужен повтор. */
+  const isOffline = status === 'unavailable';
   const isLoading = modules === null;
 
   return (
@@ -102,14 +104,28 @@ export default function ModulesScreen() {
       refreshControl={
         isGuest ? undefined : (
           <RefreshControl
-            refreshing={isSyncing}
-            onRefresh={() => void sync()}
+            refreshing={isSyncing || status === 'loading'}
+            onRefresh={() => {
+              if (isOffline) {
+                retryRestore();
+                return;
+              }
+
+              void sync();
+            }}
             tintColor={colors.muted}
           />
         )
       }
       ListHeaderComponent={
-        error !== null && !isGuest ? (
+        isOffline ? (
+          <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.errorText, { color: colors.text }]}>{t('auth.offlineText')}</Text>
+            <Pressable onPress={retryRestore} hitSlop={8}>
+              <Text style={[styles.retryText, { color: colors.tint }]}>{t('common.retry')}</Text>
+            </Pressable>
+          </View>
+        ) : error !== null && !isGuest ? (
           <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
             <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
             <Pressable onPress={() => void sync()} hitSlop={8}>
@@ -124,11 +140,31 @@ export default function ModulesScreen() {
         ) : (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              {isGuest ? t('auth.guestTitle') : t('modules.emptyTitle')}
+              {isGuest
+                ? t('auth.guestTitle')
+                : isOffline
+                  ? t('auth.offlineTitle')
+                  : t('modules.emptyTitle')}
             </Text>
             <Text style={[styles.emptyText, { color: colors.muted }]}>
-              {isGuest ? t('modules.guestText') : t('modules.pullToRefresh')}
+              {isGuest
+                ? t('modules.guestText')
+                : isOffline
+                  ? t('auth.offlineText')
+                  : t('modules.pullToRefresh')}
             </Text>
+            {isOffline && (
+              <Pressable
+                onPress={retryRestore}
+                style={({ pressed }) => [
+                  styles.button,
+                  { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+                ]}>
+                <Text style={[styles.buttonText, { color: colors.background }]}>
+                  {t('common.retry')}
+                </Text>
+              </Pressable>
+            )}
             {isGuest && (
               <Pressable
                 onPress={() => router.push('/login')}
