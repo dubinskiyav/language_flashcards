@@ -36,7 +36,7 @@ SELECT
  WHERE s.student_login = 'dubinskiyav'
 ON CONFLICT (module_student_id, module_title) DO NOTHING;
 
--- Карточки: модуль находится по названию у того же студента.
+-- Карточки привязываются к модулю по известному module_id (см. INSERT выше).
 WITH loaded_cards (card_id, term_source, term_target, position) AS (
     VALUES
         ('b3333333-1111-4111-8111-000000000001'::uuid, 'быть, являться', 'be — was, were — been', 0),
@@ -141,11 +141,8 @@ WITH loaded_cards (card_id, term_source, term_target, position) AS (
         ('b3333333-1111-4111-8111-000000000100'::uuid, 'писать, записывать', 'write — wrote — written', 99)
 )
 INSERT INTO card (card_id, card_module_id, card_term_source, card_term_target, card_position)
-SELECT c.card_id, m.module_id, c.term_source, c.term_target, c.position
+SELECT c.card_id, 'b2222222-1111-4111-8111-000000000001'::uuid, c.term_source, c.term_target, c.position
   FROM loaded_cards c
-  JOIN module m
-    ON m.module_student_id = (SELECT student_id FROM student WHERE student_login = 'dubinskiyav')
-   AND m.module_title = 'Неправильные глаголы'
 ON CONFLICT (card_module_id, card_position) DO NOTHING;
 
 -- migrate:down
