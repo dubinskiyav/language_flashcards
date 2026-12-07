@@ -1,4 +1,4 @@
-/** Короткие названия месяцев в родительном падеже: «03 дек 2026». */
+/** Короткие названия месяцев в родительном падеже: «23 дек». */
 const MONTHS_SHORT = [
   'янв',
   'фев',
@@ -14,10 +14,20 @@ const MONTHS_SHORT = [
   'дек',
 ] as const;
 
+/** Начало суток (локальное) — для сравнения по календарным дням. */
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
 /**
- * «21:30 03 дек 2026» — время, затем день, короткий месяц и год.
- * Время локальное для устройства: прогресс сохраняется в UTC, а показываем
- * его в часовом поясе пользователя.
+ * Компактная дата-время обучения в часовом поясе устройства (прогресс
+ * хранится в UTC):
+ *
+ * - сегодня       → «11:21»
+ * - вчера         → «вчера 11:21»
+ * - позавчера     → «позавчера 11:21»
+ * - иначе, тот же год, что и сейчас → «23 дек 11:21»
+ * - иначе, другой год               → «23 дек 2026 11:21»
  */
 export function formatCompactDateTime(iso: string): string {
   const date = new Date(iso);
@@ -28,9 +38,31 @@ export function formatCompactDateTime(iso: string): string {
 
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+  const time = `${hours}:${minutes}`;
+
+  const dayDiff = Math.round(
+    (startOfDay(new Date()).getTime() - startOfDay(date).getTime()) / 86_400_000,
+  );
+
+  if (dayDiff === 0) {
+    return time;
+  }
+
+  if (dayDiff === 1) {
+    return `вчера ${time}`;
+  }
+
+  if (dayDiff === 2) {
+    return `позавчера ${time}`;
+  }
+
+  const day = String(date.getDate());
   const month = MONTHS_SHORT[date.getMonth()];
   const year = date.getFullYear();
 
-  return `${hours}:${minutes} ${day} ${month} ${year}`;
+  if (year === new Date().getFullYear()) {
+    return `${day} ${month} ${time}`;
+  }
+
+  return `${day} ${month} ${year} ${time}`;
 }

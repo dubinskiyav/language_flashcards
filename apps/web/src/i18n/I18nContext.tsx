@@ -13,6 +13,16 @@ import {
 const UI_LOCALE_STORAGE_KEY = 'languageFlashcards.uiLocale';
 const DEFAULT_UI_LOCALE: UiLocale = 'ru';
 
+/**
+ * Короткие названия месяцев для компактной даты. Для `ru` — 3-буквенные
+ * формы в родительном падеже, как в мобильном приложении («6 ноя»), а не
+ * 4-буквенные, которые вернул бы Intl («6 нояб.»).
+ */
+const MONTHS_SHORT: Record<UiLocale, readonly string[]> = {
+  ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
 function readStoredLocale(): UiLocale {
   try {
     const stored = window.localStorage.getItem(UI_LOCALE_STORAGE_KEY);
@@ -41,7 +51,11 @@ export interface I18nContextValue {
   /** «1 карточка», «2 карточки», «1 card», «2 cards». */
   cardsCount: (count: number) => string;
   formatDate: (iso: string) => string;
-  /** «21:30 03 дек 2026»: время, затем день, месяц и год. */
+  /**
+   * Компактная дата-время в часовом поясе устройства:
+   * «11:21» (сегодня), «вчера 11:21», «позавчера 11:21»,
+   * «6 ноя 11:21» (тот же год), «6 ноя 2025 11:21» (другой год).
+   */
   formatCompactDateTime: (iso: string) => string;
 }
 
@@ -85,28 +99,53 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [locale],
   );
 
-  // Порядок частей задаём сами: Intl для ru/en ставит дату перед временем,
-  // а здесь нужен компактный вид «21:30 03 дек 2026».
+  // Относительные подписи и компактный вид задаём сами, а не через Intl:
+  // «11:21» (сегодня), «вчера 11:21», «позавчера 11:21», «6 ноя 11:21»
+  // (тот же год), «6 ноя 2025 11:21» (другой год). Время локальное для
+  // устройства: прогресс хранится в UTC, а показываем его в поясе пользователя.
   const formatCompactDateTime = useCallback(
     (iso: string): string => {
-      const parts = new Map(
-        new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'en-US', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          hourCycle: 'h23',
-        })
-          .formatToParts(new Date(iso))
-          .map((part) => [part.type, part.value]),
+      const date = new Date(iso);
+
+      if (Number.isNaN(date.getTime())) {
+        return '';
+      }
+
+      const pad = (value: number) => String(value).padStart(2, '0');
+      const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+      const startOfDay = (value: Date) =>
+        new Date(value.getFullYear(), value.getMonth(), value.getDate());
+      const dayDiff = Math.round(
+        (startOfDay(new Date()).getTime() - startOfDay(date).getTime()) / 86_400_000,
       );
 
-      const month = (parts.get('month') ?? '').replace(/\.$/, '');
+      if (dayDiff === 0) {
+        return time;
+      }
 
-      return `${parts.get('hour') ?? ''}:${parts.get('minute') ?? ''} ${
-        parts.get('day') ?? ''
-      } ${month} ${parts.get('year') ?? ''}`;
+      const relative =
+        locale === 'ru'
+          ? { yesterday: 'вчера', dayBefore: 'позавчера' }
+          : { yesterday: 'yesterday', dayBefore: 'day before yesterday' };
+
+      if (dayDiff === 1) {
+        return `${relative.yesterday} ${time}`;
+      }
+
+      if (dayDiff === 2) {
+        return `${relative.dayBefore} ${time}`;
+      }
+
+      const month = MONTHS_SHORT[locale][date.getMonth()];
+      const day = String(date.getDate());
+      const year = date.getFullYear();
+
+      if (year === new Date().getFullYear()) {
+        return `${day} ${month} ${time}`;
+      }
+
+      return `${day} ${month} ${year} ${time}`;
     },
     [locale],
   );

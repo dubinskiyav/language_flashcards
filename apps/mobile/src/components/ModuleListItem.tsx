@@ -42,18 +42,18 @@ export function ModuleListItem({ module }: { module: Module }) {
           <Text style={[styles.metaText, { color: colors.muted }]}>
             {cardsCountLabel(module.cardCount)}
           </Text>
+
+          {module.progressUpdatedAt !== null && (
+            <Text
+              style={[
+                styles.progress,
+                { color: progressComplete ? colors.success : colors.danger },
+              ]}>
+              {formatCompactDateTime(module.progressUpdatedAt)}
+            </Text>
+          )}
         </View>
       </View>
-
-      {module.progressUpdatedAt !== null && (
-        <Text
-          style={[
-            styles.progress,
-            { color: progressComplete ? colors.success : colors.danger },
-          ]}>
-          {formatCompactDateTime(module.progressUpdatedAt)}
-        </Text>
-      )}
     </Pressable>
   );
 }
@@ -82,6 +82,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
   metaText: {
