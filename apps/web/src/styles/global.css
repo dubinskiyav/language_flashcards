@@ -347,6 +347,13 @@ a {
   margin: 0;
 }
 
+/* Кнопки в шапке: «Новый модуль» и «Библиотека» стоят рядом справа. */
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .breadcrumbs {
   margin: 0 0 8px;
   font-size: 0.9rem;
@@ -459,6 +466,15 @@ a {
 
 .module-card:hover {
   border-color: var(--color-accent);
+}
+
+/* Карточка библиотеки — только просмотр, поэтому не подсвечиваем её. */
+.module-card-static:hover {
+  border-color: var(--color-border);
+}
+
+.module-copy-button {
+  justify-content: center;
 }
 
 .module-card-title {

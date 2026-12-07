@@ -10,6 +10,16 @@ export function fetchModule(moduleId: string): Promise<Module> {
   return apiRequest<Module>(`/modules/${moduleId}`);
 }
 
+/** Общие модули библиотеки (владелец — служебный студент); только просмотр. */
+export function fetchLibraryModules(): Promise<Module[]> {
+  return apiRequest<Module[]>('/modules/library');
+}
+
+/** Копирует модуль библиотеки текущему студенту вместе с карточками. */
+export function copyLibraryModule(moduleId: string): Promise<Module> {
+  return apiRequest<Module>(`/modules/library/${moduleId}/copy`, { method: 'POST' });
+}
+
 export function createModule(input: CreateModuleRequest): Promise<Module> {
   return apiRequest<Module>('/modules', { method: 'POST', body: input });
 }

@@ -10,6 +10,7 @@ export const languageKeys = {
 export const moduleKeys = {
   all: ['modules'] as const,
   list: () => [...moduleKeys.all, 'list'] as const,
+  library: () => [...moduleKeys.all, 'library'] as const,
   detail: (moduleId: string) => [...moduleKeys.all, 'detail', moduleId] as const,
   cards: (moduleId: string) => [...moduleKeys.detail(moduleId), 'cards'] as const,
   progress: (moduleId: string) => [...moduleKeys.detail(moduleId), 'progress'] as const,

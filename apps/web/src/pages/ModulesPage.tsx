@@ -5,10 +5,16 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { languageLabel, useLanguages } from '../api/languages';
 import type { Language } from '../api/languages';
-import { createModule, fetchModules } from '../api/modules';
+import {
+  copyLibraryModule,
+  createModule,
+  fetchLibraryModules,
+  fetchModules,
+} from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import type { CreateModuleRequest, Module } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { Toast } from '../components/Toast';
 import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
 
@@ -16,6 +22,9 @@ import { describeError } from '../utils/errors';
 export function ModulesPage() {
   const [filter, setFilter] = useState('');
   const [creating, setCreating] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  /** Текст тоста: успех или ошибка копирования из библиотеки. */
+  const [toast, setToast] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -23,6 +32,12 @@ export function ModulesPage() {
   const { t, cardsCount, formatCompactDateTime } = useI18n();
   const languagesQuery = useLanguages();
   const modulesQuery = useQuery({ queryKey: moduleKeys.list(), queryFn: fetchModules });
+  const libraryQuery = useQuery({
+    queryKey: moduleKeys.library(),
+    queryFn: fetchLibraryModules,
+    // Библиотека загружается только когда панель открыта.
+    enabled: libraryOpen,
+  });
 
   const createMutation = useMutation({
     mutationFn: (input: CreateModuleRequest) => createModule(input),
@@ -32,8 +47,18 @@ export function ModulesPage() {
     },
   });
 
+  const copyMutation = useMutation({
+    mutationFn: (moduleId: string) => copyLibraryModule(moduleId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: moduleKeys.list() });
+      setToast(t('modules.copied'));
+    },
+    onError: (error) => setToast(describeError(error, t('modules.copyError'))),
+  });
+
   const languages = languagesQuery.data ?? [];
   const modules = modulesQuery.data ?? [];
+  const libraryModules = libraryQuery.data ?? [];
   const query = filter.trim().toLowerCase();
   const visible =
     query.length === 0
@@ -48,17 +73,78 @@ export function ModulesPage() {
     <section className="page">
       <div className="page-header">
         <h1>{t('modules.title')}</h1>
-        <button
-          type="button"
-          className="button"
-          onClick={() => {
-            createMutation.reset();
-            setCreating((current) => !current);
-          }}
-        >
-          {creating ? t('common.cancel') : t('modules.new')}
-        </button>
+        <div className="page-header-actions">
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              createMutation.reset();
+              setCreating((current) => !current);
+            }}
+          >
+            {creating ? t('common.cancel') : t('modules.new')}
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-expanded={libraryOpen}
+            onClick={() => setLibraryOpen((current) => !current)}
+          >
+            {t('modules.library')}
+          </button>
+        </div>
       </div>
+
+      {libraryOpen && (
+        <section className="form-panel" aria-label={t('modules.libraryTitle')}>
+          <h2 className="form-panel-title">{t('modules.libraryTitle')}</h2>
+          <p className="muted">{t('modules.libraryHint')}</p>
+
+          {libraryQuery.isPending && <p className="muted">{t('modules.libraryLoading')}</p>}
+
+          {libraryQuery.isError && (
+            <p className="form-error" role="alert">
+              {describeError(libraryQuery.error, t('modules.libraryLoadError'))}
+            </p>
+          )}
+
+          {libraryQuery.isSuccess && libraryModules.length === 0 && (
+            <p className="muted">{t('modules.libraryEmpty')}</p>
+          )}
+
+          {libraryModules.length > 0 && (
+            <ul className="module-list">
+              {libraryModules.map((item) => {
+                const copying =
+                  copyMutation.isPending && copyMutation.variables === item.id;
+
+                return (
+                  <li className="module-list-item" key={item.id}>
+                    <div className="module-card module-card-static">
+                      <span className="module-card-title">{item.title}</span>
+                      {item.description !== null && (
+                        <span className="module-card-description">{item.description}</span>
+                      )}
+                      <span className="module-card-meta">
+                        <span className="badge">{pairLabel(item, languages, t)}</span>
+                        <span className="badge">{cardsCount(item.cardCount)}</span>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="button module-study-button module-copy-button"
+                      disabled={copying}
+                      onClick={() => copyMutation.mutate(item.id)}
+                    >
+                      {copying ? t('modules.copying') : t('modules.copy')}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       {creating && (
         <CreateModuleForm
@@ -141,6 +227,8 @@ export function ModulesPage() {
           })}
         </ul>
       )}
+
+      {toast !== null && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </section>
   );
 }

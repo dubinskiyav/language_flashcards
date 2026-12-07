@@ -50,11 +50,29 @@ export class ModuleController {
     return this.module.create(student.studentId, dto);
   }
 
+  @Post('library/:moduleId/copy')
+  @ApiOperation({ summary: 'Скопировать модуль библиотеки в свои' })
+  @ApiCreatedResponse({ type: ModuleDto, description: 'Копия модуля вместе с карточками' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден в библиотеке' })
+  copyFromLibrary(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
+  ): Promise<ModuleDto> {
+    return this.module.copyFromLibrary(moduleId, student.studentId);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Модули текущего студента (только свои)' })
   @ApiOkResponse({ type: [ModuleDto], description: 'Список модулей' })
   list(@CurrentStudent() student: AuthenticatedStudent): Promise<ModuleDto[]> {
     return this.module.list(student.studentId);
+  }
+
+  @Get('library')
+  @ApiOperation({ summary: 'Модули библиотеки (общие модули служебного студента)' })
+  @ApiOkResponse({ type: [ModuleDto], description: 'Список модулей библиотеки' })
+  listLibrary(@CurrentStudent() student: AuthenticatedStudent): Promise<ModuleDto[]> {
+    return this.module.listLibrary(student.studentId);
   }
 
   @Get(':moduleId')
