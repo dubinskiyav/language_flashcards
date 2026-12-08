@@ -61,11 +61,19 @@ export async function findCurrentCardId(moduleId: string): Promise<string | null
  * текущей карточки нет (например, её удалили последней в модуле): отметка
  * «текущая» просто снимается со всех карточек модуля.
  *
+ * `startNewRound` — начинается новый круг: отметки «не выучена» сбрасываются.
+ * Так удаление последней карточки круга возвращает отложенные карточки в
+ * «Осталось», не дожидаясь следующего ответа.
+ *
  * `card_progress_updated_at` и `card_progress_answered_at` не обновляются:
  * простой просмотр не считается прогрессом — дата на карточке модуля это
  * время последнего ответа.
  */
-export function setCurrentCard(moduleId: string, cardId: string | null): Promise<void> {
+export function setCurrentCard(
+  moduleId: string,
+  cardId: string | null,
+  startNewRound = false,
+): Promise<void> {
   const updatedAt = new Date().toISOString();
 
   return enqueueWrite(async () => {
@@ -77,20 +85,29 @@ export function setCurrentCard(moduleId: string, cardId: string | null): Promise
         [moduleId],
       );
 
-      if (cardId === null) {
-        return;
+      if (cardId !== null) {
+        await database.runAsync(
+          `INSERT INTO card_progress (
+             card_progress_card_id, card_progress_module_id, card_progress_is_learned,
+             card_progress_is_unlearned, card_progress_is_current, card_progress_updated_at
+           ) VALUES (?, ?, 0, 0, 1, ?)
+           ON CONFLICT(card_progress_card_id) DO UPDATE SET
+             card_progress_module_id = excluded.card_progress_module_id,
+             card_progress_is_current = 1`,
+          [cardId, moduleId, updatedAt],
+        );
       }
 
-      await database.runAsync(
-        `INSERT INTO card_progress (
-           card_progress_card_id, card_progress_module_id, card_progress_is_learned,
-           card_progress_is_unlearned, card_progress_is_current, card_progress_updated_at
-         ) VALUES (?, ?, 0, 0, 1, ?)
-         ON CONFLICT(card_progress_card_id) DO UPDATE SET
-           card_progress_module_id = excluded.card_progress_module_id,
-           card_progress_is_current = 1`,
-        [cardId, moduleId, updatedAt],
-      );
+      // Новый круг всегда начинается с «Не изучено = 0»: отметки прошлого круга
+      // больше не нужны, их карточки снова считаются работой на этот круг.
+      if (startNewRound) {
+        await database.runAsync(
+          `UPDATE card_progress
+              SET card_progress_is_unlearned = 0
+            WHERE card_progress_module_id = ?`,
+          [moduleId],
+        );
+      }
     });
   });
 }

@@ -1,16 +1,25 @@
 import { apiRequest } from './http';
-import type { ModuleProgress, SaveCardAnswerRequest } from './types';
+import type { ModuleProgress, SaveCardAnswerRequest, SetCurrentCardRequest } from './types';
 
 /** Сохранённый прогресс изучения модуля. */
 export function fetchModuleProgress(moduleId: string): Promise<ModuleProgress> {
   return apiRequest<ModuleProgress>(`/modules/${moduleId}/progress`);
 }
 
-/** Запоминает карточку, с которой продолжится изучение; null очищает текущую. */
-export function setCurrentCard(moduleId: string, cardId: string | null): Promise<void> {
+/**
+ * Запоминает карточку, с которой продолжится изучение; null очищает текущую.
+ * `startNewRound` — новый круг: отметки «не выучена» сбрасываются.
+ */
+export function setCurrentCard(
+  moduleId: string,
+  cardId: string | null,
+  startNewRound = false,
+): Promise<void> {
+  const body: SetCurrentCardRequest = { cardId, startNewRound };
+
   return apiRequest<void>(`/modules/${moduleId}/progress/current`, {
     method: 'PUT',
-    body: { cardId },
+    body,
   });
 }
 

@@ -49,6 +49,9 @@ export class ProgressService {
   /**
    * Запоминает карточку, которую студент видит последней.
    * `cardId: null` очищает текущую карточку.
+   * `startNewRound` — начинается новый круг: отметки «не выучена» сбрасываются.
+   * Так удаление последней карточки круга возвращает отложенные карточки в
+   * «Осталось», не дожидаясь следующего ответа.
    *
    * `card_progress_updated_at` и `card_progress_answered_at` здесь не меняются:
    * простой просмотр карточки не считается прогрессом, дата на карточке
@@ -83,6 +86,18 @@ export class ProgressService {
              card_progress_module_id = excluded.card_progress_module_id,
              card_progress_is_current = true`,
           [studentId, moduleId, cardId],
+        );
+      }
+
+      // Новый круг начинается с «Не изучено = 0»: отметки прошлого круга
+      // больше не нужны, их карточки снова считаются работой на этот круг.
+      if (dto.startNewRound === true) {
+        await client.query(
+          `UPDATE card_progress
+              SET card_progress_is_unlearned = false
+            WHERE card_progress_student_id = $1
+              AND card_progress_module_id = $2`,
+          [studentId, moduleId],
         );
       }
     });

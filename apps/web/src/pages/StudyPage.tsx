@@ -223,6 +223,12 @@ interface StudyState {
   index: number;
   stage: CardStage;
   phase: Phase;
+  /**
+   * При входе найден незавершённый переход круга: отложенные карточки есть,
+   * а «Осталось» пусто. Такой прогресс читаем как новый круг, а отметки
+   * «Не изучено» сбрасываются на сервере вместе с текущей карточкой.
+   */
+  startsNewRound: boolean;
 }
 
 /** Собирает прогресс для кэша из текущего состояния экрана. */
@@ -301,13 +307,31 @@ function createStudyState(
     }
   }
 
-  const queue = buildRound(
+  let queue = buildRound(
     cards,
     learned,
     unlearned,
     DEFAULT_STUDY_SETTINGS.order,
     progress.currentCardId,
   );
+
+  // Отложенные карточки без «Осталось» — след круга, который закончился
+  // удалением его последней карточки: новый круг тогда начался только на
+  // экране, а отметки «Не изучено» остались в сохранённом прогрессе. Читаем
+  // такой прогресс как новый круг, иначе экран показал бы «Модуль пройден!»
+  // при ненулевом «Не изучено».
+  const startsNewRound = queue.length === 0 && unlearned.size > 0;
+
+  if (startsNewRound) {
+    unlearned.clear();
+    queue = buildRound(
+      cards,
+      learned,
+      unlearned,
+      DEFAULT_STUDY_SETTINGS.order,
+      progress.currentCardId,
+    );
+  }
 
   return {
     learned,
@@ -317,6 +341,7 @@ function createStudyState(
     index: 0,
     stage: firstStage(queue[0], imagesAvailable),
     phase: queue.length === 0 ? 'finished' : 'study',
+    startsNewRound,
   };
 }
 
@@ -371,7 +396,10 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   }
 
   // Текущую карточку сохраняем один раз при входе, чтобы повторный вход
-  // продолжал с того же места. Ошибка не мешает учиться дальше.
+  // продолжал с того же места. Если при входе найден незавершённый переход
+  // круга, тем же запросом сбрасываем на сервере отметки «Не изучено»:
+  // иначе после перезагрузки экран снова покажет «Модуль пройден!».
+  // Ошибка не мешает учиться дальше.
   useEffect(() => {
     if (didSyncCurrentRef.current) {
       return;
@@ -392,12 +420,12 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       buildProgress(module.id, cards, current.learned, current.unlearned, firstCard.id),
     );
 
-    enqueueProgressSave(module.id, () => setCurrentCard(module.id, firstCard.id)).catch(
-      (saveError: unknown) => {
-        void queryClient.invalidateQueries({ queryKey: progressKey });
-        setError(describeError(saveError, t('study.saveCurrentError')));
-      },
-    );
+    enqueueProgressSave(module.id, () =>
+      setCurrentCard(module.id, firstCard.id, current.startsNewRound),
+    ).catch((saveError: unknown) => {
+      void queryClient.invalidateQueries({ queryKey: progressKey });
+      setError(describeError(saveError, t('study.saveCurrentError')));
+    });
   }, [module.id]);
 
   // Озвучка принадлежит конкретной карточке: при переходе к следующей и при
@@ -529,6 +557,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       index: nextIndex,
       stage: firstStage(nextCard ?? undefined, module.isOwner),
       phase: nextCard === null ? 'finished' : 'study',
+      startsNewRound: false,
     });
 
     // Сразу обновляем кэш, чтобы возврат на экран не показал старый прогресс
@@ -625,6 +654,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       index: nextIndex,
       stage: firstStage(nextCard ?? undefined, module.isOwner),
       phase: nextCard === null ? 'finished' : 'study',
+      startsNewRound: false,
     });
 
     // В кэше прогресса удалённой карточки быть не должно: сервер удалит её
@@ -635,12 +665,14 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     );
 
     // Сначала дожидаемся ответов, уже поставленных в очередь: удаление должно
-    // идти после них. Затем переносим «текущую» карточку на следующую.
+    // идти после них. Затем переносим «текущую» карточку на следующую, а если
+    // удаление закончило круг — тем же запросом сбрасываем «Не изучено»,
+    // иначе при следующем входе экран покажет «Модуль пройден!».
     void enqueueProgressSave(module.id, async () => {
       await deleteCard(card.id);
 
       try {
-        await setCurrentCard(module.id, nextCard?.id ?? null);
+        await setCurrentCard(module.id, nextCard?.id ?? null, startsNewRound);
       } catch {
         // Карточка уже удалена: позиция «текущей» не критична — при следующем
         // входе прогресс перечитается с сервера.

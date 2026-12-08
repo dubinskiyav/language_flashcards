@@ -127,6 +127,13 @@ export interface ModuleProgress {
   cards: CardProgress[];
 }
 
+/** Тело `PUT /modules/:moduleId/progress/current`. */
+export interface SetCurrentCardRequest {
+  cardId: string | null;
+  /** Новый круг: отметки «не выучена» сбрасываются. */
+  startNewRound?: boolean;
+}
+
 /** Тело `POST /modules/:moduleId/progress/answers`. */
 export interface SaveCardAnswerRequest {
   cardId: string;

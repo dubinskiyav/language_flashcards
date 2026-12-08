@@ -173,13 +173,31 @@ export default function StudyScreen() {
     }
 
     const currentCardId = await findCurrentCardId(targetModuleId);
-    const round = buildRound(
+    let round = buildRound(
       moduleCards,
       learned,
       unlearned,
       DEFAULT_STUDY_SETTINGS.order,
       currentCardId,
     );
+
+    // Отложенные карточки без «Осталось» — след круга, который закончился
+    // удалением его последней карточки: новый круг тогда начался только на
+    // экране, а отметки «не выучена» остались в базе. Читаем такой прогресс
+    // как новый круг, иначе экран показал бы «Модуль пройден!» при ненулевом
+    // «Не изучено».
+    const startsNewRound = round.length === 0 && unlearned.size > 0;
+
+    if (startsNewRound) {
+      unlearned.clear();
+      round = buildRound(
+        moduleCards,
+        learned,
+        unlearned,
+        DEFAULT_STUDY_SETTINGS.order,
+        currentCardId,
+      );
+    }
 
     setViewKey((value) => value + 1);
     // Новый сеанс (вход в модуль, сброс, перечитывание): кубка и вспышки нет.
@@ -194,7 +212,7 @@ export default function StudyScreen() {
     setPhase(round.length === 0 ? 'finished' : 'study');
 
     if (round.length > 0) {
-      await setCurrentCard(targetModuleId, round[0]!.id);
+      await setCurrentCard(targetModuleId, round[0]!.id, startsNewRound);
     }
   }, []);
 
@@ -544,8 +562,10 @@ export default function StudyScreen() {
 
       try {
         // Переносим «текущую» карточку на следующую: при следующем входе
-        // изучение продолжится с неё.
-        await setCurrentCard(moduleId, nextCard?.id ?? null);
+        // изучение продолжится с неё. Если удаление закончило круг, тем же
+        // запросом сбрасываем «Не изучено», иначе при следующем входе экран
+        // покажет «Модуль пройден!».
+        await setCurrentCard(moduleId, nextCard?.id ?? null, startsNewRound);
       } catch {
         // Карточка уже удалена: позиция «текущей» не критична.
       }
