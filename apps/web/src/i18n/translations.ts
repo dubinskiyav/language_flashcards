@@ -218,6 +218,9 @@ const ru = {
   'study.refreshError': 'Не удалось перечитать данные',
   'study.reset': 'Начать заново',
   'study.resetting': 'Очищаем…',
+  'study.showBackFirst': 'Обратная сторона',
+  'study.showBackFirstHint':
+    'Показывать обратную сторону первой: карточка начинается со стороны перевода',
   'study.refreshProgress': 'Перечитать прогресс',
   'study.swipeLearned': 'ИЗУЧЕНО',
   'study.swipeUnlearned': 'НЕ ИЗУЧЕНО',
@@ -464,6 +467,9 @@ const en: Record<TranslationKey, string> = {
   'study.refreshError': 'Could not reload the data',
   'study.reset': 'Start over',
   'study.resetting': 'Resetting…',
+  'study.showBackFirst': 'Reverse side',
+  'study.showBackFirstHint':
+    'Show the reverse side first: the card starts with the translation side',
   'study.refreshProgress': 'Reload progress',
   'study.swipeLearned': 'LEARNED',
   'study.swipeUnlearned': 'NOT LEARNED',

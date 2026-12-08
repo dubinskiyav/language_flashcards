@@ -20,7 +20,12 @@ import { useI18n } from '../i18n/I18nContext';
 import { FlashCard } from '../study/FlashCard';
 import type { SwipeDirection } from '../study/FlashCard';
 import { buildRound } from '../study/queue';
-import { DEFAULT_STUDY_SETTINGS } from '../study/settings';
+import {
+  DEFAULT_STUDY_SETTINGS,
+  readShowBackFirst,
+  resolveStudySide,
+  storeShowBackFirst,
+} from '../study/settings';
 import { StudyCounters } from '../study/StudyCounters';
 import { TrophyView } from '../study/TrophyView';
 import { stopSpeech } from '../speech/speech';
@@ -349,6 +354,12 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
    * остаётся false — тогда вместо кубка показываем кнопку «Начать заново».
    */
   const [justFinished, setJustFinished] = useState(false);
+  /**
+   * Залипающая кнопка «Обратная сторона»: карточка начинает со стороны
+   * перевода. Выбор локальный, поэтому хранится в браузере и не зависит
+   * от прогресса на сервере.
+   */
+  const [showBackFirst, setShowBackFirst] = useState(readShowBackFirst);
 
   const stateRef = useRef(state);
   const pendingRef = useRef<PendingAction>(null);
@@ -427,6 +438,26 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       currentCard !== undefined && currentCard.fileId !== null && module.isOwner;
 
     commit({ ...current, stage: nextStage(current.stage, withImage) });
+  }
+
+  /**
+   * Переключает залипающую кнопку «Обратная сторона».
+   *
+   * Текущая карточка сразу возвращается к первой стадии: сторона, которую
+   * только что читали, становится лицевой, поэтому переключение видно
+   * немедленно, без ожидания следующей карточки.
+   */
+  function toggleShowBackFirst(): void {
+    const next = !showBackFirst;
+    storeShowBackFirst(next);
+    setShowBackFirst(next);
+    stopSpeech();
+
+    const current = stateRef.current;
+    const currentCard = current.queue[current.index];
+
+    commit({ ...current, stage: firstStage(currentCard, module.isOwner) });
+    setViewKey((value) => value + 1);
   }
 
   /** Записывает ответ и переходит к следующей карточке или к новому кругу. */
@@ -714,28 +745,20 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   );
   const remainingCount = Math.max(visibleCards.length - learnedCount - unlearnedCount, 0);
 
+  // Залипшая «Обратная сторона» меняет сторону местами: первой показываем
+  // сторону перевода, а исходный термин остаётся на обороте.
+  const firstSide = resolveStudySide(showBackFirst);
+
   const frontTerm =
-    card === null
-      ? ''
-      : DEFAULT_STUDY_SETTINGS.side === 'source'
-        ? card.termSource
-        : card.termTarget;
+    card === null ? '' : firstSide === 'source' ? card.termSource : card.termTarget;
   const backTerm =
-    card === null
-      ? ''
-      : DEFAULT_STUDY_SETTINGS.side === 'source'
-        ? card.termTarget
-        : card.termSource;
+    card === null ? '' : firstSide === 'source' ? card.termTarget : card.termSource;
 
   // Видимая сторона и её язык: озвучиваем именно то, что сейчас на карточке.
   const frontLanguageCode =
-    DEFAULT_STUDY_SETTINGS.side === 'source'
-      ? module.sourceLanguageCode
-      : module.targetLanguageCode;
+    firstSide === 'source' ? module.sourceLanguageCode : module.targetLanguageCode;
   const backLanguageCode =
-    DEFAULT_STUDY_SETTINGS.side === 'source'
-      ? module.targetLanguageCode
-      : module.sourceLanguageCode;
+    firstSide === 'source' ? module.targetLanguageCode : module.sourceLanguageCode;
   const flipped = state.stage === 'back';
   const shownSide = flipped ? 'back' : 'front';
   const shownTerm = flipped ? backTerm : frontTerm;
@@ -806,14 +829,29 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
           <p className="muted">
             {t('trophy.summary', { learned: learnedCount, total: visibleCards.length })}
           </p>
-          <button
-            type="button"
-            className="button study-reset-button"
-            onClick={() => void handleReset()}
-            disabled={busy}
-          >
-            {pending === 'reset' ? t('study.resetting') : t('study.reset')}
-          </button>
+          <div className="study-trophy-actions">
+            <button
+              type="button"
+              className="button study-reset-button"
+              onClick={() => void handleReset()}
+              disabled={busy}
+            >
+              {pending === 'reset' ? t('study.resetting') : t('study.reset')}
+            </button>
+            {/* Настройка первого языка доступна и до нового круга: она
+                переживает сброс прогресса. */}
+            <button
+              type="button"
+              className={`button button-secondary study-side-button${
+                showBackFirst ? ' is-active' : ''
+              }`}
+              onClick={toggleShowBackFirst}
+              aria-pressed={showBackFirst}
+              title={t('study.showBackFirstHint')}
+            >
+              {t('study.showBackFirst')}
+            </button>
+          </div>
         </div>
       )}
 
@@ -842,6 +880,19 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
             disabled={busy}
           >
             {pending === 'reset' ? t('study.resetting') : t('study.reset')}
+          </button>
+          {/* Залипающая кнопка: нажатое состояние остаётся до повторного
+              нажатия и переживает перезагрузку страницы. */}
+          <button
+            type="button"
+            className={`button button-secondary study-side-button${
+              showBackFirst ? ' is-active' : ''
+            }`}
+            onClick={toggleShowBackFirst}
+            aria-pressed={showBackFirst}
+            title={t('study.showBackFirstHint')}
+          >
+            {t('study.showBackFirst')}
           </button>
         </div>
       )}

@@ -1308,6 +1308,19 @@ button.study-counter-learned:hover:not(:disabled) {
   background: rgb(47 111 235 / 10%);
 }
 
+/* Залипающая кнопка «Обратная сторона»: включённое состояние видно всё время,
+   пока настройка действует. */
+.study-side-button.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.study-side-button.is-active:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: rgb(47 111 235 / 88%);
+}
+
 .study-error {
   display: flex;
   align-items: center;
@@ -1352,6 +1365,14 @@ button.study-counter-learned:hover:not(:disabled) {
 
 .study-trophy p {
   margin: 0 0 12px;
+}
+
+/* Кнопки на экране уже пройденного модуля: сброс и выбор первого языка. */
+.study-trophy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
 }
 
 .study-confetti {
