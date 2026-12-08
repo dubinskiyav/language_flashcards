@@ -1,10 +1,16 @@
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/tabs';
+import { useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useI18n } from '@/src/i18n/I18nContext';
-import { requestStudyCardsRefresh, requestStudyProgressReset } from '@/src/study/studyEvents';
+import {
+  isStudyCardsRefreshing,
+  onStudyCardsRefreshingChange,
+  requestStudyCardsRefresh,
+  requestStudyProgressReset,
+} from '@/src/study/studyEvents';
 
 /** Кнопки действий показываем только на экране изучения модуля. */
 function isStudyRoute(routeName: string): boolean {
@@ -21,6 +27,8 @@ export function StudyTabBar(props: BottomTabBarProps) {
   const { t } = useI18n();
   const activeRoute = props.state.routes[props.state.index];
   const showActions = activeRoute !== undefined && isStudyRoute(activeRoute.name);
+  /** Перечитывание идёт: кнопка подписана на состояние экрана изучения. */
+  const refreshing = useSyncExternalStore(onStudyCardsRefreshingChange, isStudyCardsRefreshing);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -33,14 +41,17 @@ export function StudyTabBar(props: BottomTabBarProps) {
           </Pressable>
 
           <Pressable
+            disabled={refreshing}
             onPress={requestStudyCardsRefresh}
             style={({ pressed }) => [
               styles.action,
               styles.actionDivider,
-              { borderLeftColor: colors.border, opacity: pressed ? 0.6 : 1 },
+              { borderLeftColor: colors.border, opacity: pressed || refreshing ? 0.6 : 1 },
             ]}>
+            {/* Пока запрос в пути, надпись меняется: нажатие видно, даже если тост
+                ещё не появился (ответ сервера может идти до таймаута). */}
             <Text style={[styles.refreshText, { color: colors.tint }]}>
-              {t('study.refreshFromServer')}
+              {refreshing ? t('study.refreshing') : t('study.refreshFromServer')}
             </Text>
           </Pressable>
         </View>

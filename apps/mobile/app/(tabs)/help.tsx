@@ -56,6 +56,7 @@ export default function HelpScreen() {
         <Item>{t('help.swipeUp')}</Item>
         <Item>{t('help.swipeDown')}</Item>
         <Item>{t('help.swipeScroll')}</Item>
+        <Item>{t('help.swipeDelete')}</Item>
         <Item>{t('help.swipeCounters')}</Item>
       </Section>
 

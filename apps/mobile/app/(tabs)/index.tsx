@@ -120,7 +120,7 @@ export default function ModulesScreen() {
       ListHeaderComponent={
         isOffline ? (
           <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.errorText, { color: colors.text }]}>{t('auth.offlineText')}</Text>
+            <Text style={[styles.errorText, { color: colors.text }]}>{t('auth.offlineTitle')}</Text>
             <Pressable onPress={retryRestore} hitSlop={8}>
               <Text style={[styles.retryText, { color: colors.tint }]}>{t('common.retry')}</Text>
             </Pressable>
@@ -146,13 +146,13 @@ export default function ModulesScreen() {
                   ? t('auth.offlineTitle')
                   : t('modules.emptyTitle')}
             </Text>
-            <Text style={[styles.emptyText, { color: colors.muted }]}>
-              {isGuest
-                ? t('modules.guestText')
-                : isOffline
-                  ? t('auth.offlineText')
-                  : t('modules.pullToRefresh')}
-            </Text>
+            {/* При недоступном сервере подсказку не дублируем: заголовок выше уже
+                говорит «Нет связи с сервером», ниже — кнопка «Повторить». */}
+            {!isOffline && (
+              <Text style={[styles.emptyText, { color: colors.muted }]}>
+                {isGuest ? t('modules.guestText') : t('modules.pullToRefresh')}
+              </Text>
+            )}
             {isOffline && (
               <Pressable
                 onPress={retryRestore}

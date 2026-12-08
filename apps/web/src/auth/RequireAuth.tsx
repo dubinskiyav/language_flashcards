@@ -19,7 +19,6 @@ export function RequireAuth() {
     return (
       <section className="page page-narrow">
         <h1>{t('session.offlineTitle')}</h1>
-        <p className="muted">{t('session.offlineText')}</p>
         <p className="session-offline-actions">
           <button type="button" className="button" onClick={retryRestore}>
             {t('common.retry')}

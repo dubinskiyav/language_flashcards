@@ -40,7 +40,6 @@ export default function ProfileScreen() {
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Avatar label={null} size={72} tintColor={colors.tint} />
         <Text style={[styles.title, { color: colors.text }]}>{t('auth.offlineTitle')}</Text>
-        <Text style={[styles.muted, { color: colors.muted }]}>{t('auth.offlineText')}</Text>
         <Pressable
           onPress={retryRestore}
           style={({ pressed }) => [

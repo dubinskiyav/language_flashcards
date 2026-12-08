@@ -230,7 +230,7 @@ export default function SettingsScreen() {
             {isGuest
               ? t('settings.guestText')
               : isOffline
-                ? t('auth.offlineText')
+                ? t('error.network')
                 : t('settings.downloadHint')}
           </Text>
 

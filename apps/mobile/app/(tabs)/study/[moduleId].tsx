@@ -2,7 +2,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   PanResponder,
   Pressable,
@@ -14,13 +13,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { deleteCard } from '@/src/api/cards';
 import { useAuth } from '@/src/auth/AuthContext';
 import { CardImage } from '@/src/components/CardImage';
 import { SpeechButton } from '@/src/components/SpeechButton';
 import { Toast } from '@/src/components/Toast';
 import type { ToastHandle } from '@/src/components/Toast';
 import type { StoredCard } from '@/src/db/cards.repo';
-import { listCards } from '@/src/db/cards.repo';
+import { listCards, removeCardLocally, restoreCardAsLearned } from '@/src/db/cards.repo';
 import { getModule } from '@/src/db/modules.repo';
 import {
   findCurrentCardId,
@@ -35,7 +35,11 @@ import { prefetchCardImages } from '@/src/files/card-images';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { FlashCard } from '@/src/study/FlashCard';
 import type { FlashCardHandle } from '@/src/study/FlashCard';
-import { onStudyCardsRefreshRequested, onStudyProgressResetRequested } from '@/src/study/studyEvents';
+import {
+  onStudyCardsRefreshRequested,
+  onStudyProgressResetRequested,
+  setStudyCardsRefreshing,
+} from '@/src/study/studyEvents';
 import { buildRound } from '@/src/study/queue';
 import { DEFAULT_STUDY_SETTINGS } from '@/src/study/settings';
 import { StudyCounters } from '@/src/study/StudyCounters';
@@ -58,6 +62,13 @@ type Phase = 'loading' | 'guest' | 'error' | 'empty' | 'study' | 'finished';
 
 /** Направление свайпа: вверх — выучил, вниз — не выучил. */
 type SwipeDirection = 'up' | 'down';
+
+/**
+ * Что делает текущий жест: решается на первом движении пальца.
+ * `delete` — свайп влево по своей карточке, `ignored` — вправо или чужой модуль:
+ * такой жест карточку не двигает и ответом не считается.
+ */
+type GestureMode = 'vertical' | 'delete' | 'ignored';
 
 export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
@@ -92,6 +103,8 @@ export default function StudyScreen() {
    * При повторном входе в пройденный модуль вместо кубка — кнопка «Начать заново».
    */
   const [justFinished, setJustFinished] = useState(false);
+  /** Свайп влево удаляет карточку только в своих модулях — как в вебе. */
+  const [canDelete, setCanDelete] = useState(false);
 
   const pan = useRef(new Animated.ValueXY()).current;
   /** Чёрная вспышка на весь экран в начале нового круга. */
@@ -100,6 +113,8 @@ export default function StudyScreen() {
   const toastRef = useRef<ToastHandle>(null);
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
   const isRefreshingRef = useRef(false);
+  /** Удаление уже идёт: повторный свайп влево не должен удалять следующую карточку. */
+  const isDeletingRef = useRef(false);
   /** Загрузка модуля уже идёт: второй параллельный запуск не нужен. */
   const isLoadingRef = useRef(false);
 
@@ -107,6 +122,8 @@ export default function StudyScreen() {
   const cardRef = useRef<FlashCardHandle>(null);
   /** Текущий жест прокручивает текст, а не свайпает карточку (null — ещё не решено). */
   const scrollModeRef = useRef<boolean | null>(null);
+  /** Режим текущего жеста: вертикальный свайп/прокрутка, удаление влево или игнор. */
+  const gestureModeRef = useRef<GestureMode | null>(null);
   /** Смещение пальца на прошлом событии — чтобы считать приращение прокрутки. */
   const lastDyRef = useRef(0);
 
@@ -198,6 +215,7 @@ export default function StudyScreen() {
 
     const cachedModule = await getModule(moduleId).catch(() => null);
     setTitle(cachedModule?.title ?? null);
+    setCanDelete(cachedModule?.isOwner ?? false);
     setLanguages(
       cachedModule === null
         ? null
@@ -247,7 +265,7 @@ export default function StudyScreen() {
     if (status === 'unavailable') {
       // Сессия, возможно, жива, но сервер не ответил: ошибка с кнопкой повтора,
       // которая заново восстанавливает сессию (а не отправляет на форму входа).
-      setError(t('auth.offlineText'));
+      setError(t('error.network'));
       setPhase('error');
       return;
     }
@@ -389,7 +407,7 @@ export default function StudyScreen() {
       // иначе экран считает карточку выученной, а в SQLite этого нет.
       void saveCardAnswer(moduleId, card.id, answer, nextCard?.id ?? null, startsNewRound).catch(
         (saveError: unknown) => {
-          Alert.alert(t('common.error'), describeError(saveError, t('study.saveAnswerError')));
+          toastRef.current?.show(describeError(saveError, t('study.saveAnswerError')));
         },
       );
     },
@@ -405,6 +423,154 @@ export default function StudyScreen() {
     [finishSwipe, pan],
   );
 
+  /**
+   * Удаляет текущую карточку свайпом влево — как в вебе, но без подтверждения.
+   *
+   * Экран сразу убирает карточку из списка и из локальной базы, а удаление на
+   * сервере уходит в фон. Успех и ошибку показываем тостом. Если сервер карточку
+   * не удалил, она возвращается в локальную базу выученной: пользователь уже
+   * убрал её свайпом, и второй раз отвечать по ней не нужно.
+   */
+  const deleteCurrent = useCallback(() => {
+    if (moduleId === undefined || !canDelete || isDeletingRef.current) {
+      return;
+    }
+
+    const card = queue[index];
+
+    if (card === undefined) {
+      return;
+    }
+
+    isDeletingRef.current = true;
+    stopSpeech();
+
+    const previousCards = cards;
+    const previousLearned = learnedIds;
+    const previousUnlearned = unlearnedIds;
+    const previousQueue = queue;
+    const previousIndex = index;
+
+    const nextLearned = new Set(learnedIds);
+    nextLearned.delete(card.id);
+    const nextUnlearned = new Set(unlearnedIds);
+    nextUnlearned.delete(card.id);
+    const remainingCards = cards.filter((item) => item.id !== card.id);
+
+    let nextQueue = queue.filter((item) => item.id !== card.id);
+    let nextIndex = index;
+    let startsNewRound = false;
+
+    // Удалили последнюю карточку круга: отложенные возвращаются в новый круг,
+    // иначе изучение модуля закончено.
+    if (nextIndex >= nextQueue.length) {
+      nextIndex = 0;
+      startsNewRound = nextUnlearned.size > 0;
+
+      if (startsNewRound) {
+        nextUnlearned.clear();
+        nextQueue = buildRound(
+          remainingCards,
+          nextLearned,
+          nextUnlearned,
+          DEFAULT_STUDY_SETTINGS.order,
+          null,
+        );
+      } else {
+        nextQueue = [];
+      }
+    }
+
+    const nextCard = nextQueue[nextIndex] ?? null;
+
+    if (nextCard === null) {
+      setJustFinished(true);
+    }
+
+    if (startsNewRound) {
+      setRound((value) => value + 1);
+    }
+
+    setViewKey((value) => value + 1);
+    setCards(remainingCards);
+    setLearnedIds(nextLearned);
+    setUnlearnedIds(nextUnlearned);
+    setQueue(nextQueue);
+    setIndex(nextIndex);
+    setStep(0);
+    setPhase(nextCard === null ? 'finished' : 'study');
+
+    /** Возвращает экран к состоянию до удаления: локальная база карточку не отдала. */
+    const rollback = () => {
+      setViewKey((value) => value + 1);
+      setJustFinished(false);
+      setCards(previousCards);
+      setLearnedIds(previousLearned);
+      setUnlearnedIds(previousUnlearned);
+      setQueue(previousQueue);
+      setIndex(previousIndex);
+      setPhase('study');
+    };
+
+    /** Возвращает карточку в список выученной: сервер её не удалил. */
+    const restoreAsLearned = () => {
+      setCards((current) => {
+        if (current.some((item) => item.id === card.id)) {
+          return current;
+        }
+
+        // Порядок — как в локальной базе: по позиции в модуле, затем по id.
+        return [...current, card].sort(
+          (first, second) =>
+            first.position - second.position || first.id.localeCompare(second.id),
+        );
+      });
+      setLearnedIds((current) => {
+        const next = new Set(current);
+        next.add(card.id);
+        return next;
+      });
+    };
+
+    const run = async () => {
+      try {
+        await removeCardLocally(card.id);
+      } catch (removeError) {
+        rollback();
+        toastRef.current?.show(describeError(removeError, t('study.deleteCardError')));
+        isDeletingRef.current = false;
+        return;
+      }
+
+      try {
+        // Переносим «текущую» карточку на следующую: при следующем входе
+        // изучение продолжится с неё.
+        await setCurrentCard(moduleId, nextCard?.id ?? null);
+      } catch {
+        // Карточка уже удалена: позиция «текущей» не критична.
+      }
+
+      try {
+        await deleteCard(card.id);
+        toastRef.current?.show(t('study.cardDeleted'));
+      } catch (deleteError) {
+        try {
+          await restoreCardAsLearned(card);
+          restoreAsLearned();
+        } catch {
+          // Локальная база недоступна: карточка вернётся при следующем
+          // перечитывании снимка модуля с сервера.
+        }
+
+        toastRef.current?.show(describeError(deleteError, t('study.deleteCardError')));
+      } finally {
+        isDeletingRef.current = false;
+      }
+    };
+
+    void run();
+  }, [canDelete, cards, index, learnedIds, moduleId, queue, t, unlearnedIds]);
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -413,14 +579,31 @@ export default function StudyScreen() {
         onPanResponderGrant: () => {
           // Режим жеста решается на первом движении: в grant у PanResponder
           // gesture.dy ещё всегда 0, по нему нельзя понять направление.
+          gestureModeRef.current = null;
           scrollModeRef.current = null;
           lastDyRef.current = 0;
         },
         onPanResponderMove: (_event, gesture) => {
-          if (scrollModeRef.current === null) {
-            // Жест листает текст, только если в эту сторону есть что прокручивать;
-            // у края текста тот же жест становится свайпом-ответом.
-            scrollModeRef.current = cardRef.current?.canScroll(gesture.dy) ?? false;
+          if (gestureModeRef.current === null) {
+            if (Math.abs(gesture.dx) > Math.abs(gesture.dy)) {
+              // Влево по своей карточке — удаление, вправо — не жест карточки.
+              gestureModeRef.current = canDelete && gesture.dx < 0 ? 'delete' : 'ignored';
+            } else {
+              gestureModeRef.current = 'vertical';
+              // Жест листает текст, только если в эту сторону есть что прокручивать;
+              // у края текста тот же жест становится свайпом-ответом.
+              scrollModeRef.current = cardRef.current?.canScroll(gesture.dy) ?? false;
+            }
+          }
+
+          if (gestureModeRef.current === 'ignored') {
+            return;
+          }
+
+          if (gestureModeRef.current === 'delete') {
+            // Карточка уезжает только влево: палец дальше края не тащит.
+            pan.setValue({ x: Math.min(gesture.dx, 0), y: 0 });
+            return;
           }
 
           if (scrollModeRef.current) {
@@ -432,6 +615,23 @@ export default function StudyScreen() {
           pan.setValue({ x: gesture.dx * 0.15, y: gesture.dy });
         },
         onPanResponderRelease: (_event, gesture) => {
+          const mode = gestureModeRef.current;
+          gestureModeRef.current = null;
+
+          if (mode === 'delete') {
+            pan.setValue({ x: 0, y: 0 });
+
+            if (gesture.dx < -SWIPE_THRESHOLD) {
+              deleteCurrent();
+            }
+
+            return;
+          }
+
+          if (mode === 'ignored') {
+            return;
+          }
+
           if (scrollModeRef.current) {
             scrollModeRef.current = false;
             cardRef.current?.endScroll(gesture.vy);
@@ -455,6 +655,19 @@ export default function StudyScreen() {
           }).start();
         },
         onPanResponderTerminate: (_event, gesture) => {
+          const mode = gestureModeRef.current;
+          gestureModeRef.current = null;
+
+          // Удаление и игнор прерываются без ответа по карточке.
+          if (mode === 'delete' || mode === 'ignored') {
+            Animated.spring(pan, {
+              toValue: { x: 0, y: 0 },
+              friction: 6,
+              useNativeDriver: true,
+            }).start();
+            return;
+          }
+
           if (scrollModeRef.current) {
             scrollModeRef.current = false;
             cardRef.current?.endScroll(gesture.vy);
@@ -468,7 +681,7 @@ export default function StudyScreen() {
           }).start();
         },
       }),
-    [pan, swipe],
+    [canDelete, deleteCurrent, pan, swipe],
   );
 
   const goBackToModules = useCallback(() => {
@@ -480,7 +693,10 @@ export default function StudyScreen() {
     router.replace('/');
   }, [router]);
 
-  /** Кнопка «Начать заново» (нижнее меню и экран пройденного модуля): сброс прогресса. */
+  /**
+   * Кнопка «Начать заново» (нижнее меню и экран пройденного модуля): сброс
+   * прогресса. Работает только с SQLite, сеть не нужна.
+   */
   const resetProgress = useCallback(() => {
     if (moduleId === undefined) {
       return;
@@ -490,8 +706,8 @@ export default function StudyScreen() {
       try {
         await resetModuleProgress(moduleId);
         await load();
-      } catch {
-        Alert.alert(t('common.error'), t('study.resetErrorDetail'));
+      } catch (error) {
+        toastRef.current?.show(describeError(error, t('study.resetErrorDetail')));
       }
     };
 
@@ -503,31 +719,53 @@ export default function StudyScreen() {
   /**
    * Кнопка «Перечитать с сервера»: скачивает свежий снимок карточек модуля.
    * Новые и изменённые карточки возвращаются в «Осталось», остальные карточки
-   * и их прогресс не меняются. Об успехе сообщаем тостом — иначе экран внешне
-   * не меняется, и нажатие выглядит как «ничего не произошло».
+   * и их прогресс не меняются.
+   *
+   * Ни один исход не остаётся без отклика: кнопка в нижнем меню на время запроса
+   * подписана «Перечитываем…», а результат приходит тостом. Тост, а не `Alert`:
+   * в вебе react-native-web `Alert` не показывает текст, и нажатие выглядело
+   * как «ничего не произошло».
    */
   const refreshCards = useCallback(() => {
-    if (moduleId === undefined || status !== 'authenticated' || isRefreshingRef.current) {
+    if (moduleId === undefined) {
+      return;
+    }
+
+    // Экран в это время показывает свою ошибку («Нет связи с сервером» или
+    // «Вы не вошли»), но кнопка в меню остаётся нажимаемой — объясняем тостом,
+    // иначе нажатие опять молчит.
+    if (status !== 'authenticated') {
+      toastRef.current?.show(
+        status === 'unavailable' ? t('auth.offlineTitle') : t('study.guestText'),
+      );
+      return;
+    }
+
+    if (isRefreshingRef.current) {
+      toastRef.current?.show(t('study.refreshing'));
       return;
     }
 
     const run = async () => {
       isRefreshingRef.current = true;
+      setStudyCardsRefreshing(true);
+      toastRef.current?.show(t('study.refreshing'));
 
       try {
         const outcome = await refreshCardsFromServer(moduleId);
 
         if (!outcome.ok) {
-          Alert.alert(t('common.error'), describeError(outcome.error, t('study.refreshCardsError')));
+          toastRef.current?.show(describeError(outcome.error, t('study.refreshCardsError')));
           return;
         }
 
         await showCards(moduleId, outcome.cards);
         toastRef.current?.show(t('study.cardsRefreshed'));
       } catch (error) {
-        Alert.alert(t('common.error'), describeError(error, t('study.refreshCardsError')));
+        toastRef.current?.show(describeError(error, t('study.refreshCardsError')));
       } finally {
         isRefreshingRef.current = false;
+        setStudyCardsRefreshing(false);
       }
     };
 
@@ -563,6 +801,13 @@ export default function StudyScreen() {
   const unlearnedOpacity = pan.y.interpolate({
     inputRange: [0, SWIPE_THRESHOLD],
     outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
+  // Свайп влево: бейдж «Удалить» проявляется тем ярче, чем ближе порог удаления.
+  const deleteOpacity = pan.x.interpolate({
+    inputRange: [-SWIPE_THRESHOLD, 0],
+    outputRange: [1, 0],
     extrapolate: 'clamp',
   });
 
@@ -759,6 +1004,18 @@ export default function StudyScreen() {
                 <Text style={styles.badgeText}>{t('study.badgeUnlearned')}</Text>
               </View>
             </Animated.View>
+
+            {canDelete && (
+              // Бейдж держится у правого края: карточка уезжает влево и открывает
+              // именно правую часть — так же, как в вебе.
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.deleteBadge, { opacity: deleteOpacity }]}>
+                <View style={[styles.badge, styles.badgeDelete]}>
+                  <Text style={styles.badgeText}>{t('study.badgeDelete')}</Text>
+                </View>
+              </Animated.View>
+            )}
           </View>
         </View>
       )}
@@ -837,6 +1094,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#34c759',
   },
   badgeUnlearned: {
+    backgroundColor: '#ff3b30',
+  },
+  /* Бейдж удаления: правый край по центру — его открывает уезжающая влево карточка. */
+  deleteBadge: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -16,
+    right: 0,
+  },
+  badgeDelete: {
     backgroundColor: '#ff3b30',
   },
   badgeText: {

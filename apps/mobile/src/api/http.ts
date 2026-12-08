@@ -197,6 +197,14 @@ async function toApiError(response: Response): Promise<ApiError> {
     body = null;
   }
 
+  // 5xx — сбой на стороне сервера: NestJS отдаёт английское «Internal server
+  // error», а прокси (Caddy) или упавшая база — HTML без JSON. Внутреннюю
+  // формулировку пользователю не показываем: он видит понятный текст на языке
+  // интерфейса (тост «Карточка удалена» / ошибка загрузки и т.п.).
+  if (response.status >= 500) {
+    return new ApiError(response.status, translate('error.server'), body);
+  }
+
   const rawMessage = body?.message;
   const message = Array.isArray(rawMessage)
     ? rawMessage.join('; ')

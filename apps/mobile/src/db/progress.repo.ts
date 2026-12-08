@@ -57,12 +57,15 @@ export async function findCurrentCardId(moduleId: string): Promise<string | null
 }
 
 /**
- * Отмечает карточку текущей, не меняя отметку «выучена».
+ * Отмечает карточку текущей, не меняя отметку «выучена». `cardId === null` —
+ * текущей карточки нет (например, её удалили последней в модуле): отметка
+ * «текущая» просто снимается со всех карточек модуля.
+ *
  * `card_progress_updated_at` и `card_progress_answered_at` не обновляются:
  * простой просмотр не считается прогрессом — дата на карточке модуля это
  * время последнего ответа.
  */
-export function setCurrentCard(moduleId: string, cardId: string): Promise<void> {
+export function setCurrentCard(moduleId: string, cardId: string | null): Promise<void> {
   const updatedAt = new Date().toISOString();
 
   return enqueueWrite(async () => {
@@ -73,6 +76,10 @@ export function setCurrentCard(moduleId: string, cardId: string): Promise<void> 
         'UPDATE card_progress SET card_progress_is_current = 0 WHERE card_progress_module_id = ?',
         [moduleId],
       );
+
+      if (cardId === null) {
+        return;
+      }
 
       await database.runAsync(
         `INSERT INTO card_progress (

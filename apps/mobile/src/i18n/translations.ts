@@ -47,8 +47,6 @@ const ru = {
 
   'auth.guestTitle': 'Вы не вошли',
   'auth.offlineTitle': 'Нет связи с сервером',
-  'auth.offlineText':
-    'Сессия сохранена — пароль вводить не нужно. Проверьте интернет и попробуйте снова.',
 
   'modules.localReadError': 'Не удалось прочитать локальную базу',
   'modules.refreshError': 'Не удалось обновить список модулей',
@@ -63,6 +61,7 @@ const ru = {
   'study.saveAnswerError': 'Не удалось сохранить ответ',
   'study.resetErrorDetail': 'Не удалось очистить прогресс. Попробуйте ещё раз.',
   'study.refreshCardsError': 'Не удалось перечитать карточки',
+  'study.refreshing': 'Перечитываем карточки…',
   'study.cardsRefreshed': 'Карточки пересчитаны с сервера',
   'study.guestText': 'Войдите, чтобы учить карточки.',
   'study.openError': 'Не удалось открыть модуль',
@@ -72,6 +71,9 @@ const ru = {
   'study.download': 'Скачать с сервера',
   'study.badgeLearned': 'ВЫУЧЕНА',
   'study.badgeUnlearned': 'НЕ ВЫУЧЕНА',
+  'study.badgeDelete': 'УДАЛИТЬ',
+  'study.deleteCardError': 'Не удалось удалить карточку',
+  'study.cardDeleted': 'Карточка удалена',
   'study.unlearned': 'Не изучено',
   'study.remaining': 'Осталось',
   'study.learned': 'Изучено',
@@ -144,6 +146,8 @@ const ru = {
     'Свайп вниз — карточка не выучена, будет появляться, пока не будет выучена.',
   'help.swipeScroll':
     'Если текст не помещается в карточку, свайп вверх и вниз сначала прокручивает его.',
+  'help.swipeDelete':
+    'Свайп влево — удалить карточку модуля: в своих модулях карточка удаляется на сервере и больше не появится.',
   'help.swipeCounters':
     'Нажатие на счётчик «Не изучено» — то же, что свайп вниз, на «Изучено» — то же, что свайп вверх.',
   'help.speechTitle': 'Озвучка',
@@ -168,6 +172,7 @@ const ru = {
 
   'error.network': 'Нет соединения с сервером',
   'error.request': 'Ошибка запроса ({status})',
+  'error.server': 'Ошибка на сервере. Попробуйте ещё раз чуть позже',
 
   'language.select': 'Выберите язык',
 } as const;
@@ -207,8 +212,6 @@ const en: Record<TranslationKey, string> = {
 
   'auth.guestTitle': 'You are not logged in',
   'auth.offlineTitle': 'Cannot reach the server',
-  'auth.offlineText':
-    'Your session is kept — there is no need to enter your password. Check your connection and try again.',
 
   'modules.localReadError': 'Could not read the local database',
   'modules.refreshError': 'Could not refresh the module list',
@@ -223,6 +226,7 @@ const en: Record<TranslationKey, string> = {
   'study.saveAnswerError': 'Could not save the answer',
   'study.resetErrorDetail': 'Could not reset progress. Please try again.',
   'study.refreshCardsError': 'Could not reload the cards',
+  'study.refreshing': 'Reloading the cards…',
   'study.cardsRefreshed': 'Cards reloaded from the server',
   'study.guestText': 'Log in to study the cards.',
   'study.openError': 'Could not open the module',
@@ -232,6 +236,9 @@ const en: Record<TranslationKey, string> = {
   'study.download': 'Download from server',
   'study.badgeLearned': 'LEARNED',
   'study.badgeUnlearned': 'NOT LEARNED',
+  'study.badgeDelete': 'DELETE',
+  'study.deleteCardError': 'Could not delete the card',
+  'study.cardDeleted': 'Card deleted',
   'study.unlearned': 'Not learned',
   'study.remaining': 'Remaining',
   'study.learned': 'Learned',
@@ -304,6 +311,8 @@ const en: Record<TranslationKey, string> = {
     'Swipe down — the card is not learned and will keep appearing until it is learned.',
   'help.swipeScroll':
     'If the text does not fit the card, swiping up and down scrolls it first.',
+  'help.swipeDelete':
+    'Swipe left deletes a card of the module: in your own modules the card is removed on the server and will not appear again.',
   'help.swipeCounters':
     'Tapping the "Not learned" counter is the same as swiping down, and "Learned" — the same as swiping up.',
   'help.speechTitle': 'Speech',
@@ -328,6 +337,7 @@ const en: Record<TranslationKey, string> = {
 
   'error.network': 'Cannot reach the server',
   'error.request': 'Request error ({status})',
+  'error.server': 'Server error. Please try again a bit later',
 
   'language.select': 'Choose a language',
 };

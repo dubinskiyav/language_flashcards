@@ -65,6 +65,75 @@ export async function listAllCardFileIds(): Promise<string[]> {
 }
 
 /**
+ * Удаляет карточку из локальной базы: и снимок `card`, и её прогресс.
+ * Так экран изучения и счётчики модуля сразу перестают видеть карточку.
+ */
+export function removeCardLocally(cardId: string): Promise<void> {
+  return enqueueWrite(async () => {
+    const database = await getDatabase();
+
+    await database.withTransactionAsync(async () => {
+      await database.runAsync('DELETE FROM card_progress WHERE card_progress_card_id = ?', [cardId]);
+      await database.runAsync('DELETE FROM card WHERE card_id = ?', [cardId]);
+    });
+  });
+}
+
+/**
+ * Возвращает карточку в локальную базу после неудачного удаления на сервере
+ * и сразу помечает её выученной: пользователь уже убрал её свайпом, и второй
+ * раз отвечать по ней не нужно.
+ */
+export function restoreCardAsLearned(card: StoredCard): Promise<void> {
+  const answeredAt = new Date().toISOString();
+
+  return enqueueWrite(async () => {
+    const database = await getDatabase();
+
+    await database.withTransactionAsync(async () => {
+      await database.runAsync(
+        `INSERT INTO card (
+           card_id, card_module_id, card_term_source, card_term_target,
+           card_position, card_file_id, card_synced_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(card_id) DO UPDATE SET
+           card_module_id = excluded.card_module_id,
+           card_term_source = excluded.card_term_source,
+           card_term_target = excluded.card_term_target,
+           card_position = excluded.card_position,
+           card_file_id = excluded.card_file_id,
+           card_synced_at = excluded.card_synced_at`,
+        [
+          card.id,
+          card.moduleId,
+          card.termSource,
+          card.termTarget,
+          card.position,
+          card.fileId,
+          answeredAt,
+        ],
+      );
+
+      await database.runAsync(
+        `INSERT INTO card_progress (
+           card_progress_card_id, card_progress_module_id, card_progress_is_learned,
+           card_progress_is_unlearned, card_progress_is_current, card_progress_updated_at,
+           card_progress_answered_at
+         ) VALUES (?, ?, 1, 0, 0, ?, ?)
+         ON CONFLICT(card_progress_card_id) DO UPDATE SET
+           card_progress_module_id = excluded.card_progress_module_id,
+           card_progress_is_learned = 1,
+           card_progress_is_unlearned = 0,
+           card_progress_is_current = 0,
+           card_progress_updated_at = excluded.card_progress_updated_at,
+           card_progress_answered_at = excluded.card_progress_answered_at`,
+        [card.id, card.moduleId, answeredAt, answeredAt],
+      );
+    });
+  });
+}
+
+/**
  * Приводит локальные карточки модуля к снимку сервера: карточки модуля
  * заменяются целиком. Прогресс в `card_progress` не затрагивается.
  */
