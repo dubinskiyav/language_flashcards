@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { languageLabel, useLanguages } from '../api/languages';
-import { copyLibraryModule, fetchLibraryModules } from '../api/modules';
+import { copyLibraryModule, fetchLibraryModules, fetchModules } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import { ModuleDescription } from '../components/ModuleDescription';
 import { Toast } from '../components/Toast';
@@ -25,6 +25,12 @@ export function LibraryPage() {
     queryKey: moduleKeys.library(),
     queryFn: fetchLibraryModules,
   });
+  // Свои модули нужны только для подсветки: название библиотечного модуля
+  // уже есть у пользователя (например, после копирования).
+  const ownModulesQuery = useQuery({
+    queryKey: moduleKeys.list(),
+    queryFn: fetchModules,
+  });
 
   const copyMutation = useMutation({
     mutationFn: (moduleId: string) => copyLibraryModule(moduleId),
@@ -37,6 +43,14 @@ export function LibraryPage() {
 
   const languages = languagesQuery.data ?? [];
   const libraryModules = libraryQuery.data ?? [];
+  // Сравниваем только по названию: регистр и лишние пробелы не важны.
+  const ownTitles = useMemo(
+    () =>
+      new Set(
+        (ownModulesQuery.data ?? []).map((item) => item.title.trim().toLowerCase()),
+      ),
+    [ownModulesQuery.data],
+  );
 
   return (
     <section className="page">
@@ -66,10 +80,15 @@ export function LibraryPage() {
         <ul className="module-list">
           {libraryModules.map((item) => {
             const copying = copyMutation.isPending && copyMutation.variables === item.id;
+            const alreadyOwned = ownTitles.has(item.title.trim().toLowerCase());
 
             return (
               <li className="module-list-item" key={item.id}>
-                <div className="module-card module-card-static">
+                <div
+                  className={`module-card module-card-static${
+                    alreadyOwned ? ' module-card-owned' : ''
+                  }`}
+                >
                   <span className="module-card-title">{item.title}</span>
                   {item.description !== null && (
                     <ModuleDescription text={item.description} />

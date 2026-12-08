@@ -473,6 +473,16 @@ a {
   border-color: var(--color-border);
 }
 
+/* Модуль с таким названием уже есть у пользователя — бледно-зелёный фон. */
+.module-card-owned {
+  border-color: #cfe8cf;
+  background: #eef8ee;
+}
+
+.module-card-owned.module-card-static:hover {
+  border-color: #cfe8cf;
+}
+
 .module-copy-button {
   justify-content: center;
 }
