@@ -5,6 +5,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/src/auth/AuthContext';
 import { Avatar } from '@/src/components/Avatar';
+import { ModulesFilterField } from '@/src/components/ModulesFilterField';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { StudyTabBar } from '@/src/study/StudyTabBar';
 
@@ -32,6 +33,8 @@ export default function TabLayout() {
         name="index"
         options={{
           title: t('nav.modules'),
+          // Фильтр списка — справа в той же строке, что и заголовок экрана.
+          headerRight: () => <ModulesFilterField />,
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{ ios: 'rectangle.stack', android: 'style', web: 'style' }}

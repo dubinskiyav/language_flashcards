@@ -53,6 +53,8 @@ const ru = {
   'modules.emptyTitle': 'Модулей пока нет',
   'modules.guestText': 'Войдите, чтобы загрузить модули с сервера.',
   'modules.pullToRefresh': 'Потяните список вниз, чтобы обновить его с сервера.',
+  'modules.filterPlaceholder': 'фильтр',
+  'modules.notFound': 'Ничего не найдено',
 
   'study.title': 'Изучение',
   'study.loading': 'Загружаем карточки…',
@@ -221,6 +223,8 @@ const en: Record<TranslationKey, string> = {
   'modules.emptyTitle': 'No modules yet',
   'modules.guestText': 'Log in to load modules from the server.',
   'modules.pullToRefresh': 'Pull the list down to refresh it from the server.',
+  'modules.filterPlaceholder': 'Filter',
+  'modules.notFound': 'Nothing found',
 
   'study.title': 'Study',
   'study.loading': 'Loading cards…',

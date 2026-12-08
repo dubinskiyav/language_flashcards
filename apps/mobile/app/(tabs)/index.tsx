@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,6 +18,7 @@ import { ModuleListItem } from '@/src/components/ModuleListItem';
 import { listModules } from '@/src/db/modules.repo';
 import { useLocalDataRevision } from '@/src/db/revision';
 import { useI18n } from '@/src/i18n/I18nContext';
+import { filterModulesByTitle, useModulesFilter } from '@/src/modules/filter';
 import { syncModulesFromServer } from '@/src/sync/modules.sync';
 import { describeError } from '@/src/utils/errors';
 
@@ -92,13 +93,22 @@ export default function ModulesScreen() {
   const isOffline = status === 'unavailable';
   const isLoading = modules === null;
 
+  // Фильтр набирается в заголовке экрана; он запоминается на устройстве.
+  const filter = useModulesFilter();
+  const visibleModules = useMemo(
+    () => filterModulesByTitle(modules ?? [], filter),
+    [modules, filter],
+  );
+  /** Модули есть, но ни один не попал под фильтр — это не «модулей нет». */
+  const nothingFound = modules !== null && modules.length > 0 && visibleModules.length === 0;
+
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={
-        modules !== null && modules.length === 0 ? styles.emptyContent : undefined
+        modules !== null && visibleModules.length === 0 ? styles.emptyContent : undefined
       }
-      data={modules ?? []}
+      data={visibleModules}
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => <ModuleListItem module={item} />}
       refreshControl={
@@ -137,6 +147,12 @@ export default function ModulesScreen() {
       ListEmptyComponent={
         isLoading ? (
           <ActivityIndicator color={colors.tint} />
+        ) : nothingFound ? (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: colors.muted }]}>
+              {t('modules.notFound')}
+            </Text>
+          </View>
         ) : (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
