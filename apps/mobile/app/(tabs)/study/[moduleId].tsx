@@ -38,10 +38,19 @@ import type { FlashCardHandle } from '@/src/study/FlashCard';
 import {
   onStudyCardsRefreshRequested,
   onStudyProgressResetRequested,
+  onStudyShowBackFirstToggleRequested,
+  resetStudyShowBackFirst,
   setStudyCardsRefreshing,
+  setStudyShowBackFirst,
 } from '@/src/study/studyEvents';
 import { buildRound } from '@/src/study/queue';
-import { DEFAULT_STUDY_SETTINGS } from '@/src/study/settings';
+import {
+  cachedShowBackFirst,
+  DEFAULT_STUDY_SETTINGS,
+  readShowBackFirst,
+  resolveStudySide,
+  storeShowBackFirst,
+} from '@/src/study/settings';
 import { StudyCounters } from '@/src/study/StudyCounters';
 import { TrophyView } from '@/src/study/TrophyView';
 import { stopSpeech } from '@/src/speech/speech';
@@ -105,6 +114,15 @@ export default function StudyScreen() {
   const [justFinished, setJustFinished] = useState(false);
   /** Свайп влево удаляет карточку только в своих модулях — как в вебе. */
   const [canDelete, setCanDelete] = useState(false);
+  /**
+   * Залипла ли кнопка «Обратная сторона»: карточка начинается со стороны
+   * перевода. Выбор свой у каждого модуля и лежит в `app_flag`. Начальное
+   * значение берём из кэша в памяти: иначе при повторном входе карточка успела
+   * бы показать лицевую сторону и перевернулась на глазах.
+   */
+  const [showBackFirst, setShowBackFirst] = useState(
+    () => moduleId !== undefined && cachedShowBackFirst(moduleId) === true,
+  );
 
   const pan = useRef(new Animated.ValueXY()).current;
   /** Чёрная вспышка на весь экран в начале нового круга. */
@@ -292,6 +310,40 @@ export default function StudyScreen() {
       void load();
     }
   }, [status, load, t]);
+
+  /**
+   * Читаем залипание кнопки «Обратная сторона». Значение нужно и нижнему меню:
+   * таб-бар не знает открытый модуль, поэтому экран публикует флаг в `studyEvents`.
+   * Сначала отдаём то, что уже знаем из кэша (`null` — модуль ещё не открывали),
+   * затем уточняем по SQLite. На выходе состояние очищаем: иначе следующий модуль
+   * с отжатой кнопкой сначала показал бы плашку прошлого модуля и «отжал» её.
+   */
+  useEffect(() => {
+    if (moduleId === undefined) {
+      return;
+    }
+
+    // Кэш в памяти помнит прошлый выбор: плашка появляется сразу, без ожидания базы.
+    setStudyShowBackFirst(cachedShowBackFirst(moduleId));
+
+    let cancelled = false;
+
+    void readShowBackFirst(moduleId)
+      .catch(() => false)
+      .then((value) => {
+        if (cancelled) {
+          return;
+        }
+
+        setShowBackFirst(value);
+        setStudyShowBackFirst(value);
+      });
+
+    return () => {
+      cancelled = true;
+      resetStudyShowBackFirst();
+    };
+  }, [moduleId]);
 
   // Новый круг начался: весь экран коротко вспыхивает чёрным.
   useEffect(() => {
@@ -794,6 +846,30 @@ export default function StudyScreen() {
 
   useEffect(() => onStudyCardsRefreshRequested(refreshCards), [refreshCards]);
 
+  /**
+   * Кнопка «Обратная сторона» в нижнем меню: сторона меняется местами, а текущая
+   * карточка сразу возвращается к первой поверхности — сторона, которую только
+   * что читали, становится лицевой, поэтому переключение видно немедленно.
+   */
+  const toggleShowBackFirst = useCallback(() => {
+    if (moduleId === undefined) {
+      return;
+    }
+
+    const next = !showBackFirst;
+
+    setShowBackFirst(next);
+    setStudyShowBackFirst(next);
+    stopSpeech();
+    setStep(0);
+    setViewKey((value) => value + 1);
+
+    // Ошибка записи не мешает смотреть карточку: выбор проживёт до выхода.
+    void storeShowBackFirst(moduleId, next).catch(() => {});
+  }, [moduleId, showBackFirst]);
+
+  useEffect(() => onStudyShowBackFirstToggleRequested(toggleShowBackFirst), [toggleShowBackFirst]);
+
   const card = queue[index] ?? null;
 
   // Озвучка относится к показанной карточке: сменили карточку или закрыли
@@ -831,23 +907,18 @@ export default function StudyScreen() {
     extrapolate: 'clamp',
   });
 
+  // Залипшая «Обратная сторона» меняет сторону местами: первой показываем сторону
+  // перевода, а исходный термин остаётся на обороте.
+  const firstSide = resolveStudySide(showBackFirst);
   const frontTerm =
-    DEFAULT_STUDY_SETTINGS.side === 'source'
-      ? (card?.termSource ?? '')
-      : (card?.termTarget ?? '');
+    firstSide === 'source' ? (card?.termSource ?? '') : (card?.termTarget ?? '');
   const backTerm =
-    DEFAULT_STUDY_SETTINGS.side === 'source'
-      ? (card?.termTarget ?? '')
-      : (card?.termSource ?? '');
+    firstSide === 'source' ? (card?.termTarget ?? '') : (card?.termSource ?? '');
   // Язык каждой стороны совпадает с языком модуля; null — модуль ещё не прочитан.
   const frontLanguage =
-    DEFAULT_STUDY_SETTINGS.side === 'source'
-      ? (languages?.source ?? null)
-      : (languages?.target ?? null);
+    firstSide === 'source' ? (languages?.source ?? null) : (languages?.target ?? null);
   const backLanguage =
-    DEFAULT_STUDY_SETTINGS.side === 'source'
-      ? (languages?.target ?? null)
-      : (languages?.source ?? null);
+    firstSide === 'source' ? (languages?.target ?? null) : (languages?.source ?? null);
   // Карточка с картинкой листается тремя поверхностями: картинка → термин → перевод.
   const cardFileId = card?.fileId ?? null;
   const hasImage = cardFileId !== null;

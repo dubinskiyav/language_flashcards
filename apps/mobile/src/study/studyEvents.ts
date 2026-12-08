@@ -1,15 +1,26 @@
 /**
  * Кнопки нижнего меню на экране изучения. Таб-бар не знает, какой модуль открыт,
  * поэтому кнопки только сообщают о нажатии, а экран изучения сам решает, что
- * делать: очистить прогресс модуля или перечитать карточки с сервера.
+ * делать: очистить прогресс модуля, перечитать карточки с сервера или
+ * переключить сторону карточки.
  */
 type Listener = () => void;
 
 const progressResetListeners = new Set<Listener>();
 const cardsRefreshListeners = new Set<Listener>();
+const showBackFirstToggleListeners = new Set<Listener>();
 /** Идёт перечитывание карточек: кнопка в нижнем меню показывает это состояние. */
 const cardsRefreshingListeners = new Set<Listener>();
 let cardsRefreshing = false;
+/**
+ * Залипла ли кнопка «Обратная сторона» для открытого модуля. Значение знает
+ * экран изучения (оно лежит в SQLite), сюда он его только публикует — так
+ * нижнее меню рисует кнопку в нажатом состоянии. `null` — экран ещё не сказал
+ * ничего про этот модуль: кнопку показываем отжатой, чтобы не мигать плашкой
+ * прошлого модуля.
+ */
+const showBackFirstListeners = new Set<Listener>();
+let showBackFirst: boolean | null = null;
 
 /** Подписка на событие: возвращает функцию отписки. */
 function subscribe(listeners: Set<Listener>, listener: Listener): () => void {
@@ -69,4 +80,47 @@ export function setStudyCardsRefreshing(refreshing: boolean): void {
 
   cardsRefreshing = refreshing;
   emit(cardsRefreshingListeners);
+}
+
+/** Подписка на нажатие «Обратная сторона». */
+export function onStudyShowBackFirstToggleRequested(listener: Listener): () => void {
+  return subscribe(showBackFirstToggleListeners, listener);
+}
+
+/** Нажатие кнопки «Обратная сторона» в нижнем меню. */
+export function requestStudyShowBackFirstToggle(): void {
+  emit(showBackFirstToggleListeners);
+}
+
+/**
+ * Залипла ли «Обратная сторона» прямо сейчас. Снимок для `useSyncExternalStore`
+ * в нижнем меню: кнопка показывает нажатое состояние открытого модуля, `null` —
+ * состояние ещё неизвестно (рисуем кнопку отжатой).
+ */
+export function isStudyShowBackFirst(): boolean | null {
+  return showBackFirst;
+}
+
+/** Подписка на изменение нажатого состояния «Обратной стороны». */
+export function onStudyShowBackFirstChange(listener: Listener): () => void {
+  return subscribe(showBackFirstListeners, listener);
+}
+
+/** Экран изучения сообщает нижнему меню, залипла ли «Обратная сторона». */
+export function setStudyShowBackFirst(value: boolean | null): void {
+  if (showBackFirst === value) {
+    return;
+  }
+
+  showBackFirst = value;
+  emit(showBackFirstListeners);
+}
+
+/**
+ * Экран изучения закрылся (или открыл другой модуль): нажатость прошлого модуля
+ * больше не показываем, иначе кнопка следующего модуля сначала выглядела бы
+ * нажатой и «отжималась» после чтения флага из SQLite.
+ */
+export function resetStudyShowBackFirst(): void {
+  setStudyShowBackFirst(null);
 }

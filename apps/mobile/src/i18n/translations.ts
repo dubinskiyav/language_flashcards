@@ -81,6 +81,9 @@ const ru = {
   'study.learnedAria': 'Изучено, отметить карточку как выученную',
   'study.reset': 'Начать заново',
   'study.refreshFromServer': 'Перечитать с сервера',
+  'study.showBackFirst': 'Обратная сторона',
+  'study.showBackFirstHint':
+    'Показывать обратную сторону первой: карточка начинается со стороны перевода',
   'study.imageAlt': 'Изображение карточки',
 
   'trophy.title': 'Модуль пройден!',
@@ -246,6 +249,9 @@ const en: Record<TranslationKey, string> = {
   'study.learnedAria': 'Learned, mark the card as learned',
   'study.reset': 'Start over',
   'study.refreshFromServer': 'Reload from server',
+  'study.showBackFirst': 'Reverse side',
+  'study.showBackFirstHint':
+    'Show the reverse side first: the card starts with the translation side',
   'study.imageAlt': 'Card image',
 
   'trophy.title': 'Module complete!',

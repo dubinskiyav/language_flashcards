@@ -7,9 +7,12 @@ import Colors from '@/constants/Colors';
 import { useI18n } from '@/src/i18n/I18nContext';
 import {
   isStudyCardsRefreshing,
+  isStudyShowBackFirst,
   onStudyCardsRefreshingChange,
+  onStudyShowBackFirstChange,
   requestStudyCardsRefresh,
   requestStudyProgressReset,
+  requestStudyShowBackFirstToggle,
 } from '@/src/study/studyEvents';
 
 /** Кнопки действий показываем только на экране изучения модуля. */
@@ -19,8 +22,9 @@ function isStudyRoute(routeName: string): boolean {
 
 /**
  * Нижнее меню приложения. На экране изучения над вкладками добавляются кнопки
- * «Очистить прогресс» и «Перечитать с сервера»: экран сам очищает прогресс
- * открытого модуля или скачивает карточки заново.
+ * «Начать заново», «Перечитать с сервера» и «Обратная сторона»: экран сам
+ * очищает прогресс открытого модуля, скачивает карточки заново или переключает
+ * сторону, с которой начинается карточка.
  */
 export function StudyTabBar(props: BottomTabBarProps) {
   const colors = Colors[useColorScheme()];
@@ -29,6 +33,12 @@ export function StudyTabBar(props: BottomTabBarProps) {
   const showActions = activeRoute !== undefined && isStudyRoute(activeRoute.name);
   /** Перечитывание идёт: кнопка подписана на состояние экрана изучения. */
   const refreshing = useSyncExternalStore(onStudyCardsRefreshingChange, isStudyCardsRefreshing);
+  /**
+   * Залипла ли «Обратная сторона»: состояние тоже знает экран изучения. `null` —
+   * про открытый модуль ещё ничего не известно, кнопку рисуем отжатой.
+   */
+  const showBackFirst = useSyncExternalStore(onStudyShowBackFirstChange, isStudyShowBackFirst);
+  const sideActive = showBackFirst === true;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -54,6 +64,32 @@ export function StudyTabBar(props: BottomTabBarProps) {
               {refreshing ? t('study.refreshing') : t('study.refreshFromServer')}
             </Text>
           </Pressable>
+
+          {/* Залипающая кнопка: нажатое состояние остаётся до повторного нажатия
+              и переживает перезапуск приложения (флаг модуля в SQLite). */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: sideActive }}
+            accessibilityLabel={t('study.showBackFirstHint')}
+            onPress={requestStudyShowBackFirstToggle}
+            style={({ pressed }) => [
+              styles.action,
+              styles.actionDivider,
+              { borderLeftColor: colors.border, opacity: pressed ? 0.6 : 1 },
+            ]}>
+            <Text
+              style={[
+                styles.sideText,
+                sideActive
+                  ? [
+                      styles.sideTextActive,
+                      { backgroundColor: colors.tint, color: colors.background },
+                    ]
+                  : { color: colors.text },
+              ]}>
+              {t('study.showBackFirst')}
+            </Text>
+          </Pressable>
         </View>
       )}
 
@@ -76,17 +112,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
+    paddingVertical: 4,
   },
   actionDivider: {
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
+  /* Кнопок в ряду три: подписи переносятся по словам, а не обрезаются. */
   resetText: {
     color: '#ff3b30',
     fontSize: 13,
     fontWeight: '600',
+    lineHeight: 16,
+    textAlign: 'center',
   },
   refreshText: {
     fontSize: 13,
     fontWeight: '600',
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  /* «Обратная сторона»: в нажатом состоянии подпись превращается в залитую
+     плашку акцентного цвета с инверсией текста — синий текст у соседней кнопки
+     «Перечитать с сервера» больше не путает. */
+  sideText: {
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 16,
+    textAlign: 'center',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    overflow: 'hidden',
+  },
+  sideTextActive: {
+    fontWeight: '700',
   },
 });
