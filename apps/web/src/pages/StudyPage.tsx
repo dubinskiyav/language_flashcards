@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import { fetchCards } from '../api/cards';
+import { deleteCard, fetchCards } from '../api/cards';
 import { fetchImage } from '../api/files';
 import { ApiError } from '../api/http';
 import { fetchModule } from '../api/modules';
@@ -197,7 +197,7 @@ export function StudyPage() {
 }
 
 type Phase = 'study' | 'finished';
-type PendingAction = 'reset' | 'refresh' | null;
+type PendingAction = 'reset' | 'refresh' | 'delete' | null;
 
 /**
  * Что сейчас на карточке: изображение, лицевая сторона или обратная.
@@ -211,6 +211,8 @@ interface StudyState {
   learned: ReadonlySet<string>;
   /** Отложенные до следующего круга; в текущей очереди их нет. */
   unlearned: ReadonlySet<string>;
+  /** Удалённые карточки: сервер ещё может отдавать их, пока кэш не обновился. */
+  deleted: ReadonlySet<string>;
   /** Карточки текущего круга — те, по которым ещё нет ответа. */
   queue: Card[];
   index: number;
@@ -274,6 +276,7 @@ function createStudyState(
 ): StudyState {
   const learned = new Set<string>();
   const unlearned = new Set<string>();
+  const deleted = new Set<string>();
   const moduleCardIds = new Set(cards.map((card) => card.id));
 
   for (const item of progress.cards) {
@@ -304,6 +307,7 @@ function createStudyState(
   return {
     learned,
     unlearned,
+    deleted,
     queue,
     index: 0,
     stage: firstStage(queue[0], imagesAvailable),
@@ -464,7 +468,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       if (startsNewRound) {
         nextUnlearned.clear();
         nextQueue = buildRound(
-          cards,
+          cards.filter((item) => !current.deleted.has(item.id)),
           nextLearned,
           nextUnlearned,
           DEFAULT_STUDY_SETTINGS.order,
@@ -489,6 +493,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
     commit({
       learned: nextLearned,
       unlearned: nextUnlearned,
+      deleted: current.deleted,
       queue: nextQueue,
       index: nextIndex,
       stage: firstStage(nextCard ?? undefined, module.isOwner),
@@ -515,6 +520,134 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       void queryClient.invalidateQueries({ queryKey: progressKey });
       setError(describeError(saveError, t('study.saveAnswerError')));
     });
+  }
+
+  /**
+   * Удаляет текущую карточку без подтверждения: свайп влево.
+   *
+   * Экран сразу переходит к следующей карточке, а запрос на сервер уходит в
+   * общую очередь после уже сохранённых ответов. Если удалить не получилось,
+   * состояние откатывается к снимку — пользователь увидит ту же карточку.
+   */
+  function deleteCurrent(): void {
+    if (pendingRef.current !== null || !module.isOwner) {
+      return;
+    }
+
+    const previous = stateRef.current;
+    const card = previous.queue[previous.index];
+
+    if (card === undefined) {
+      return;
+    }
+
+    pendingRef.current = 'delete';
+    setPending('delete');
+    setError(null);
+    stopSpeech();
+
+    const nextLearned = new Set(previous.learned);
+    nextLearned.delete(card.id);
+    const nextUnlearned = new Set(previous.unlearned);
+    nextUnlearned.delete(card.id);
+    const deleted = new Set(previous.deleted);
+    deleted.add(card.id);
+    const availableCards = cards.filter((item) => !deleted.has(item.id));
+
+    let nextQueue = previous.queue.filter((item) => item.id !== card.id);
+    let nextIndex = previous.index;
+    let startsNewRound = false;
+
+    // Удалили последнюю карточку круга: отложенные возвращаются в новый круг,
+    // иначе изучение модуля закончено.
+    if (nextIndex >= nextQueue.length) {
+      nextIndex = 0;
+      startsNewRound = nextUnlearned.size > 0;
+
+      if (startsNewRound) {
+        nextUnlearned.clear();
+        nextQueue = buildRound(
+          availableCards,
+          nextLearned,
+          nextUnlearned,
+          DEFAULT_STUDY_SETTINGS.order,
+          null,
+        );
+        setRound((value) => value + 1);
+      } else {
+        nextQueue = [];
+      }
+    }
+
+    const nextCard = nextQueue[nextIndex] ?? null;
+
+    if (nextCard === null) {
+      setJustFinished(true);
+    }
+
+    setViewKey((value) => value + 1);
+    commit({
+      learned: nextLearned,
+      unlearned: nextUnlearned,
+      deleted,
+      queue: nextQueue,
+      index: nextIndex,
+      stage: firstStage(nextCard ?? undefined, module.isOwner),
+      phase: nextCard === null ? 'finished' : 'study',
+    });
+
+    // В кэше прогресса удалённой карточки быть не должно: сервер удалит её
+    // строку каскадом, но экран не должен ждать перечитывания.
+    queryClient.setQueryData(
+      progressKey,
+      buildProgress(module.id, availableCards, nextLearned, nextUnlearned, nextCard?.id ?? null),
+    );
+
+    // Сначала дожидаемся ответов, уже поставленных в очередь: удаление должно
+    // идти после них. Затем переносим «текущую» карточку на следующую.
+    void enqueueProgressSave(module.id, async () => {
+      await deleteCard(card.id);
+
+      try {
+        await setCurrentCard(module.id, nextCard?.id ?? null);
+      } catch {
+        // Карточка уже удалена: позиция «текущей» не критична — при следующем
+        // входе прогресс перечитается с сервера.
+      }
+    })
+      .then(
+        () => {
+          // Обновление кэша не должно откатывать уже успешное удаление.
+          void Promise.all([
+            queryClient.invalidateQueries({ queryKey: moduleKeys.cards(module.id) }),
+            queryClient.invalidateQueries({ queryKey: moduleKeys.detail(module.id) }),
+            queryClient.invalidateQueries({ queryKey: moduleKeys.list() }),
+            queryClient.invalidateQueries({ queryKey: progressKey }),
+          ]).catch(() => undefined);
+        },
+        (deleteError: unknown) => {
+          // Сервер не удалил карточку — возвращаем очередь и прогресс как было.
+          commit(previous);
+          setJustFinished(false);
+          setViewKey((value) => value + 1);
+          queryClient.setQueryData(
+            progressKey,
+            buildProgress(
+              module.id,
+              cards,
+              previous.learned,
+              previous.unlearned,
+              previous.queue[previous.index]?.id ?? null,
+            ),
+          );
+          setError(describeError(deleteError, t('study.deleteCardError')));
+          void queryClient.invalidateQueries({ queryKey: progressKey });
+        },
+      )
+      .finally(() => {
+        pendingRef.current = null;
+        setPending(null);
+      });
   }
 
   async function handleReset(): Promise<void> {
@@ -569,15 +702,17 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const busy = pending !== null;
 
   // Считаем только карточки модуля: в прогрессе могли остаться удалённые.
-  const learnedCount = cards.reduce(
+  // Только что удалённые свайпом не ждут перечитывания списка с сервера.
+  const visibleCards = cards.filter((item) => !state.deleted.has(item.id));
+  const learnedCount = visibleCards.reduce(
     (count, item) => (state.learned.has(item.id) ? count + 1 : count),
     0,
   );
-  const unlearnedCount = cards.reduce(
+  const unlearnedCount = visibleCards.reduce(
     (count, item) => (state.unlearned.has(item.id) ? count + 1 : count),
     0,
   );
-  const remainingCount = Math.max(cards.length - learnedCount - unlearnedCount, 0);
+  const remainingCount = Math.max(visibleCards.length - learnedCount - unlearnedCount, 0);
 
   const frontTerm =
     card === null
@@ -648,6 +783,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               flipped={flipped}
               onFlip={flip}
               onAnswer={answer}
+              onDelete={module.isOwner ? deleteCurrent : undefined}
               frontImage={frontImage}
             />
             {!termHidden && (
@@ -662,13 +798,13 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
         </>
       ) : justFinished ? (
         // Завершили модуль только что: кубок + салют, экран сам уходит к списку.
-        <TrophyView learned={learnedCount} total={cards.length} />
+        <TrophyView learned={learnedCount} total={visibleCards.length} />
       ) : (
         // Уже пройденный модуль: кубок больше не показываем, а даём начать заново.
         <div className="study-trophy">
           <h2>{t('trophy.title')}</h2>
           <p className="muted">
-            {t('trophy.summary', { learned: learnedCount, total: cards.length })}
+            {t('trophy.summary', { learned: learnedCount, total: visibleCards.length })}
           </p>
           <button
             type="button"

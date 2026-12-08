@@ -1277,6 +1277,16 @@ button.study-counter-learned:hover:not(:disabled) {
   background: #c62828;
 }
 
+/* Свайп влево удаляет карточку: бейдж держится у правого края, потому что
+   карточка уезжает влево и открывает именно правую часть. */
+.study-swipe-badge-delete {
+  top: 50%;
+  right: 14px;
+  left: auto;
+  transform: translateY(-50%);
+  background: #8e1b1b;
+}
+
 .study-controls {
   display: flex;
   justify-content: center;

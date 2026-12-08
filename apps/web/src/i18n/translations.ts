@@ -140,7 +140,7 @@ const ru = {
   'modules.progressPartial': 'Выучен частично',
   'modules.library': 'Библиотека',
   'modules.libraryTitle': 'Библиотека модулей',
-  'modules.libraryHint': 'Общие модули: открыть их нельзя, но можно скопировать себе.',
+  'modules.libraryHint': 'Общие модули: открыть их нельзя, но можно скопировать себе. Зелёные — уже в личной библиотеке.',
   'modules.libraryLoading': 'Загружаем библиотеку…',
   'modules.libraryLoadError': 'Не удалось загрузить библиотеку',
   'modules.libraryEmpty': 'В библиотеке пока нет модулей.',
@@ -223,8 +223,10 @@ const ru = {
   'study.refreshProgress': 'Перечитать прогресс',
   'study.swipeLearned': 'ИЗУЧЕНО',
   'study.swipeUnlearned': 'НЕ ИЗУЧЕНО',
+  'study.swipeDelete': 'УДАЛИТЬ',
   'study.cardAria':
-    'Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено',
+    'Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено, влево — удалить',
+  'study.deleteCardError': 'Не удалось удалить карточку',
   'study.imageAlt': 'Изображение к карточке',
 
   'trophy.title': 'Модуль пройден!',
@@ -386,7 +388,7 @@ const en: Record<TranslationKey, string> = {
   'modules.progressPartial': 'Partially learned',
   'modules.library': 'Library',
   'modules.libraryTitle': 'Module library',
-  'modules.libraryHint': 'Shared modules: you cannot open them, but you can copy them.',
+  'modules.libraryHint': 'Shared modules: you cannot open them, but you can copy them. Green ones are already in your personal library.',
   'modules.libraryLoading': 'Loading the library…',
   'modules.libraryLoadError': 'Could not load the library',
   'modules.libraryEmpty': 'The library has no modules yet.',
@@ -469,8 +471,10 @@ const en: Record<TranslationKey, string> = {
   'study.refreshProgress': 'Reload progress',
   'study.swipeLearned': 'LEARNED',
   'study.swipeUnlearned': 'NOT LEARNED',
+  'study.swipeDelete': 'DELETE',
   'study.cardAria':
-    'Card. Tap to flip; swipe up — learned, down — not learned',
+    'Card. Tap to flip; swipe up — learned, down — not learned, left — delete',
+  'study.deleteCardError': 'Could not delete the card',
   'study.imageAlt': 'Image for the card',
 
   'trophy.title': 'Module complete!',

@@ -3,7 +3,7 @@ import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from
 
 import { useI18n } from '../i18n/I18nContext';
 
-/** Смещение по вертикали, после которого жест считается свайпом. */
+/** Смещение, после которого жест считается свайпом (в любую сторону). */
 const SWIPE_THRESHOLD = 90;
 /** Минимальное смещение, после которого жест перестаёт быть нажатием. */
 const MOVE_THRESHOLD = 8;
@@ -23,13 +23,18 @@ interface FlashCardProps {
   /** Свайп вверх/вниз — ответ по карточке. */
   onAnswer: (direction: SwipeDirection) => void;
   /**
+   * Свайп влево — удалить карточку. Не передан — жест влево игнорируется
+   * (например, когда удалять карточку нельзя).
+   */
+  onDelete?: () => void;
+  /**
    * Изображение вместо лицевой стороны: карточка сначала показывает картинку,
    * а термин открывается по нажатию.
    */
   frontImage?: ReactNode;
 }
 
-type GestureMode = 'swipe' | 'scroll' | 'ignored' | null;
+type GestureMode = 'swipe' | 'delete' | 'scroll' | 'ignored' | null;
 
 interface Gesture {
   pointerId: number;
@@ -41,7 +46,7 @@ interface Gesture {
 }
 
 /**
- * Карточка с переворотом и вертикальным свайпом.
+ * Карточка с переворотом, вертикальным свайпом-ответом и удалением влево.
  *
  * Длинный текст прокручивается тем же пальцем: если в направлении движения
  * есть куда скроллить — жест листает текст, иначе становится ответом.
@@ -52,9 +57,11 @@ export function FlashCard({
   flipped,
   onFlip,
   onAnswer,
+  onDelete,
   frontImage,
 }: FlashCardProps) {
   const { t } = useI18n();
+  const [dragX, setDragX] = useState(0);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -158,7 +165,8 @@ export function FlashCard({
       }
 
       if (Math.abs(dy) < Math.abs(dx)) {
-        gesture.mode = 'ignored';
+        // Влево — удаление, вправо — не жест карточки: не мешаем нажатию.
+        gesture.mode = dx < 0 && onDelete !== undefined ? 'delete' : 'ignored';
         return;
       }
 
@@ -182,6 +190,13 @@ export function FlashCard({
       return;
     }
 
+    if (gesture.mode === 'delete') {
+      setDragX(dx);
+      setDragY(0);
+      return;
+    }
+
+    setDragX(0);
     setDragY(dy);
   }
 
@@ -197,6 +212,18 @@ export function FlashCard({
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    if (gesture.mode === 'delete') {
+      const dx = event.clientX - gesture.startX;
+      setDragX(0);
+      setDragY(0);
+
+      if (dx < -SWIPE_THRESHOLD) {
+        onDelete?.();
+      }
+
+      return;
     }
 
     if (gesture.mode === 'swipe') {
@@ -228,6 +255,7 @@ export function FlashCard({
   function cancelGesture(): void {
     gestureRef.current = null;
     setDragging(false);
+    setDragX(0);
     setDragY(0);
   }
 
@@ -252,12 +280,13 @@ export function FlashCard({
 
   const learnedOpacity = Math.min(Math.max(-dragY / SWIPE_THRESHOLD, 0), 1);
   const unlearnedOpacity = Math.min(Math.max(dragY / SWIPE_THRESHOLD, 0), 1);
+  const deleteOpacity = Math.min(Math.max(-dragX / SWIPE_THRESHOLD, 0), 1);
 
   return (
     <div
       ref={rootRef}
       className={`study-flashcard${dragging ? ' is-dragging' : ''}`}
-      style={{ transform: `translateY(${dragY}px)` }}
+      style={{ transform: `translate(${dragX}px, ${dragY}px)` }}
       role="button"
       tabIndex={0}
       aria-label={t('study.cardAria')}
@@ -267,6 +296,15 @@ export function FlashCard({
       onPointerCancel={cancelGesture}
       onKeyDown={handleKeyDown}
     >
+      {onDelete !== undefined && (
+        <span
+          className="study-swipe-badge study-swipe-badge-delete"
+          style={{ opacity: deleteOpacity }}
+          aria-hidden="true"
+        >
+          {t('study.swipeDelete')}
+        </span>
+      )}
       <span
         className="study-swipe-badge study-swipe-badge-learned"
         style={{ opacity: learnedOpacity }}
