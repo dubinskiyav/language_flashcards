@@ -356,10 +356,10 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   const [justFinished, setJustFinished] = useState(false);
   /**
    * Залипающая кнопка «Обратная сторона»: карточка начинает со стороны
-   * перевода. Выбор локальный, поэтому хранится в браузере и не зависит
-   * от прогресса на сервере.
+   * перевода. Выбор локальный и свой у каждого модуля, поэтому хранится
+   * в браузере под ключом с id модуля и не зависит от прогресса на сервере.
    */
-  const [showBackFirst, setShowBackFirst] = useState(readShowBackFirst);
+  const [showBackFirst, setShowBackFirst] = useState(() => readShowBackFirst(module.id));
 
   const stateRef = useRef(state);
   const pendingRef = useRef<PendingAction>(null);
@@ -449,7 +449,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
    */
   function toggleShowBackFirst(): void {
     const next = !showBackFirst;
-    storeShowBackFirst(next);
+    storeShowBackFirst(module.id, next);
     setShowBackFirst(next);
     stopSpeech();
 

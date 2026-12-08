@@ -24,23 +24,29 @@ export const DEFAULT_STUDY_SETTINGS: StudySettings = {
 /**
  * Ключ залипающей кнопки «Обратная сторона»: показывает ли карточка первой
  * сторону перевода. Выбор локальный для браузера и не зависит от аккаунта —
- * это режим просмотра, а не данные прогресса.
+ * это режим просмотра, а не данные прогресса. Настройка своя у каждого модуля:
+ * к ключу добавляется id модуля.
  */
-const SHOW_BACK_FIRST_STORAGE_KEY = 'languageFlashcards.study.showBackFirst';
+const SHOW_BACK_FIRST_STORAGE_PREFIX = 'languageFlashcards.study.showBackFirst';
+
+/** Ключ настройки конкретного модуля в `localStorage`. */
+function showBackFirstKey(moduleId: string): string {
+  return `${SHOW_BACK_FIRST_STORAGE_PREFIX}.${moduleId}`;
+}
 
 /** Залипание кнопки «Обратная сторона» переживает перезагрузку страницы. */
-export function readShowBackFirst(): boolean {
+export function readShowBackFirst(moduleId: string): boolean {
   try {
-    return window.localStorage.getItem(SHOW_BACK_FIRST_STORAGE_KEY) === 'true';
+    return window.localStorage.getItem(showBackFirstKey(moduleId)) === 'true';
   } catch {
     // Приватный режим или запрет storage: кнопка просто не запоминается.
     return false;
   }
 }
 
-export function storeShowBackFirst(value: boolean): void {
+export function storeShowBackFirst(moduleId: string, value: boolean): void {
   try {
-    window.localStorage.setItem(SHOW_BACK_FIRST_STORAGE_KEY, String(value));
+    window.localStorage.setItem(showBackFirstKey(moduleId), String(value));
   } catch {
     // Приватный режим: выбор проживёт до перезагрузки.
   }
