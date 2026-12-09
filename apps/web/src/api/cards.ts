@@ -15,6 +15,11 @@ export function updateCard(cardId: string, input: UpdateCardRequest): Promise<Ca
   return apiRequest<Card>(`/cards/${cardId}`, { method: 'PATCH', body: input });
 }
 
+/** Копия карточки встаёт сразу за оригиналом; тексты и изображение те же. */
+export function duplicateCard(cardId: string): Promise<Card> {
+  return apiRequest<Card>(`/cards/${cardId}/duplicate`, { method: 'POST' });
+}
+
 export function deleteCard(cardId: string): Promise<void> {
   return apiRequest<void>(`/cards/${cardId}`, { method: 'DELETE' });
 }

@@ -65,6 +65,19 @@ export class CardController {
     return this.card.create(moduleId, student.studentId, dto);
   }
 
+  @Post('cards/:cardId/duplicate')
+  @ApiOperation({
+    summary: 'Дублировать карточку: копия встаёт сразу за оригиналом (только автор модуля)',
+  })
+  @ApiCreatedResponse({ type: CardDto, description: 'Созданная карточка' })
+  @ApiNotFoundResponse({ description: 'Карточка не найдена или её модуль чужой' })
+  duplicate(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Param('cardId', new ParseUUIDPipe()) cardId: string,
+  ): Promise<CardDto> {
+    return this.card.duplicate(cardId, student.studentId);
+  }
+
   @Patch('cards/:cardId')
   @ApiOperation({ summary: 'Изменить термины карточки (только автор модуля)' })
   @ApiOkResponse({ type: CardDto, description: 'Обновлённая карточка' })

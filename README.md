@@ -59,7 +59,8 @@ email по токену, `POST /auth/verify-email/resend` — повторное
 `/api/v1/modules`
 (CRUD модулей, каждый видит только свои), `/api/v1/modules/:moduleId/cards` и
 `/api/v1/cards/:cardId` (CRUD
-карточек), `/api/v1/sync` и `/api/v1/sync/modules/:moduleId/cards` (полные снимки
+карточек; `POST /api/v1/cards/:cardId/duplicate` — дубликат карточки сразу за
+оригиналом), `/api/v1/sync` и `/api/v1/sync/modules/:moduleId/cards` (полные снимки
 для офлайн-клиента); документация Swagger — `/api/docs`. Запуск в Docker — сервис
 `api` в `language_flashcards_compose` (см. его README).
 

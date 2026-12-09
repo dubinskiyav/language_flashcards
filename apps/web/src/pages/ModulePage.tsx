@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import { createCard, deleteCard, fetchCards, updateCard } from '../api/cards';
+import { createCard, deleteCard, duplicateCard, fetchCards, updateCard } from '../api/cards';
 import { ApiError } from '../api/http';
 import { languageLabel, useLanguages } from '../api/languages';
 import type { Language } from '../api/languages';
@@ -93,6 +93,11 @@ export function ModulePage() {
     },
   });
 
+  const cardDuplicateMutation = useMutation({
+    mutationFn: (cardId: string) => duplicateCard(cardId),
+    onSuccess: refreshAfterCardChange,
+  });
+
   const moduleDeleteMutation = useMutation({
     mutationFn: () => deleteModule(moduleId),
     onSuccess: async () => {
@@ -151,6 +156,11 @@ export function ModulePage() {
     editMutation.reset();
     editImage.reset();
     setEditingId(null);
+  }
+
+  /** Дублируется именно эта карточка — кнопка показывает ожидание. */
+  function isDuplicating(card: Card): boolean {
+    return cardDuplicateMutation.isPending && cardDuplicateMutation.variables === card.id;
   }
 
   function handleEditSubmit(event: FormEvent<HTMLFormElement>, card: Card) {
@@ -338,6 +348,14 @@ export function ModulePage() {
                           >
                             {t('common.delete')}
                           </button>
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() => cardDuplicateMutation.mutate(card.id)}
+                            disabled={isDuplicating(card)}
+                          >
+                            {isDuplicating(card) ? t('card.duplicating') : t('card.duplicate')}
+                          </button>
                         </>
                       )}
                     </span>
@@ -352,6 +370,12 @@ export function ModulePage() {
       {cardDeleteMutation.isError && (
         <p className="form-error" role="alert">
           {describeError(cardDeleteMutation.error, t('module.cardDeleteError'))}
+        </p>
+      )}
+
+      {cardDuplicateMutation.isError && (
+        <p className="form-error" role="alert">
+          {describeError(cardDuplicateMutation.error, t('card.duplicateError'))}
         </p>
       )}
 

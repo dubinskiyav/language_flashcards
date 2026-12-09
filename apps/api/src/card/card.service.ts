@@ -199,6 +199,102 @@ export class CardService {
     });
   }
 
+  /**
+   * Дублирует карточку: копия встаёт сразу за оригиналом, остальные карточки
+   * сдвигаются на одну позицию вниз. Тексты совпадают, изображение копируется
+   * в новый файл: один файл не может стоять в двух карточках (`card_file_ak`).
+   *
+   * Позиции уникальны в модуле (`card_module_position_ak`), поэтому сдвиг идёт
+   * в два шага через отрицательные значения: временная позиция гарантированно
+   * не совпадёт с занятой, тогда как обычный `card_position + 1` упал бы на
+   * уникальном индексе.
+   *
+   * @throws NotFoundException если карточки нет или её модуль принадлежит другому студенту
+   */
+  async duplicate(cardId: string, studentId: string): Promise<CardDto> {
+    return this.database.transaction(async (client) => {
+      const found = await client.query<{
+        card_module_id: string;
+        card_term_source: string;
+        card_term_target: string;
+        card_position: number;
+        card_file_id: string | null;
+      }>(
+        `SELECT c.card_module_id, c.card_term_source, c.card_term_target,
+                c.card_position, c.card_file_id
+           FROM card c
+           JOIN module m ON m.module_id = c.card_module_id
+          WHERE c.card_id = $1
+            AND m.module_student_id = $2
+          FOR UPDATE OF c`,
+        [cardId, studentId],
+      );
+      const source = found.rows[0];
+
+      if (source === undefined) {
+        throw new NotFoundException(CARD_NOT_FOUND);
+      }
+
+      // Строка модуля блокируется так же, как при добавлении карточки: иначе
+      // параллельная вставка заняла бы ту же позицию.
+      await client.query('SELECT 1 FROM module WHERE module_id = $1 FOR UPDATE', [
+        source.card_module_id,
+      ]);
+
+      await client.query(
+        `UPDATE card
+            SET card_position = -card_position - 1
+          WHERE card_module_id = $1
+            AND card_position > $2`,
+        [source.card_module_id, source.card_position],
+      );
+      await client.query(
+        `UPDATE card
+            SET card_position = -card_position
+          WHERE card_module_id = $1
+            AND card_position < 0`,
+        [source.card_module_id],
+      );
+
+      let fileId: string | null = null;
+
+      if (source.card_file_id !== null) {
+        const copied = await client.query<{ file_id: string }>(
+          `INSERT INTO file (
+             file_student_id, file_name, file_mime_type, file_size, file_sha256,
+             file_width, file_height, file_content
+           )
+           SELECT $2, file_name, file_mime_type, file_size, file_sha256,
+                  file_width, file_height, file_content
+             FROM file
+            WHERE file_id = $1
+           RETURNING file_id`,
+          [source.card_file_id, studentId],
+        );
+        fileId = copied.rows[0]?.file_id ?? null;
+      }
+
+      const inserted = await client.query<CardRow>(
+        `INSERT INTO card (
+           card_module_id, card_term_source, card_term_target, card_position, card_file_id
+         )
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING ${CARD_COLUMNS}`,
+        [
+          source.card_module_id,
+          source.card_term_source,
+          source.card_term_target,
+          source.card_position + 1,
+          fileId,
+        ],
+      );
+
+      await this.touchModule(client, source.card_module_id);
+
+      return mapCardRow(inserted.rows[0]!);
+    });
+  }
+
   /** Меняет `module_updated_at`: по нему клиент определяет изменённые модули. */
   private async touchModule(client: PoolClient, moduleId: string): Promise<void> {
     await client.query('UPDATE module SET module_updated_at = now() WHERE module_id = $1', [moduleId]);
