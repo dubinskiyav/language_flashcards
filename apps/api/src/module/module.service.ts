@@ -233,6 +233,122 @@ export class ModuleService {
     });
   }
 
+  /**
+   * Делит модуль на два: первые `keepCount` карточек остаются, остальные
+   * переезжают в новый модуль. Второй модуль получает то же название с «(2)»,
+   * «(3)»… — названия у одного студента уникальны (`module_student_title_ak`).
+   *
+   * Порядок карточек сохраняется: в новом модуле позиции начинаются с 0 и идут
+   * подряд. Изображения остаются привязанными к своим карточкам (владелец —
+   * тот же студент), прогресс изучения переезжает вместе с карточками, чтобы
+   * выученное не потерялось.
+   *
+   * @throws NotFoundException если модуля нет или он принадлежит другому студенту
+   * @throws BadRequestException если `keepCount` не оставляет карточек на обе части
+   */
+  async split(moduleId: string, studentId: string, keepCount: number): Promise<ModuleDto> {
+    return this.database.transaction(async (client) => {
+      const own = await client.query<{
+        module_title: string;
+        module_description: string | null;
+        module_is_public: boolean;
+        module_source_language_code: string;
+        module_target_language_code: string;
+      }>(
+        `SELECT module_title, module_description, module_is_public,
+                module_source_language_code, module_target_language_code
+           FROM module
+          WHERE module_id = $1
+            AND module_student_id = $2
+          FOR UPDATE`,
+        [moduleId, studentId],
+      );
+      const source = own.rows[0];
+
+      if (source === undefined) {
+        throw new NotFoundException(MODULE_NOT_FOUND);
+      }
+
+      // Карточки читаем по порядку показа: граница считается по ним, а не по
+      // значениям `card_position` (они могут быть неплотными).
+      const cards = await client.query<{ card_id: string }>(
+        `SELECT card_id
+           FROM card
+          WHERE card_module_id = $1
+          ORDER BY card_position, card_id`,
+        [moduleId],
+      );
+
+      if (keepCount >= cards.rows.length) {
+        throw new BadRequestException(
+          'Номер должен оставить карточки в обоих модулях: от 1 до числа карточек минус 1',
+        );
+      }
+
+      const moving = cards.rows.slice(keepCount).map((row) => row.card_id);
+
+      // Новые модули одного студента создаются по очереди: иначе параллельные
+      // разделения выберут одинаковое свободное название.
+      await client.query('SELECT 1 FROM student WHERE student_id = $1 FOR UPDATE', [studentId]);
+
+      const title = await this.splitModuleTitle(client, studentId, source.module_title);
+
+      const created = await client.query<{ module_id: string }>(
+        `INSERT INTO module (
+           module_student_id, module_title, module_description, module_is_public,
+           module_source_language_code, module_target_language_code
+         )
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING module_id`,
+        [
+          studentId,
+          title,
+          source.module_description,
+          source.module_is_public,
+          source.module_source_language_code,
+          source.module_target_language_code,
+        ],
+      );
+      const targetId = created.rows[0]!.module_id;
+
+      // Позиции переносим подряд с нуля; уникальность (модуль, позиция) не
+      // мешает: новый модуль пока пуст.
+      for (const [index, cardId] of moving.entries()) {
+        await client.query(
+          `UPDATE card
+              SET card_module_id = $2,
+                  card_position = $3
+            WHERE card_id = $1`,
+          [cardId, targetId, index],
+        );
+      }
+
+      // Прогресс привязан к модулю: без переноса выученные карточки «потерялись»
+      // бы в старом модуле, а в новом начались бы с нуля.
+      await client.query(
+        `UPDATE card_progress
+            SET card_progress_module_id = $2,
+                card_progress_updated_at = now()
+          WHERE card_progress_module_id = $1
+            AND card_progress_card_id = ANY($3::uuid[])`,
+        [moduleId, targetId, moving],
+      );
+
+      await client.query('UPDATE module SET module_updated_at = now() WHERE module_id = $1', [
+        moduleId,
+      ]);
+
+      const result = await client.query<ModuleRow>(
+        `SELECT ${MODULE_VIEW_COLUMNS_M}
+           FROM module m
+          WHERE m.module_id = $1`,
+        [targetId],
+      );
+
+      return mapModuleRow(result.rows[0]!, studentId);
+    });
+  }
+
   async findOwned(moduleId: string, studentId: string): Promise<ModuleDto> {
     return mapModuleRow(await this.requireOwnedRow(moduleId, studentId), studentId);
   }
@@ -375,6 +491,34 @@ export class ModuleService {
     while (true) {
       const suffix = counter === 1 ? ' (копия)' : ` (копия ${counter})`;
       const candidate = `${baseTitle}${suffix}`;
+
+      if (!taken.has(candidate)) {
+        return candidate;
+      }
+
+      counter += 1;
+    }
+  }
+
+  /**
+   * Название второго модуля при разделении: «(2)», «(3)» и так далее.
+   * Студент держим заблокированным (`FOR UPDATE`) — см. `split`.
+   */
+  private async splitModuleTitle(
+    client: PoolClient,
+    studentId: string,
+    baseTitle: string,
+  ): Promise<string> {
+    const result = await client.query<{ module_title: string }>(
+      'SELECT module_title FROM module WHERE module_student_id = $1',
+      [studentId],
+    );
+    const taken = new Set(result.rows.map((row) => row.module_title));
+
+    let counter = 2;
+
+    while (true) {
+      const candidate = `${baseTitle} (${counter})`;
 
       if (!taken.has(candidate)) {
         return candidate;

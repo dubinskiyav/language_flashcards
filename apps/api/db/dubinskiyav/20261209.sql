@@ -129,3 +129,178 @@ SELECT c.card_id, m.module_id, c.term_source, c.term_target, c.position
 -- перестановки карточек в интерфейсе).
 ON CONFLICT DO NOTHING;
 
+
+-- Модуль «20261209 - 3» создаётся, только если студент dubinskiyav существует.
+INSERT INTO module (
+    module_id,
+    module_student_id,
+    module_title,
+    module_is_public,
+    module_source_language_code,
+    module_target_language_code
+)
+SELECT
+    'd9222222-1111-4111-8111-000000000003'::uuid,
+    s.student_id,
+    '20261209 - 3',
+    false,
+    'ru',
+    'en'
+  FROM student s
+ WHERE s.student_login = 'dubinskiyav'
+ON CONFLICT (module_student_id, module_title) DO NOTHING;
+
+-- Карточки-предложения упр. 2A (1-6): одна карточка — одно предложение.
+WITH loaded_exercise (card_id, term_source, term_target, position) AS (
+    VALUES
+        ('d9555555-1111-4111-8111-000000000001'::uuid, 'Я стараюсь избегать поездок по городу в час пик, когда движение такое интенсивное.', 'I try to avoid travelling around the city during rush hour when there is so much traffic.', 0),
+        ('d9555555-1111-4111-8111-000000000002'::uuid, 'Я не люблю ездить на велосипеде по городу, если только там нет множества велосипедных дорожек. Мне так гораздо безопаснее.', 'I don''t like cycling in the city unless there are plenty of cycle lanes to use. I find it much safer.', 1),
+        ('d9555555-1111-4111-8111-000000000003'::uuid, 'За небольшую дополнительную плату железнодорожный билет могут отправить на ваш домашний адрес.', 'For a small additional charge the train ticket can be sent to your home address.', 2),
+        ('d9555555-1111-4111-8111-000000000004'::uuid, 'Важно, чтобы в городе ограничение скорости было низким, — так удаётся избежать аварий.', 'It''s important to keep the speed limit low in the city to avoid accidents.', 3),
+        ('d9555555-1111-4111-8111-000000000005'::uuid, 'У меня есть проездной, который даёт безлимитные поездки по городу, так что я могу поехать куда захочу.', 'I have a travel pass which gives me unlimited travel around the city, so I can go wherever I want.', 4),
+        ('d9555555-1111-4111-8111-000000000006'::uuid, 'Я нечасто беру такси, потому что это довольно дорого, но когда беру, всегда бронирую заранее.', 'I don''t often get a taxi as they are quite expensive, but when I do, I always book in advance.', 5)
+)
+INSERT INTO card (card_id, card_module_id, card_term_source, card_term_target, card_position)
+SELECT c.card_id, m.module_id, c.term_source, c.term_target, c.position
+  FROM loaded_exercise c
+  JOIN module m
+    ON m.module_student_id = (SELECT student_id FROM student WHERE student_login = 'dubinskiyav')
+   AND m.module_title = '20261209 - 3'
+-- ON CONFLICT без цели: гасит и совпадение по (модуль, позиция), и повторное
+-- использование уже существующего card_id (например, после ручной
+-- перестановки карточек в интерфейсе).
+ON CONFLICT DO NOTHING;
+
+
+-- Модуль «20261209 - 5» создаётся, только если студент dubinskiyav существует.
+INSERT INTO module (
+    module_id,
+    module_student_id,
+    module_title,
+    module_description,
+    module_is_public,
+    module_source_language_code,
+    module_target_language_code
+)
+SELECT
+    'd9222222-1111-4111-8111-000000000005'::uuid,
+    s.student_id,
+    '20261209 - 5',
+    'Аудиоскрипт 6.04',
+    false,
+    'ru',
+    'en'
+  FROM student s
+ WHERE s.student_login = 'dubinskiyav'
+ON CONFLICT (module_student_id, module_title) DO NOTHING;
+
+-- Карточки-предложения аудиоскрипта 6.04 (B = Boris, T = Tonya):
+-- одна карточка — одно предложение.
+WITH loaded_audio (card_id, term_source, term_target, position) AS (
+    VALUES
+        ('d9666666-1111-4111-8111-000000000001'::uuid, 'Итак, Тоня, не расскажешь, как лучше всего осмотреть лондонские достопримечательности на общественном транспорте?', 'OK, so Tonya, could you tell us the best way to see the London sights using public transport?', 0),
+        ('d9666666-1111-4111-8111-000000000002'::uuid, 'Как ты считаешь, какой вариант у нас лучший?', 'What do you think is our best option?', 1),
+        ('d9666666-1111-4111-8111-000000000003'::uuid, 'Да, разумеется.', 'Yes, absolutely.', 2),
+        ('d9666666-1111-4111-8111-000000000004'::uuid, 'Как я уже говорил вам раньше, я бы советовал вам прокатиться на речных катерах Thames Clipper.', 'As I was telling you earlier, I''d recommend you take the Thames Clipper river boats.', 3),
+        ('d9666666-1111-4111-8111-000000000005'::uuid, 'Я имею в виду, что речных катеров очень много, но прогулочные круизы, рассчитанные на туристов, стоят гораздо дороже.', 'I mean, there are lots of different river boats, but the cruises designed for tourists are much more expensive.', 4),
+        ('d9666666-1111-4111-8111-000000000006'::uuid, 'Thames Clipper — действительно хороший вариант, потому что по сути это общественный транспорт.', 'The Thames Clipper is really good because basically it''s public transport.', 5),
+        ('d9666666-1111-4111-8111-000000000007'::uuid, 'То есть ты хочешь сказать, что Thames Clipper дешевле, верно?', 'So what you''re saying is the Thames Clipper is cheaper, right?', 6),
+        ('d9666666-1111-4111-8111-000000000008'::uuid, 'Дешевле, чем круиз, да, верно.', 'Cheaper than a cruise, yes, that''s right.', 7),
+        ('d9666666-1111-4111-8111-000000000009'::uuid, 'И самое замечательное, что отдельный билет покупать не нужно, так как это часть лондонской системы общественного транспорта.', 'And the great thing about it is that you don''t need to buy a special ticket as it''s part of London''s public transport system.', 8),
+        ('d9666666-1111-4111-8111-000000000010'::uuid, 'Бронировать заранее не нужно: можно просто приложить проездной на входе и на выходе.', 'You don''t need to book in advance, you can just use your travel card to tap in and tap out.', 9),
+        ('d9666666-1111-4111-8111-000000000011'::uuid, 'И на катер легко попасть.', 'And it''s easy to get on a boat.', 10),
+        ('d9666666-1111-4111-8111-000000000012'::uuid, 'Нужно просто прийти на ближайшую станцию метро.', 'You just go to the nearest tube station.', 11),
+        ('d9666666-1111-4111-8111-000000000013'::uuid, 'Извини, я не расслышал, что ты сказал про «приложить на входе и на выходе».', 'Sorry, I didn''t catch what you said about ''tap in and tap out''.', 12),
+        ('d9666666-1111-4111-8111-000000000014'::uuid, 'Ах, да, конечно.', 'Oh, yes of course.', 13),
+        ('d9666666-1111-4111-8111-000000000015'::uuid, 'Вы можете использовать проездной или банковскую карту: прикладываете её к билетному автомату, и с неё автоматически списывается стоимость поездки.', 'You can use your travel card or your bank card and just tap the ticket machine and it automatically takes the fare for your journey.', 14),
+        ('d9666666-1111-4111-8111-000000000016'::uuid, 'А в конце поездки нужно ещё раз приложить карту.', 'You also have to tap out at the end of the journey.', 15),
+        ('d9666666-1111-4111-8111-000000000017'::uuid, 'Понятно.', 'I see.', 16),
+        ('d9666666-1111-4111-8111-000000000018'::uuid, 'Значит, нам не нужно бронировать заранее или покупать отдельный билет, действующий только на катер?', 'So we don''t have to book in advance or buy a special ticket that is valid just for the boat?', 17),
+        ('d9666666-1111-4111-8111-000000000019'::uuid, 'Совершенно верно.', 'That''s right.', 18),
+        ('d9666666-1111-4111-8111-000000000020'::uuid, 'Хорошо, отлично.', 'OK, that''s great.', 19),
+        ('d9666666-1111-4111-8111-000000000021'::uuid, 'И где ты посоветуешь нам сесть на катер?', 'And where would you suggest we get the boat?', 20),
+        ('d9666666-1111-4111-8111-000000000022'::uuid, 'Ну, есть два разных маршрута: один идёт вверх по реке, другой — вниз.', 'Well, there are two different routes – one which goes up the river and one which goes down.', 21),
+        ('d9666666-1111-4111-8111-000000000023'::uuid, 'Вы можете сесть и выйти в любой момент, как в автобусе или поезде.', 'You can hop on and hop off at any point, just like you do with the bus or a train.', 22),
+        ('d9666666-1111-4111-8111-000000000024'::uuid, 'Но у туристов очень популярен вариант сесть на катер у причала Вестминстер.', 'But a very popular option with visitors is to get the boat from Westminster Pier.', 23),
+        ('d9666666-1111-4111-8111-000000000025'::uuid, 'Вы доезжаете на метро до Вестминстера, а дальше там есть указатели.', 'You take the tube to Westminster and it''s signposted from there.', 24),
+        ('d9666666-1111-4111-8111-000000000026'::uuid, 'Извини, можешь повторить последнюю часть?', 'Sorry, can you just say that last bit again?', 25),
+        ('d9666666-1111-4111-8111-000000000027'::uuid, 'Куда нам ехать на метро?', 'Where do we take the tube?', 26),
+        ('d9666666-1111-4111-8111-000000000028'::uuid, 'До Вестминстера.', 'To Westminster.', 27),
+        ('d9666666-1111-4111-8111-000000000029'::uuid, 'Оттуда можно дойти пешком до причала Вестминстер.', 'You can walk to Westminster Pier from there.', 28),
+        ('d9666666-1111-4111-8111-000000000030'::uuid, 'Хорошо.', 'OK.', 29),
+        ('d9666666-1111-4111-8111-000000000031'::uuid, 'И вы едете на катере прямо по реке до самого Гринвича.', 'And you take the boat right along the river all the way to Greenwich.', 30),
+        ('d9666666-1111-4111-8111-000000000032'::uuid, 'Позвольте я уточню, правильно ли я всё понял.', 'So let me just check I''ve got this right.', 31),
+        ('d9666666-1111-4111-8111-000000000033'::uuid, 'Значит, мы можем добраться на катере от причала Вестминстер до Гринвича.', 'So, we can take the boat from Westminster Pier to Greenwich.', 32),
+        ('d9666666-1111-4111-8111-000000000034'::uuid, 'Да.', 'Yes.', 33),
+        ('d9666666-1111-4111-8111-000000000035'::uuid, 'А по пути катер проходит мимо многих знаменитых достопримечательностей Лондона: вы увидите здание парламента, Лондонский мост, Тауэрский мост, проедете мимо театра «Глобус» и Саут-Бэнка.', 'And on the way, the boat passes many of London''s famous landmarks – you see the Houses of Parliament, London Bridge, Tower Bridge, you go past the Globe Theatre and the South Bank.', 34),
+        ('d9666666-1111-4111-8111-000000000036'::uuid, 'А, иными словами, мы увидим почти всё.', 'Oh, in other words, we see nearly everything.', 35),
+        ('d9666666-1111-4111-8111-000000000037'::uuid, 'Звучит здорово.', 'That sounds great.', 36),
+        ('d9666666-1111-4111-8111-000000000038'::uuid, 'А катер какой?', 'And what''s the boat like?', 37),
+        ('d9666666-1111-4111-8111-000000000039'::uuid, 'Сам катер довольно большой, и внутри можно сидеть.', 'The boat itself is quite big, and you can sit inside.', 38),
+        ('d9666666-1111-4111-8111-000000000040'::uuid, 'Снаружи тоже можно, но там бывает многолюдно и ветрено.', 'You can sit outside, too, but it gets a bit crowded and it can be windy.', 39),
+        ('d9666666-1111-4111-8111-000000000041'::uuid, 'А если зайти внутрь, там есть кафе и туалеты.', 'So if you go inside, there''s a café and toilets.', 40),
+        ('d9666666-1111-4111-8111-000000000042'::uuid, 'Это очень удобно.', 'It''s very comfortable.', 41),
+        ('d9666666-1111-4111-8111-000000000043'::uuid, 'И гида, который всё объясняет, там нет: можно просто взять туристическую карту со сведениями обо всех достопримечательностях и узнавать о них по ходу поездки.', 'And there''s no tour guide explaining everything, you can just get hold of a tourist map with information about all the landmarks and learn about them as you go along.', 42),
+        ('d9666666-1111-4111-8111-000000000044'::uuid, 'Итак, я правильно понял?', 'So, have I got this right?', 43),
+        ('d9666666-1111-4111-8111-000000000045'::uuid, 'Экскурсии с гидом нет.', 'There isn''t a guided tour.', 44),
+        ('d9666666-1111-4111-8111-000000000046'::uuid, 'Верно, но всю информацию можно узнать и держать в телефоне.', 'That''s right, but you can find out all the information and have it on your phone.', 45),
+        ('d9666666-1111-4111-8111-000000000047'::uuid, 'Да, думаю, нам больше подходит именно так.', 'Yes, I think we prefer that.', 46),
+        ('d9666666-1111-4111-8111-000000000048'::uuid, 'Это просто отличный день, проведённый вне дома.', 'It''s a really fantastic day out.', 47),
+        ('d9666666-1111-4111-8111-000000000049'::uuid, 'Я бы очень рекомендовал это, если погода хорошая.', 'I''d thoroughly recommend it if the weather is good.', 48)
+)
+INSERT INTO card (card_id, card_module_id, card_term_source, card_term_target, card_position)
+SELECT c.card_id, m.module_id, c.term_source, c.term_target, c.position
+  FROM loaded_audio c
+  JOIN module m
+    ON m.module_student_id = (SELECT student_id FROM student WHERE student_login = 'dubinskiyav')
+   AND m.module_title = '20261209 - 5'
+-- ON CONFLICT без цели: гасит и совпадение по (модуль, позиция), и повторное
+-- использование уже существующего card_id (например, после ручной
+-- перестановки карточек в интерфейсе).
+ON CONFLICT DO NOTHING;
+
+
+-- Модуль «20261209 - 6» создаётся, только если студент dubinskiyav существует.
+INSERT INTO module (
+    module_id,
+    module_student_id,
+    module_title,
+    module_is_public,
+    module_source_language_code,
+    module_target_language_code
+)
+SELECT
+    'd9222222-1111-4111-8111-000000000006'::uuid,
+    s.student_id,
+    '20261209 - 6',
+    false,
+    'ru',
+    'en'
+  FROM student s
+ WHERE s.student_login = 'dubinskiyav'
+ON CONFLICT (module_student_id, module_title) DO NOTHING;
+
+-- Карточки-фразы аудиоскрипта 6.04: только подчёркнутые в тексте выражения.
+WITH loaded_phrases (card_id, term_source, term_target, position) AS (
+    VALUES
+        ('d9777777-1111-4111-8111-000000000001'::uuid, 'на общественном транспорте, пользуясь общественным транспортом', 'using public transport', 0),
+        ('d9777777-1111-4111-8111-000000000002'::uuid, 'как я уже говорил вам раньше', 'As I was telling you earlier', 1),
+        ('d9777777-1111-4111-8111-000000000003'::uuid, 'итак, вы хотите сказать, что …', 'So what you''re saying is …', 2),
+        ('d9777777-1111-4111-8111-000000000004'::uuid, 'приложить карту на входе и на выходе (отметить начало и конец поездки)', 'tap in and tap out', 3),
+        ('d9777777-1111-4111-8111-000000000005'::uuid, 'извините, я не расслышал(а), что вы сказали', 'Sorry, I didn''t catch what you said', 4),
+        ('d9777777-1111-4111-8111-000000000006'::uuid, 'где вы посоветуете нам (сесть на катер)?', 'where would you suggest we (get the boat)?', 5),
+        ('d9777777-1111-4111-8111-000000000007'::uuid, 'позвольте уточнить, правильно ли я всё понял', 'So let me just check I''ve got this right', 6),
+        ('d9777777-1111-4111-8111-000000000008'::uuid, 'но вы можете узнать всю информацию и держать её в телефоне', 'but you can find out all the information and have it on your phone', 7)
+)
+INSERT INTO card (card_id, card_module_id, card_term_source, card_term_target, card_position)
+SELECT c.card_id, m.module_id, c.term_source, c.term_target, c.position
+  FROM loaded_phrases c
+  JOIN module m
+    ON m.module_student_id = (SELECT student_id FROM student WHERE student_login = 'dubinskiyav')
+   AND m.module_title = '20261209 - 6'
+-- ON CONFLICT без цели: гасит и совпадение по (модуль, позиция), и повторное
+-- использование уже существующего card_id (например, после ручной
+-- перестановки карточек в интерфейсе).
+ON CONFLICT DO NOTHING;
+
+

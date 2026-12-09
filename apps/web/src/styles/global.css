@@ -354,6 +354,32 @@ a {
   gap: 8px;
 }
 
+/* Кнопки шапки модуля столбиком: «Разделить» стоит под «Редактировать». */
+.page-header-actions--column {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.split-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.split-form .field input {
+  width: 100%;
+}
+
+/* Итог разделения модуля: ссылка на второй модуль. */
+.split-result {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
 .breadcrumbs {
   margin: 0 0 8px;
   font-size: 0.9rem;

@@ -31,3 +31,14 @@ export function updateModule(moduleId: string, input: UpdateModuleRequest): Prom
 export function deleteModule(moduleId: string): Promise<void> {
   return apiRequest<void>(`/modules/${moduleId}`, { method: 'DELETE' });
 }
+
+/**
+ * Делит модуль на два: первые `keepCount` карточек остаются, остальные уходят
+ * во второй модуль с названием «<название> (2)».
+ */
+export function splitModule(moduleId: string, keepCount: number): Promise<Module> {
+  return apiRequest<Module>(`/modules/${moduleId}/split`, {
+    method: 'POST',
+    body: { keepCount },
+  });
+}

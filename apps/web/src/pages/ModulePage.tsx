@@ -7,10 +7,10 @@ import { createCard, deleteCard, duplicateCard, fetchCards, updateCard } from '.
 import { ApiError } from '../api/http';
 import { languageLabel, useLanguages } from '../api/languages';
 import type { Language } from '../api/languages';
-import { deleteModule, fetchModule } from '../api/modules';
+import { deleteModule, fetchModule, splitModule } from '../api/modules';
 import { moduleKeys } from '../api/queryKeys';
 import { translateText, TranslateTimeoutError } from '../api/translate';
-import type { Card, CreateCardRequest, UpdateCardRequest } from '../api/types';
+import type { Card, CreateCardRequest, Module, UpdateCardRequest } from '../api/types';
 import { DictationButton } from '../components/DictationButton';
 import { CardImage } from '../components/CardImage';
 import { CardImageField, useCardImage } from '../components/CardImageField';
@@ -48,6 +48,11 @@ export function ModulePage() {
   const [draftFileId, setDraftFileId] = useState<string | null>(null);
   const [deletingCardId, setDeletingCardId] = useState<string | null>(null);
   const [confirmingModuleDelete, setConfirmingModuleDelete] = useState(false);
+  /** Открыта форма разделения модуля: в поле — сколько карточек оставить. */
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitCount, setSplitCount] = useState('1');
+  /** Второй модуль после разделения — со ссылкой, чтобы не искать его в списке. */
+  const [splitResult, setSplitResult] = useState<Module | null>(null);
 
   const editImage = useCardImage(draftFileId, setDraftFileId);
 
@@ -98,6 +103,15 @@ export function ModulePage() {
     onSuccess: refreshAfterCardChange,
   });
 
+  const splitMutation = useMutation({
+    mutationFn: (keepCount: number) => splitModule(moduleId, keepCount),
+    onSuccess: async (created) => {
+      setSplitOpen(false);
+      setSplitResult(created);
+      await refreshAfterCardChange();
+    },
+  });
+
   const moduleDeleteMutation = useMutation({
     mutationFn: () => deleteModule(moduleId),
     onSuccess: async () => {
@@ -142,6 +156,37 @@ export function ModulePage() {
     flashcardModule.targetLanguageCode,
     t('card.targetField'),
   );
+  /** Карточек в модуле: свежий список точнее счётчика из шапки. */
+  const totalCards = cards.length > 0 ? cards.length : flashcardModule.cardCount;
+  /** Больше этого оставить нельзя: второй модуль остался бы пустым. */
+  const maxSplitCount = Math.max(totalCards - 1, 1);
+  const splitCountNumber = Number(splitCount);
+  const splitCountValid =
+    Number.isInteger(splitCountNumber) &&
+    splitCountNumber >= 1 &&
+    splitCountNumber <= maxSplitCount;
+
+  /** По умолчанию граница — посередине: в первой части на одну карточку больше. */
+  function openSplit() {
+    splitMutation.reset();
+    setSplitCount(String(Math.max(1, Math.ceil(totalCards / 2))));
+    setSplitOpen(true);
+  }
+
+  function closeSplit() {
+    splitMutation.reset();
+    setSplitOpen(false);
+  }
+
+  function handleSplitSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!splitCountValid || splitMutation.isPending) {
+      return;
+    }
+
+    splitMutation.mutate(splitCountNumber);
+  }
 
   function startEditing(card: Card) {
     editMutation.reset();
@@ -201,11 +246,70 @@ export function ModulePage() {
       <div className="page-header">
         <h1>{flashcardModule.title}</h1>
         {isOwner && (
-          <Link className="button button-secondary" to={`/modules/${flashcardModule.id}/edit`}>
-            {t('module.edit')}
-          </Link>
+          <div className="page-header-actions page-header-actions--column">
+            <Link className="button button-secondary" to={`/modules/${flashcardModule.id}/edit`}>
+              {t('module.edit')}
+            </Link>
+            {splitOpen ? (
+              <form className="split-form" onSubmit={handleSplitSubmit}>
+                <label className="field">
+                  <span className="field-label">{t('module.splitCount')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxSplitCount}
+                    step={1}
+                    value={splitCount}
+                    onChange={(event) => setSplitCount(event.target.value)}
+                    disabled={splitMutation.isPending}
+                    autoFocus
+                    required
+                  />
+                </label>
+                <span className="muted">{t('module.splitHint', { max: String(maxSplitCount) })}</span>
+                <span className="form-actions">
+                  <button
+                    type="submit"
+                    className="button button-small"
+                    disabled={splitMutation.isPending || !splitCountValid}
+                  >
+                    {splitMutation.isPending ? t('module.splitting') : t('module.splitConfirm')}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={closeSplit}
+                    disabled={splitMutation.isPending}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                </span>
+                {splitMutation.isError && (
+                  <p className="form-error" role="alert">
+                    {describeError(splitMutation.error, t('module.splitError'))}
+                  </p>
+                )}
+              </form>
+            ) : (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={openSplit}
+                disabled={totalCards < 2}
+              >
+                {t('module.split')}
+              </button>
+            )}
+          </div>
         )}
       </div>
+
+      {splitResult !== null && (
+        <p className="split-result">
+          {t('module.splitDone', { title: splitResult.title })}{' '}
+          <Link to={`/modules/${splitResult.id}`}>{t('module.splitOpen')}</Link>
+        </p>
+      )}
 
       <p className="module-meta">
         <span className="badge">

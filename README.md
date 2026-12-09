@@ -57,7 +57,9 @@ npm run build
 email по токену, `POST /auth/verify-email/resend` — повторное письмо),
 `/api/v1/students/me` (`GET`/`PATCH` профиля, `POST /students/me/email-verification`),
 `/api/v1/modules`
-(CRUD модулей, каждый видит только свои), `/api/v1/modules/:moduleId/cards` и
+(CRUD модулей, каждый видит только свои; `POST /api/v1/modules/:moduleId/split` —
+разделить модуль на два: первые карточки остаются, остальные уходят в копию
+«<название> (2)»), `/api/v1/modules/:moduleId/cards` и
 `/api/v1/cards/:cardId` (CRUD
 карточек; `POST /api/v1/cards/:cardId/duplicate` — дубликат карточки сразу за
 оригиналом), `/api/v1/sync` и `/api/v1/sync/modules/:moduleId/cards` (полные снимки

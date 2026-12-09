@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -28,6 +29,7 @@ import { CurrentStudent } from '../security/current-student.decorator.js';
 import { JwtAuthGuard } from '../security/jwt-auth.guard.js';
 import { CreateModuleDto } from './dto/create-module.dto.js';
 import { ModuleDto } from './dto/module.dto.js';
+import { SplitModuleDto } from './dto/split-module.dto.js';
 import { UpdateModuleDto } from './dto/update-module.dto.js';
 import { ModuleService } from './module.service.js';
 
@@ -59,6 +61,22 @@ export class ModuleController {
     @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
   ): Promise<ModuleDto> {
     return this.module.copyFromLibrary(moduleId, student.studentId);
+  }
+
+  @Post(':moduleId/split')
+  @ApiOperation({
+    summary:
+      'Разделить модуль: первые карточки остаются, остальные уходят в новый модуль (только автор)',
+  })
+  @ApiCreatedResponse({ type: ModuleDto, description: 'Второй модуль с перенесёнными карточками' })
+  @ApiBadRequestResponse({ description: 'Номер вне диапазона: 1 … (карточек − 1)' })
+  @ApiNotFoundResponse({ description: 'Модуль не найден или принадлежит другому студенту' })
+  split(
+    @CurrentStudent() student: AuthenticatedStudent,
+    @Param('moduleId', new ParseUUIDPipe()) moduleId: string,
+    @Body() dto: SplitModuleDto,
+  ): Promise<ModuleDto> {
+    return this.module.split(moduleId, student.studentId, dto.keepCount);
   }
 
   @Get()
