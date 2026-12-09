@@ -246,61 +246,9 @@ export function ModulePage() {
       <div className="page-header">
         <h1>{flashcardModule.title}</h1>
         {isOwner && (
-          <div className="page-header-actions page-header-actions--column">
-            <Link className="button button-secondary" to={`/modules/${flashcardModule.id}/edit`}>
-              {t('module.edit')}
-            </Link>
-            {splitOpen ? (
-              <form className="split-form" onSubmit={handleSplitSubmit}>
-                <label className="field">
-                  <span className="field-label">{t('module.splitCount')}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={maxSplitCount}
-                    step={1}
-                    value={splitCount}
-                    onChange={(event) => setSplitCount(event.target.value)}
-                    disabled={splitMutation.isPending}
-                    autoFocus
-                    required
-                  />
-                </label>
-                <span className="muted">{t('module.splitHint', { max: String(maxSplitCount) })}</span>
-                <span className="form-actions">
-                  <button
-                    type="submit"
-                    className="button button-small"
-                    disabled={splitMutation.isPending || !splitCountValid}
-                  >
-                    {splitMutation.isPending ? t('module.splitting') : t('module.splitConfirm')}
-                  </button>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={closeSplit}
-                    disabled={splitMutation.isPending}
-                  >
-                    {t('common.cancel')}
-                  </button>
-                </span>
-                {splitMutation.isError && (
-                  <p className="form-error" role="alert">
-                    {describeError(splitMutation.error, t('module.splitError'))}
-                  </p>
-                )}
-              </form>
-            ) : (
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={openSplit}
-                disabled={totalCards < 2}
-              >
-                {t('module.split')}
-              </button>
-            )}
-          </div>
+          <Link className="button button-secondary" to={`/modules/${flashcardModule.id}/edit`}>
+            {t('module.edit')}
+          </Link>
         )}
       </div>
 
@@ -501,40 +449,92 @@ export function ModulePage() {
 
       {isOwner && (
         <div className="form-section">
-          <h2>{t('module.deleteSection')}</h2>
-          {moduleDeleteMutation.isError && (
-            <p className="form-error" role="alert">
-              {describeError(moduleDeleteMutation.error, t('module.deleteError'))}
-            </p>
-          )}
-          {confirmingModuleDelete ? (
-            <p className="delete-confirm">
-              <span>{t('module.deleteConfirm')}</span>
+          <h2>{t('module.actionsSection')}</h2>
+          <div className="module-actions">
+            {moduleDeleteMutation.isError && (
+              <p className="form-error" role="alert">
+                {describeError(moduleDeleteMutation.error, t('module.deleteError'))}
+              </p>
+            )}
+            {confirmingModuleDelete ? (
+              <p className="delete-confirm">
+                <span>{t('module.deleteConfirm')}</span>
+                <button
+                  type="button"
+                  className="link-button link-danger"
+                  onClick={() => moduleDeleteMutation.mutate()}
+                  disabled={moduleDeleteMutation.isPending}
+                >
+                  {moduleDeleteMutation.isPending ? t('common.deleting') : t('module.deleteYes')}
+                </button>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => setConfirmingModuleDelete(false)}
+                >
+                  {t('common.cancel')}
+                </button>
+              </p>
+            ) : (
               <button
                 type="button"
-                className="link-button link-danger"
-                onClick={() => moduleDeleteMutation.mutate()}
-                disabled={moduleDeleteMutation.isPending}
+                className="button button-danger"
+                onClick={() => setConfirmingModuleDelete(true)}
               >
-                {moduleDeleteMutation.isPending ? t('common.deleting') : t('module.deleteYes')}
+                {t('module.delete')}
               </button>
+            )}
+            {splitOpen ? (
+              <form className="split-form" onSubmit={handleSplitSubmit}>
+                <label className="field">
+                  <span className="field-label">{t('module.splitCount')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxSplitCount}
+                    step={1}
+                    value={splitCount}
+                    onChange={(event) => setSplitCount(event.target.value)}
+                    disabled={splitMutation.isPending}
+                    autoFocus
+                    required
+                  />
+                </label>
+                <span className="muted">{t('module.splitHint', { max: String(maxSplitCount) })}</span>
+                <span className="form-actions">
+                  <button
+                    type="submit"
+                    className="button button-small"
+                    disabled={splitMutation.isPending || !splitCountValid}
+                  >
+                    {splitMutation.isPending ? t('module.splitting') : t('module.splitConfirm')}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={closeSplit}
+                    disabled={splitMutation.isPending}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                </span>
+                {splitMutation.isError && (
+                  <p className="form-error" role="alert">
+                    {describeError(splitMutation.error, t('module.splitError'))}
+                  </p>
+                )}
+              </form>
+            ) : (
               <button
                 type="button"
-                className="link-button"
-                onClick={() => setConfirmingModuleDelete(false)}
+                className="button button-secondary"
+                onClick={openSplit}
+                disabled={totalCards < 2}
               >
-                {t('common.cancel')}
+                {t('module.split')}
               </button>
-            </p>
-          ) : (
-            <button
-              type="button"
-              className="button button-danger"
-              onClick={() => setConfirmingModuleDelete(true)}
-            >
-              {t('module.delete')}
-            </button>
-          )}
+            )}
+          </div>
         </div>
       )}
     </section>

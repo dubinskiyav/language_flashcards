@@ -347,17 +347,25 @@ a {
   margin: 0;
 }
 
-/* Кнопки в шапке: «Новый модуль» и «Библиотека» стоят рядом справа. */
+/* Кнопки шапки: «Новый модуль» и «Библиотека» стоят рядом справа. */
 .page-header-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* Кнопки шапки модуля столбиком: «Разделить» стоит под «Редактировать». */
-.page-header-actions--column {
-  flex-direction: column;
-  align-items: stretch;
+/* Действия с модулем: «Удалить модуль» и «Разделить» — в одну строку. */
+.module-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* Ошибка действия занимает свою строку над кнопками. */
+.module-actions .form-error {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .split-form {
