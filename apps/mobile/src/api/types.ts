@@ -93,6 +93,24 @@ export interface SyncCardsResponse {
   cards: Card[];
 }
 
+/** Ответ студента по карточке: свайп вверх — learned, вниз — unlearned. */
+export type CardAnswer = 'learned' | 'unlearned';
+
+/** Тело `PUT /modules/:moduleId/progress/current`. */
+export interface SetCurrentCardRequest {
+  cardId: string | null;
+  /** Новый круг: отметки «не выучена» сбрасываются. */
+  startNewRound?: boolean;
+}
+
+/** Тело `POST /modules/:moduleId/progress/answers`. */
+export interface SaveCardAnswerRequest {
+  cardId: string;
+  answer: CardAnswer;
+  nextCardId: string | null;
+  startNewRound?: boolean;
+}
+
 /** Тело ошибки NestJS: ValidationPipe кладёт в `message` массив сообщений. */
 export interface ApiErrorBody {
   statusCode: number;

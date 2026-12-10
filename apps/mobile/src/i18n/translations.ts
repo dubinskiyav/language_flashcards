@@ -90,6 +90,10 @@ const ru = {
 
   'trophy.title': 'Модуль пройден!',
   'trophy.summary': 'Изучено {learned} из {total}.',
+  'trophy.send': 'Отправить',
+  'trophy.progressSent': 'Прогресс отправлен на сервер',
+  'trophy.progressSendError': 'Не удалось отправить прогресс',
+  'trophy.sendUnavailable': 'В этом модуле прогресс хранится только на устройстве.',
   'trophy.toModules': 'К списку модулей',
   'trophy.repeat': 'Повторить',
 
@@ -260,6 +264,10 @@ const en: Record<TranslationKey, string> = {
 
   'trophy.title': 'Module complete!',
   'trophy.summary': 'Learned {learned} of {total}.',
+  'trophy.send': 'Send',
+  'trophy.progressSent': 'Progress sent to the server',
+  'trophy.progressSendError': 'Could not send the progress',
+  'trophy.sendUnavailable': 'Progress for this module stays on this device only.',
   'trophy.toModules': 'Back to modules',
   'trophy.repeat': 'Repeat',
 

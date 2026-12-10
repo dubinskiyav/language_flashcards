@@ -63,6 +63,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    /* Поверх содержимого экрана: глобальный тост живёт рядом с навигацией. */
+    zIndex: 1000,
     alignItems: 'center',
     paddingHorizontal: 20,
   },

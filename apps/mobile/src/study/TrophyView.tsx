@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -7,12 +7,6 @@ import { useI18n } from '@/src/i18n/I18nContext';
 
 const CONFETTI_COLORS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#ff2d55', '#5e5ce6'];
 const CONFETTI_COUNT = 26;
-
-/**
- * Сколько держится экран финала до автоматического возврата к списку модулей,
- * мс. Дольше салюта (частицы летят ~1.1 с), но не заставляет ждать.
- */
-const TROPHY_REDIRECT_DELAY = 1800;
 
 interface ConfettiPiece {
   color: string;
@@ -40,15 +34,37 @@ interface TrophyViewProps {
   learned: number;
   /** Сколько всего карточек в модуле. */
   total: number;
-  /** Возврат к списку модулей после салюта. */
-  onDone: () => void;
+  /**
+   * Кубок и салют: только когда модуль завершён в этом сеансе. У повторно
+   * открытого пройденного модуля остаются заголовок, счётчик и те же кнопки.
+   */
+  celebrate: boolean;
+  /**
+   * Прогресс можно выгрузить на сервер: серверный прогресс есть только у своих
+   * модулей, у чужих он живёт на этом устройстве.
+   */
+  canSend: boolean;
+  /** «Закрыть»: вернуться к списку модулей. */
+  onClose: () => void;
+  /** «Отправить»: запустить выгрузку прогресса и сразу вернуться к списку. */
+  onSend: () => void;
 }
 
 /**
- * Финал модуля: кубок и салют. Кнопок нет — после салюта экран сам возвращается
- * к списку модулей (через `onDone`).
+ * Финал модуля: кубок, салют и две кнопки. Автоматического перехода больше нет:
+ * «Закрыть» возвращает к списку модулей, «Отправить» запускает выгрузку
+ * прогресса в фоне и тоже закрывает экран — о результате сообщит тост уже
+ * в списке. У чужого модуля серверного прогресса нет, поэтому там остаётся
+ * только «Закрыть».
  */
-export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
+export function TrophyView({
+  learned,
+  total,
+  celebrate,
+  canSend,
+  onClose,
+  onSend,
+}: TrophyViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { t, cardsCount } = useI18n();
@@ -58,6 +74,10 @@ export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
   const trophyScale = useRef(new Animated.Value(0.6)).current;
 
   useEffect(() => {
+    if (!celebrate) {
+      return;
+    }
+
     Animated.spring(trophyScale, {
       toValue: 1,
       friction: 4,
@@ -76,69 +96,106 @@ export function TrophyView({ learned, total, onDone }: TrophyViewProps) {
         useNativeDriver: true,
       }).start();
     });
-  }, [pieces, progress, trophyScale]);
-
-  // Салют летит ~1.1 с: даём ему закончиться и сами уходим к списку модулей.
-  useEffect(() => {
-    const timer = setTimeout(onDone, TROPHY_REDIRECT_DELAY);
-
-    return () => clearTimeout(timer);
-  }, [onDone]);
+  }, [celebrate, pieces, progress, trophyScale]);
 
   return (
     <View style={styles.container}>
-      <View style={styles.fireworks}>
-        {pieces.map((piece, index) => {
-          const value = progress[index]!;
+      {celebrate && (
+        <View style={styles.fireworks}>
+          {pieces.map((piece, index) => {
+            const value = progress[index]!;
 
-          return (
-            <Animated.View
-              key={index}
-              style={[
-                styles.confetti,
-                {
-                  width: piece.size,
-                  height: piece.size,
-                  backgroundColor: piece.color,
-                  opacity: value.interpolate({
-                    inputRange: [0, 0.7, 1],
-                    outputRange: [1, 1, 0],
-                  }),
-                  transform: [
-                    {
-                      translateX: value.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, piece.offsetX],
-                      }),
-                    },
-                    {
-                      translateY: value.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, piece.offsetY],
-                      }),
-                    },
-                    {
-                      rotate: value.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ['0deg', `${piece.rotation}deg`],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
+            return (
+              <Animated.View
+                key={index}
+                style={[
+                  styles.confetti,
+                  {
+                    width: piece.size,
+                    height: piece.size,
+                    backgroundColor: piece.color,
+                    opacity: value.interpolate({
+                      inputRange: [0, 0.7, 1],
+                      outputRange: [1, 1, 0],
+                    }),
+                    transform: [
+                      {
+                        translateX: value.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, piece.offsetX],
+                        }),
+                      },
+                      {
+                        translateY: value.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, piece.offsetY],
+                        }),
+                      },
+                      {
+                        rotate: value.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ['0deg', `${piece.rotation}deg`],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              />
+            );
+          })}
+        </View>
+      )}
 
-      <Animated.Text style={[styles.trophy, { transform: [{ scale: trophyScale }] }]}>
-        🏆
-      </Animated.Text>
+      {celebrate && (
+        <Animated.Text style={[styles.trophy, { transform: [{ scale: trophyScale }] }]}>
+          🏆
+        </Animated.Text>
+      )}
 
       <Text style={[styles.title, { color: colors.text }]}>{t('trophy.title')}</Text>
       <Text style={[styles.subtitle, { color: colors.muted }]}>
         {t('trophy.summary', { learned: cardsCount(learned), total })}
       </Text>
+
+      {!canSend && (
+        <Text style={[styles.hint, { color: colors.muted }]}>
+          {t('trophy.sendUnavailable')}
+        </Text>
+      )}
+
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onClose}
+          style={({ pressed }) => [
+            styles.button,
+            styles.buttonOutline,
+            {
+              backgroundColor: colors.background,
+              borderColor: colors.tint,
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}>
+          <Text style={[styles.buttonText, { color: colors.tint }]}>{t('common.close')}</Text>
+        </Pressable>
+
+        {canSend && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSend}
+            style={({ pressed }) => [
+              styles.button,
+              {
+                backgroundColor: colors.tint,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}>
+            <Text style={[styles.buttonText, { color: colors.background }]}>
+              {t('trophy.send')}
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -175,6 +232,34 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 15,
+    textAlign: 'center',
+  },
+  hint: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  /* Две кнопки под счётчиком: «Закрыть» — контурная, «Отправить» — акцентная. */
+  actions: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+    marginTop: 12,
+  },
+  button: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  buttonOutline: {
+    borderWidth: 1,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
     textAlign: 'center',
   },
 });

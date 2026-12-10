@@ -55,6 +55,8 @@ import { StudyCounters } from '@/src/study/StudyCounters';
 import { TrophyView } from '@/src/study/TrophyView';
 import { stopSpeech } from '@/src/speech/speech';
 import { ensureCardsLoaded, refreshCardsFromServer } from '@/src/sync/cards.sync';
+import { uploadModuleProgress } from '@/src/sync/progress.sync';
+import { showGlobalToast } from '@/src/toast/toastEvents';
 import { describeError } from '@/src/utils/errors';
 
 /** Смещение по вертикали, после которого жест считается свайпом. */
@@ -83,7 +85,7 @@ export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
   const { status, retryRestore } = useAuth();
-  const { t, cardsCount } = useI18n();
+  const { t } = useI18n();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const insets = useSafeAreaInsets();
@@ -112,8 +114,11 @@ export default function StudyScreen() {
    * При повторном входе в пройденный модуль вместо кубка — кнопка «Начать заново».
    */
   const [justFinished, setJustFinished] = useState(false);
-  /** Свайп влево удаляет карточку только в своих модулях — как в вебе. */
-  const [canDelete, setCanDelete] = useState(false);
+  /**
+   * Модуль принадлежит студенту. Только в своих модулях удаляют карточки
+   * и выгружают прогресс на сервер — у чужих модулей серверного прогресса нет.
+   */
+  const [isOwner, setIsOwner] = useState(false);
   /**
    * Залипла ли кнопка «Обратная сторона»: карточка начинается со стороны
    * перевода. Выбор свой у каждого модуля и лежит в `app_flag`. Начальное
@@ -135,6 +140,8 @@ export default function StudyScreen() {
   const isDeletingRef = useRef(false);
   /** Загрузка модуля уже идёт: второй параллельный запуск не нужен. */
   const isLoadingRef = useRef(false);
+  /** Выгрузка прогресса уже запущена: второй тап до закрытия экрана её не дублирует. */
+  const isSendingProgressRef = useRef(false);
 
   /** Прокрутка текста активной стороны: экран двигает её теми же жестами, что и свайп. */
   const cardRef = useRef<FlashCardHandle>(null);
@@ -251,7 +258,7 @@ export default function StudyScreen() {
 
     const cachedModule = await getModule(moduleId).catch(() => null);
     setTitle(cachedModule?.title ?? null);
-    setCanDelete(cachedModule?.isOwner ?? false);
+    setIsOwner(cachedModule?.isOwner ?? false);
     setLanguages(
       cachedModule === null
         ? null
@@ -502,7 +509,7 @@ export default function StudyScreen() {
    * убрал её свайпом, и второй раз отвечать по ней не нужно.
    */
   const deleteCurrent = useCallback(() => {
-    if (moduleId === undefined || !canDelete || isDeletingRef.current) {
+    if (moduleId === undefined || !isOwner || isDeletingRef.current) {
       return;
     }
 
@@ -641,7 +648,7 @@ export default function StudyScreen() {
     };
 
     void run();
-  }, [canDelete, cards, index, learnedIds, moduleId, queue, t, unlearnedIds]);
+  }, [cards, index, isOwner, learnedIds, moduleId, queue, t, unlearnedIds]);
 
   const panResponder = useMemo(
     () =>
@@ -659,7 +666,7 @@ export default function StudyScreen() {
           if (gestureModeRef.current === null) {
             if (Math.abs(gesture.dx) > Math.abs(gesture.dy)) {
               // Влево по своей карточке — удаление, вправо — не жест карточки.
-              gestureModeRef.current = canDelete && gesture.dx < 0 ? 'delete' : 'ignored';
+              gestureModeRef.current = isOwner && gesture.dx < 0 ? 'delete' : 'ignored';
             } else {
               gestureModeRef.current = 'vertical';
               // Жест листает текст, только если в эту сторону есть что прокручивать;
@@ -753,7 +760,7 @@ export default function StudyScreen() {
           }).start();
         },
       }),
-    [canDelete, deleteCurrent, pan, swipe],
+    [deleteCurrent, isOwner, pan, swipe],
   );
 
   const goBackToModules = useCallback(() => {
@@ -764,6 +771,53 @@ export default function StudyScreen() {
 
     router.replace('/');
   }, [router]);
+
+  /**
+   * Кнопка «Отправить» на экране финала: сразу возвращает к списку модулей,
+   * а прогресс выгружает в фоне. О результате сообщает глобальный тост — он
+   * виден уже в списке, поэтому ждать ответа сервера на экране финала не нужно.
+   */
+  const sendProgress = useCallback(() => {
+    if (moduleId === undefined || isSendingProgressRef.current) {
+      return;
+    }
+
+    isSendingProgressRef.current = true;
+    goBackToModules();
+
+    void (async () => {
+      try {
+        // Ответы, нажатые секунду назад, могут быть ещё не записаны: выгружаем
+        // только закоммиченный прогресс.
+        await waitForWrites();
+        const progress = await loadModuleProgress(moduleId);
+        const currentCardId = await findCurrentCardId(moduleId);
+        await uploadModuleProgress(moduleId, progress, currentCardId);
+        showGlobalToast(t('trophy.progressSent'));
+      } catch (error) {
+        showGlobalToast(describeError(error, t('trophy.progressSendError')));
+      } finally {
+        // Экран изучения — вкладка и после возврата к списку не размонтируется.
+        // Снимаем защиту по завершении выгрузки: если переход к списку не
+        // случился, повторное нажатие «Отправить» не должно молчать.
+        isSendingProgressRef.current = false;
+      }
+    })();
+  }, [goBackToModules, moduleId, t]);
+
+  /**
+   * Экран изучения живёт внутри вкладок и при возврате к списку не
+   * размонтируется. Поэтому при каждом показе сбрасываем защиту от двойного
+   * нажатия (иначе следующее «Отправить» молча игнорировалось бы) и признак
+   * «только что завершил» (иначе салют повторялся бы при повторном открытии
+   * пройденного модуля).
+   */
+  useFocusEffect(
+    useCallback(() => {
+      isSendingProgressRef.current = false;
+      setJustFinished(false);
+    }, []),
+  );
 
   /**
    * Кнопка «Начать заново» (нижнее меню и экран пройденного модуля): сброс
@@ -1025,18 +1079,19 @@ export default function StudyScreen() {
             learned={learnedCount}
           />
 
-          {justFinished ? (
-            // Завершили модуль только что: кубок + салют, затем сами уходим к списку.
-            <TrophyView learned={learnedCount} total={cards.length} onDone={goBackToModules} />
-          ) : (
-            // Уже пройденный модуль: кубка нет. Запуск заново — кнопкой внизу.
-            <View style={styles.centered}>
-              <Text style={[styles.title, { color: colors.text }]}>{t('trophy.title')}</Text>
-              <Text style={[styles.text, { color: colors.muted }]}>
-                {t('trophy.summary', { learned: cardsCount(learnedCount), total: cards.length })}
-              </Text>
-            </View>
-          )}
+          {/*
+            Кубок и салют — только когда модуль завершён в этом сеансе.
+            Кнопки одни и те же, поэтому отправить прогресс можно и позже,
+            когда пройденный модуль открыли заново.
+          */}
+          <TrophyView
+            learned={learnedCount}
+            total={cards.length}
+            celebrate={justFinished}
+            canSend={isOwner}
+            onClose={goBackToModules}
+            onSend={sendProgress}
+          />
         </View>
       )}
 
@@ -1096,7 +1151,7 @@ export default function StudyScreen() {
               </View>
             </Animated.View>
 
-            {canDelete && (
+            {isOwner && (
               // Бейдж держится у правого края: карточка уезжает влево и открывает
               // именно правую часть — так же, как в вебе.
               <Animated.View
