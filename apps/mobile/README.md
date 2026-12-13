@@ -39,8 +39,13 @@ Release-APK (`C:\lf\apps\mobile\android`), правки попадают тол�
 
 ```powershell
 cd C:\lf\apps\mobile\android
-.\gradlew.bat assembleRelease
+.\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
+
+Флаг `-PreactNativeArchitectures=arm64-v8a` собирает нативные библиотеки только
+под ARM64 (подходит для подавляющего большинства современных телефонов) и
+заметно ускоряет сборку. Без флага Gradle собирает все 4 ABI (`armeabi-v7a`,
+`arm64-v8a`, `x86`, `x86_64`) — это нужно только для универсального APK на сайте.
 
 Готовый файл — `android\app\build\outputs\apk\release\language-flashcards.apk`;
 дальше залить на сервер и переустановить на телефон (см. «Сборка фронта.md»
