@@ -1,3 +1,6 @@
+import type { CardProgress as ServerCardProgress } from '@/src/api/types';
+import { isIsoDateNewer } from '@/src/utils/datetime';
+
 import { getDatabase } from './client';
 import { enqueueWrite } from './write-queue';
 
@@ -41,6 +44,96 @@ export async function loadModuleProgress(moduleId: string): Promise<Map<string, 
   }
 
   return progress;
+}
+
+/**
+ * Дата последнего ответа по карточкам модуля в локальной базе — та же, что
+ * показывает список модулей. `null` — ответов не было. Нужна синхронизации:
+ * серверный прогресс применяется, только если он новее локального.
+ */
+export async function findModuleProgressUpdatedAt(moduleId: string): Promise<string | null> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ progress_updated_at: string | null }>(
+    `SELECT MAX(card_progress.card_progress_answered_at) AS progress_updated_at
+       FROM card_progress
+       JOIN card ON card.card_id = card_progress.card_progress_card_id
+      WHERE card_progress.card_progress_module_id = ?`,
+    [moduleId],
+  );
+
+  return row?.progress_updated_at ?? null;
+}
+
+/**
+ * Переустанавливает прогресс модуля из серверного снимка: локальные отметки
+ * модуля заменяются целиком. Возвращает `false`, если локальный прогресс успел
+ * стать новее серверного — тогда ничего не меняем (например, студент ответил на
+ * карточку, пока шёл запрос).
+ *
+ * `updatedAt` серверной записи пишется и в дату ответа — для выученных и
+ * отложенных карточек; у карточки, которую только открыли (текущая, без
+ * ответа), дата ответа остаётся NULL, как и в локальной модели.
+ *
+ * Вызывается после пересчёта карточек модуля: в снимке прогресса могут быть
+ * карточки, которых в локальной базе ещё нет, поэтому вставляем только те,
+ * что уже есть в `card`.
+ */
+export function replaceModuleProgressFromServer(
+  moduleId: string,
+  cards: readonly ServerCardProgress[],
+  serverUpdatedAt: string,
+): Promise<boolean> {
+  return enqueueWrite(async () => {
+    const database = await getDatabase();
+    let replaced = false;
+
+    await database.withTransactionAsync(async () => {
+      const localUpdatedAt = await findModuleProgressUpdatedAt(moduleId);
+
+      if (!isIsoDateNewer(serverUpdatedAt, localUpdatedAt)) {
+        return;
+      }
+
+      await database.runAsync('DELETE FROM card_progress WHERE card_progress_module_id = ?', [
+        moduleId,
+      ]);
+
+      for (const card of cards) {
+        if (!card.isLearned && !card.isUnlearned && !card.isCurrent) {
+          continue;
+        }
+
+        const answeredAt = card.isLearned || card.isUnlearned ? card.updatedAt : null;
+
+        await database.runAsync(
+          `INSERT INTO card_progress (
+             card_progress_card_id, card_progress_module_id, card_progress_is_learned,
+             card_progress_is_unlearned, card_progress_is_current, card_progress_updated_at,
+             card_progress_answered_at
+           )
+           SELECT ?, ?, ?, ?, ?, ?, ?
+            WHERE EXISTS (
+              SELECT 1 FROM card WHERE card_id = ? AND card_module_id = ?
+            )`,
+          [
+            card.cardId,
+            moduleId,
+            card.isLearned ? 1 : 0,
+            card.isUnlearned ? 1 : 0,
+            card.isCurrent ? 1 : 0,
+            card.updatedAt,
+            answeredAt,
+            card.cardId,
+            moduleId,
+          ],
+        );
+      }
+
+      replaced = true;
+    });
+
+    return replaced;
+  });
 }
 
 /** Карточка, которую студент видел последней: с неё продолжится изучение. */

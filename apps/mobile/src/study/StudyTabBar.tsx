@@ -12,6 +12,7 @@ import {
   onStudyShowBackFirstChange,
   requestStudyCardsRefresh,
   requestStudyProgressReset,
+  requestStudyProgressSend,
   requestStudyShowBackFirstToggle,
 } from '@/src/study/studyEvents';
 
@@ -22,9 +23,10 @@ function isStudyRoute(routeName: string): boolean {
 
 /**
  * Нижнее меню приложения. На экране изучения над вкладками добавляются кнопки
- * «Начать заново», «Перечитать с сервера» и «Обратная сторона»: экран сам
- * очищает прогресс открытого модуля, скачивает карточки заново или переключает
- * сторону, с которой начинается карточка.
+ * «Начать заново», «Перечитать с сервера», «Отправить прогресс» и «Обратная
+ * сторона»: экран сам очищает прогресс открытого модуля, скачивает карточки
+ * заново, выгружает прогресс на сервер или переключает сторону, с которой
+ * начинается карточка.
  */
 export function StudyTabBar(props: BottomTabBarProps) {
   const colors = Colors[useColorScheme()];
@@ -60,8 +62,21 @@ export function StudyTabBar(props: BottomTabBarProps) {
             ]}>
             {/* Пока запрос в пути, надпись меняется: нажатие видно, даже если тост
                 ещё не появился (ответ сервера может идти до таймаута). */}
-            <Text style={[styles.refreshText, { color: colors.tint }]}>
+            <Text style={[styles.serverText, { color: colors.tint }]}>
               {refreshing ? t('study.refreshing') : t('study.refreshFromServer')}
+            </Text>
+          </Pressable>
+
+          {/* Выгрузка идёт в фоне: кнопка не меняет вид и не блокируется. */}
+          <Pressable
+            onPress={requestStudyProgressSend}
+            style={({ pressed }) => [
+              styles.action,
+              styles.actionDivider,
+              { borderLeftColor: colors.border, opacity: pressed ? 0.6 : 1 },
+            ]}>
+            <Text style={[styles.serverText, { color: colors.tint }]}>
+              {t('study.sendProgress')}
             </Text>
           </Pressable>
 
@@ -117,7 +132,7 @@ const styles = StyleSheet.create({
   actionDivider: {
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
-  /* Кнопок в ряду три: подписи переносятся по словам, а не обрезаются. */
+  /* Кнопок в ряду четыре: подписи переносятся по словам, а не обрезаются. */
   resetText: {
     color: '#ff3b30',
     fontSize: 13,
@@ -125,15 +140,15 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     textAlign: 'center',
   },
-  refreshText: {
+  serverText: {
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 16,
     textAlign: 'center',
   },
   /* «Обратная сторона»: в нажатом состоянии подпись превращается в залитую
-     плашку акцентного цвета с инверсией текста — синий текст у соседней кнопки
-     «Перечитать с сервера» больше не путает. */
+     плашку акцентного цвета с инверсией текста — синие подписи соседних
+     серверных кнопок больше не путают. */
   sideText: {
     fontSize: 13,
     fontWeight: '600',

@@ -1,5 +1,15 @@
 import { apiRequest } from './http';
-import type { CardAnswer, SaveCardAnswerRequest, SetCurrentCardRequest } from './types';
+import type {
+  CardAnswer,
+  ModuleProgress,
+  SaveCardAnswerRequest,
+  SetCurrentCardRequest,
+} from './types';
+
+/** Сохранённый на сервере прогресс модуля текущего студента. */
+export function fetchModuleProgress(moduleId: string): Promise<ModuleProgress> {
+  return apiRequest<ModuleProgress>(`/modules/${moduleId}/progress`);
+}
 
 /**
  * Сохраняет ответ по карточке на сервере.

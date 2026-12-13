@@ -21,6 +21,31 @@ function startOfDay(date: Date): Date {
 }
 
 /**
+ * `candidate` строго новее `current`? Сравниваем ISO-даты сервера и устройства.
+ * `null` или некорректная текущая дата — кандидат считается новее; `null` или
+ * некорректный кандидат — новее не считается.
+ */
+export function isIsoDateNewer(candidate: string | null, current: string | null): boolean {
+  if (candidate === null) {
+    return false;
+  }
+
+  const candidateTime = Date.parse(candidate);
+
+  if (Number.isNaN(candidateTime)) {
+    return false;
+  }
+
+  if (current === null) {
+    return true;
+  }
+
+  const currentTime = Date.parse(current);
+
+  return Number.isNaN(currentTime) || candidateTime > currentTime;
+}
+
+/**
  * Компактная дата-время обучения в часовом поясе устройства (прогресс
  * хранится в UTC):
  *

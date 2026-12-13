@@ -83,6 +83,9 @@ const ru = {
   'study.learnedAria': 'Изучено, отметить карточку как выученную',
   'study.reset': 'Начать заново',
   'study.refreshFromServer': 'Перечитать с сервера',
+  'study.sendProgress': 'Отправить прогресс',
+  'study.progressSent': 'Прогресс отправлен на сервер',
+  'study.progressSendError': 'Не удалось отправить прогресс',
   'study.showBackFirst': 'Обратная сторона',
   'study.showBackFirstHint':
     'Показывать обратную сторону первой: карточка начинается со стороны перевода',
@@ -257,6 +260,9 @@ const en: Record<TranslationKey, string> = {
   'study.learnedAria': 'Learned, mark the card as learned',
   'study.reset': 'Start over',
   'study.refreshFromServer': 'Reload from server',
+  'study.sendProgress': 'Send progress',
+  'study.progressSent': 'Progress sent to the server',
+  'study.progressSendError': 'Could not send the progress',
   'study.showBackFirst': 'Reverse side',
   'study.showBackFirstHint':
     'Show the reverse side first: the card starts with the translation side',

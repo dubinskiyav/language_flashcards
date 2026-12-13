@@ -63,11 +63,16 @@ export interface Module {
   isOwner: boolean;
   /**
    * Сколько карточек модуля отмечено выученными. Считается по локальной
-   * таблице `card_progress` — прогресс в мобильном приложении хранится
-   * на устройстве, а не забирается с сервера.
+   * таблице `card_progress`: серверный снимок прогресса заменяет локальный,
+   * только когда он новее (см. `sync/progress.sync.ts`), а UI всегда читает
+   * SQLite.
    */
   learnedCardCount: number;
-  /** Время последнего ответа по карточкам модуля; null — ответов ещё не было. */
+  /**
+   * Время последнего ответа по карточкам модуля; null — ответов ещё не было.
+   * В ответе `GET /modules` это серверная дата — по ней решается, нужно ли
+   * обновлять прогресс модуля; в списке из SQLite — локальная.
+   */
   progressUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -91,6 +96,24 @@ export interface SyncCardsResponse {
   serverTime: string;
   moduleId: string;
   cards: Card[];
+}
+
+/** Состояние карточки в прогрессе изучения на сервере. */
+export interface CardProgress {
+  cardId: string;
+  isLearned: boolean;
+  isUnlearned: boolean;
+  isCurrent: boolean;
+  /** Время последнего изменения записи прогресса на сервере. */
+  updatedAt: string;
+}
+
+/** Ответ `GET /modules/:moduleId/progress`. */
+export interface ModuleProgress {
+  moduleId: string;
+  /** Карточка, с которой продолжится изучение; null — не выбрана. */
+  currentCardId: string | null;
+  cards: CardProgress[];
 }
 
 /** Ответ студента по карточке: свайп вверх — learned, вниз — unlearned. */

@@ -38,6 +38,7 @@ import type { FlashCardHandle } from '@/src/study/FlashCard';
 import {
   onStudyCardsRefreshRequested,
   onStudyProgressResetRequested,
+  onStudyProgressSendRequested,
   onStudyShowBackFirstToggleRequested,
   resetStudyShowBackFirst,
   setStudyCardsRefreshing,
@@ -142,6 +143,8 @@ export default function StudyScreen() {
   const isLoadingRef = useRef(false);
   /** Выгрузка прогресса уже запущена: второй тап до закрытия экрана её не дублирует. */
   const isSendingProgressRef = useRef(false);
+  /** «Отправить прогресс» в нижнем меню: повторный тап не запускает вторую выгрузку. */
+  const isUploadingProgressRef = useRef(false);
 
   /** Прокрутка текста активной стороны: экран двигает её теми же жестами, что и свайп. */
   const cardRef = useRef<FlashCardHandle>(null);
@@ -773,6 +776,22 @@ export default function StudyScreen() {
   }, [router]);
 
   /**
+   * Выгружает локальный прогресс открытого модуля: сначала дожидается ответов,
+   * нажатых секунду назад (они могут быть ещё не записаны), затем отправляет
+   * только закоммиченные отметки и текущую карточку.
+   */
+  const uploadLocalProgress = useCallback(async () => {
+    if (moduleId === undefined) {
+      return;
+    }
+
+    await waitForWrites();
+    const progress = await loadModuleProgress(moduleId);
+    const currentCardId = await findCurrentCardId(moduleId);
+    await uploadModuleProgress(moduleId, progress, currentCardId);
+  }, [moduleId]);
+
+  /**
    * Кнопка «Отправить» на экране финала: сразу возвращает к списку модулей,
    * а прогресс выгружает в фоне. О результате сообщает глобальный тост — он
    * виден уже в списке, поэтому ждать ответа сервера на экране финала не нужно.
@@ -787,12 +806,7 @@ export default function StudyScreen() {
 
     void (async () => {
       try {
-        // Ответы, нажатые секунду назад, могут быть ещё не записаны: выгружаем
-        // только закоммиченный прогресс.
-        await waitForWrites();
-        const progress = await loadModuleProgress(moduleId);
-        const currentCardId = await findCurrentCardId(moduleId);
-        await uploadModuleProgress(moduleId, progress, currentCardId);
+        await uploadLocalProgress();
         showGlobalToast(t('trophy.progressSent'));
       } catch (error) {
         showGlobalToast(describeError(error, t('trophy.progressSendError')));
@@ -803,7 +817,7 @@ export default function StudyScreen() {
         isSendingProgressRef.current = false;
       }
     })();
-  }, [goBackToModules, moduleId, t]);
+  }, [goBackToModules, moduleId, t, uploadLocalProgress]);
 
   /**
    * Экран изучения живёт внутри вкладок и при возврате к списку не
@@ -899,6 +913,55 @@ export default function StudyScreen() {
   }, [moduleId, showCards, status, t]);
 
   useEffect(() => onStudyCardsRefreshRequested(refreshCards), [refreshCards]);
+
+  /**
+   * Кнопка «Отправить прогресс» в нижнем меню: запускает выгрузку текущего
+   * прогресса открытого модуля в фоне, не меняя вид кнопки. Успех и ошибка
+   * приходят тостом.
+   *
+   * У чужого модуля серверного прогресса нет — объясняем это тостом, как на
+   * экране финала. Гость и недоступный сервер получают те же сообщения, что и
+   * у «Перечитать с сервера».
+   */
+  const uploadProgress = useCallback(() => {
+    if (moduleId === undefined) {
+      return;
+    }
+
+    if (status !== 'authenticated') {
+      toastRef.current?.show(
+        status === 'unavailable' ? t('auth.offlineTitle') : t('study.guestText'),
+      );
+      return;
+    }
+
+    if (!isOwner) {
+      toastRef.current?.show(t('trophy.sendUnavailable'));
+      return;
+    }
+
+    // Повторный тап во время выгрузки молча игнорируем: второй запрос не нужен.
+    if (isUploadingProgressRef.current) {
+      return;
+    }
+
+    const run = async () => {
+      isUploadingProgressRef.current = true;
+
+      try {
+        await uploadLocalProgress();
+        toastRef.current?.show(t('study.progressSent'));
+      } catch (error) {
+        toastRef.current?.show(describeError(error, t('study.progressSendError')));
+      } finally {
+        isUploadingProgressRef.current = false;
+      }
+    };
+
+    void run();
+  }, [isOwner, moduleId, status, t, uploadLocalProgress]);
+
+  useEffect(() => onStudyProgressSendRequested(uploadProgress), [uploadProgress]);
 
   /**
    * Кнопка «Обратная сторона» в нижнем меню: сторона меняется местами, а текущая

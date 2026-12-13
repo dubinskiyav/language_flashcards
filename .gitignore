@@ -23,6 +23,7 @@ apps/web/public/downloads/
 # Логи и временные файлы
 logs/
 *.log
+.tmp_*
 .DS_Store
 Thumbs.db
 

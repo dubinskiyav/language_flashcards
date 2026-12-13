@@ -5,6 +5,7 @@ import { bumpLocalDataRevision } from '@/src/db/revision';
 import { createProgressPacer } from '@/src/utils/progress';
 
 import { downloadCardsFromServer } from './cards.sync';
+import { syncServerProgress } from './progress.sync';
 
 /** Сколько делений у полоски прогресса полной загрузки. */
 export const DOWNLOAD_PROGRESS_STEPS = 10;
@@ -110,6 +111,10 @@ export async function downloadAllModulesAndCards(
 
   // Данные на устройстве заменены целиком: экраны перечитывают SQLite сами.
   bumpLocalDataRevision();
+
+  // Карточки уже скачаны, поэтому остаётся только применить серверный прогресс,
+  // который новее локального. Делаем это в фоне и без сообщений.
+  void syncServerProgress(modules, { cardsAlreadyDownloaded: true });
 
   return { ok: true, modules: modules.length, cards };
 }

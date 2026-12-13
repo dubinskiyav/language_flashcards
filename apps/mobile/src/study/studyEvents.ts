@@ -1,13 +1,14 @@
 /**
  * Кнопки нижнего меню на экране изучения. Таб-бар не знает, какой модуль открыт,
  * поэтому кнопки только сообщают о нажатии, а экран изучения сам решает, что
- * делать: очистить прогресс модуля, перечитать карточки с сервера или
- * переключить сторону карточки.
+ * делать: очистить прогресс модуля, перечитать карточки с сервера, отправить
+ * прогресс или переключить сторону карточки.
  */
 type Listener = () => void;
 
 const progressResetListeners = new Set<Listener>();
 const cardsRefreshListeners = new Set<Listener>();
+const progressSendListeners = new Set<Listener>();
 const showBackFirstToggleListeners = new Set<Listener>();
 /** Идёт перечитывание карточек: кнопка в нижнем меню показывает это состояние. */
 const cardsRefreshingListeners = new Set<Listener>();
@@ -80,6 +81,16 @@ export function setStudyCardsRefreshing(refreshing: boolean): void {
 
   cardsRefreshing = refreshing;
   emit(cardsRefreshingListeners);
+}
+
+/** Подписка на нажатие «Отправить прогресс». */
+export function onStudyProgressSendRequested(listener: Listener): () => void {
+  return subscribe(progressSendListeners, listener);
+}
+
+/** Нажатие кнопки «Отправить прогресс» в нижнем меню. */
+export function requestStudyProgressSend(): void {
+  emit(progressSendListeners);
 }
 
 /** Подписка на нажатие «Обратная сторона». */

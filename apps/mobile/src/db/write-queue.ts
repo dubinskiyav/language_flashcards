@@ -12,7 +12,7 @@
 let writeChain: Promise<void> = Promise.resolve();
 
 /** Ставит запись в очередь: ошибка одной записи не останавливает следующие. */
-export function enqueueWrite(task: () => Promise<void>): Promise<void> {
+export function enqueueWrite<T>(task: () => Promise<T>): Promise<T> {
   const run = writeChain.then(task);
   writeChain = run.then(
     () => undefined,
