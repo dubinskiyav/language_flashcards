@@ -8,6 +8,7 @@ import { ApiError } from '../api/http';
 import { languageLabel, useLanguages } from '../api/languages';
 import type { Language } from '../api/languages';
 import { deleteModule, fetchModule, splitModule } from '../api/modules';
+import { fetchModuleProgress } from '../api/progress';
 import { moduleKeys } from '../api/queryKeys';
 import { translateText, TranslateTimeoutError } from '../api/translate';
 import type { Card, CreateCardRequest, Module, UpdateCardRequest } from '../api/types';
@@ -66,6 +67,18 @@ export function ModulePage() {
     queryKey: moduleKeys.cards(moduleId),
     queryFn: () => fetchCards(moduleId),
     enabled,
+  });
+  /**
+   * Прогресс нужен, чтобы подсветить выученные карточки в списке. Сервер
+   * отдаёт прогресс только по своим модулям, поэтому чужой модуль его не
+   * запрашивает — карточки остаются без подсветки.
+   */
+  const progressQuery = useQuery({
+    queryKey: moduleKeys.progress(moduleId),
+    queryFn: () => fetchModuleProgress(moduleId),
+    enabled: enabled && moduleQuery.data?.isOwner === true,
+    staleTime: 0,
+    retry: false,
   });
 
   async function refreshAfterCardChange(): Promise<void> {
@@ -145,6 +158,12 @@ export function ModulePage() {
   const flashcardModule = moduleQuery.data;
   const cards = cardsQuery.data ?? [];
   const isOwner = flashcardModule.isOwner;
+  /** Выученные текущим студентом карточки — их строки подсвечиваем светлым зелёным. */
+  const learnedCardIds = new Set(
+    (progressQuery.data?.cards ?? [])
+      .filter((item) => item.isLearned)
+      .map((item) => item.cardId),
+  );
   const languages = languagesQuery.data ?? [];
   const sourceLabel = fieldLabel(
     languages,
@@ -286,7 +305,10 @@ export function ModulePage() {
       {cards.length > 0 && (
         <ol className="card-list">
           {cards.map((card) => (
-            <li className="card-row" key={card.id}>
+            <li
+              className={`card-row${learnedCardIds.has(card.id) ? ' card-row-learned' : ''}`}
+              key={card.id}
+            >
               <span className="card-position">{card.position + 1}</span>
               {editingId === card.id ? (
                 <form className="card-row-form" onSubmit={(event) => handleEditSubmit(event, card)}>

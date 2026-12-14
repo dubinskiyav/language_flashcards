@@ -701,6 +701,11 @@ a {
   border-bottom: 0;
 }
 
+/* Выученная карточка: очень лёгкий зелёный фон, чтобы отличать её в списке. */
+.card-row-learned {
+  background: #f4fbf4;
+}
+
 .card-position {
   min-width: 2ch;
   color: var(--color-muted);
