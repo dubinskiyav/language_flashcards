@@ -113,7 +113,10 @@ export function ModulesPage() {
 
             return (
               <li className="module-list-item" key={item.id}>
-                <Link className="module-card" to={`/modules/${item.id}`}>
+                <Link
+                  className={`module-card${progressComplete ? ' module-card-learned' : ''}`}
+                  to={`/modules/${item.id}`}
+                >
                   <span className="module-card-title">{item.title}</span>
                   {item.description !== null && (
                     <ModuleDescription text={item.description} />

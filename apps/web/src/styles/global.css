@@ -502,6 +502,11 @@ a {
   border-color: var(--color-accent);
 }
 
+/* Полностью выученный модуль: очень лёгкий зелёный фон в списке карточек. */
+.module-card-learned {
+  background: #f4fbf4;
+}
+
 /* Карточка библиотеки — только просмотр, поэтому не подсвечиваем её. */
 .module-card-static:hover {
   border-color: var(--color-border);
@@ -699,11 +704,6 @@ a {
 
 .card-row:last-child {
   border-bottom: 0;
-}
-
-/* Выученная карточка: очень лёгкий зелёный фон, чтобы отличать её в списке. */
-.card-row-learned {
-  background: #f4fbf4;
 }
 
 .card-position {
