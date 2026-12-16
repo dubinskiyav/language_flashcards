@@ -13,9 +13,54 @@ import { ModuleDescription } from '../components/ModuleDescription';
 import { useI18n } from '../i18n/I18nContext';
 import { describeError } from '../utils/errors';
 
+/**
+ * Фильтр списка модулей запоминается в браузере (как флаг устройства в
+ * мобильном приложении): после захода в модуль или в изучение и возврата,
+ * а также после перезагрузки страницы набранный текст остаётся на месте.
+ */
+const MODULES_FILTER_STORAGE_KEY = 'languageFlashcards.modules.filter';
+
+/** Длина совпадает с `maxLength` поля поиска. */
+const MODULES_FILTER_MAX_LENGTH = 200;
+
+/**
+ * Копия фильтра в памяти вкладки: переходы внутри приложения (в модуль, в
+ * изучение и обратно) перемонтируют страницу, а `localStorage` может быть
+ * недоступен (приватный режим, встроенный браузер) — тогда фильтр всё равно
+ * переживёт возврат. `null` — значение ещё не читали.
+ */
+let cachedFilter: string | null = null;
+
+function readStoredFilter(): string {
+  if (cachedFilter !== null) {
+    return cachedFilter;
+  }
+
+  try {
+    cachedFilter = (window.localStorage.getItem(MODULES_FILTER_STORAGE_KEY) ?? '').slice(
+      0,
+      MODULES_FILTER_MAX_LENGTH,
+    );
+  } catch {
+    cachedFilter = '';
+  }
+
+  return cachedFilter;
+}
+
+function storeFilter(value: string): void {
+  cachedFilter = value;
+
+  try {
+    window.localStorage.setItem(MODULES_FILTER_STORAGE_KEY, value);
+  } catch {
+    // Приватный режим или запрет storage: фильтр проживёт до перезагрузки.
+  }
+}
+
 /** Модули текущего студента; создание — в раскрывающейся форме. */
 export function ModulesPage() {
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState(readStoredFilter);
   const [creating, setCreating] = useState(false);
 
   const queryClient = useQueryClient();
@@ -50,6 +95,18 @@ export function ModulesPage() {
       <div className="page-header">
         <h1>{t('modules.title')}</h1>
         <div className="page-header-actions">
+          <label className="search-field">
+            <input
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+                storeFilter(event.target.value);
+              }}
+              placeholder={t('modules.searchPlaceholder')}
+              aria-label={t('modules.searchPlaceholder')}
+              maxLength={MODULES_FILTER_MAX_LENGTH}
+            />
+          </label>
           <button
             type="button"
             className="button"
@@ -76,16 +133,6 @@ export function ModulesPage() {
           onCreate={(input) => createMutation.mutate(input)}
         />
       )}
-
-      <label className="field search-field">
-        <span>{t('modules.search')}</span>
-        <input
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={t('modules.searchPlaceholder')}
-          maxLength={200}
-        />
-      </label>
 
       {modulesQuery.isPending && <p className="muted">{t('modules.loading')}</p>}
 

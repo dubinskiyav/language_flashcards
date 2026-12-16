@@ -351,6 +351,7 @@ a {
 .page-header-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -427,9 +428,26 @@ a {
   border-color: var(--color-accent);
 }
 
+/* Поиск в шапке «Модулей»: стоит в одной строке с кнопками. */
 .search-field {
+  display: flex;
   max-width: 360px;
-  margin-bottom: 16px;
+  margin: 0;
+}
+
+.search-field input {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.search-field input:focus {
+  outline: 2px solid rgb(47 111 235 / 35%);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
 }
 
 .form-actions {

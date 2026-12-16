@@ -119,7 +119,6 @@ const ru = {
 
   'modules.title': 'Модули',
   'modules.new': 'Новый модуль',
-  'modules.search': 'Поиск',
   'modules.searchPlaceholder': 'Название или описание',
   'modules.loading': 'Загружаем модули…',
   'modules.loadError': 'Не удалось загрузить модули',
@@ -379,7 +378,6 @@ const en: Record<TranslationKey, string> = {
 
   'modules.title': 'Modules',
   'modules.new': 'New module',
-  'modules.search': 'Search',
   'modules.searchPlaceholder': 'Title or description',
   'modules.loading': 'Loading modules…',
   'modules.loadError': 'Could not load modules',
