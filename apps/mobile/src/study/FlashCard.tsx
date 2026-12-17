@@ -44,7 +44,10 @@ export const FlashCard = forwardRef<FlashCardHandle, FlashCardProps>(function Fl
 ) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
-  const rotation = useRef(new Animated.Value(0)).current;
+  // Animated-значение живёт столько же, сколько компонент, поэтому создаём его
+  // лениво через useState: правило react-hooks/refs не разрешает читать
+  // `useRef(...).current` во время рендера.
+  const [rotation] = useState(() => new Animated.Value(0));
   const frontRef = useRef<FlashCardHandle>(null);
   const backRef = useRef<FlashCardHandle>(null);
   // Без картинки первая поверхность — сам термин, поэтому индексы сдвигаются.

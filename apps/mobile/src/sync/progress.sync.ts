@@ -3,7 +3,7 @@ import {
   saveCardAnswerOnServer,
   setCurrentCardOnServer,
 } from '@/src/api/progress';
-import type { Module } from '@/src/api/types';
+import type { CardAnswer, Module } from '@/src/api/types';
 import {
   findModuleProgressUpdatedAt,
   replaceModuleProgressFromServer,
@@ -13,6 +13,14 @@ import { bumpLocalDataRevision } from '@/src/db/revision';
 import { isIsoDateNewer } from '@/src/utils/datetime';
 
 import { downloadCardsFromServer } from './cards.sync';
+
+/**
+ * Сколько ответов выгружаем одновременно. Сервер всё равно применяет ответы
+ * по одному (транзакция блокирует строку модуля), но параллельные запросы не
+ * ждут друг друга по сети: ожидание ответа занимает больше времени, чем сама
+ * запись. Немного — чтобы не занимать весь пул соединений сервера.
+ */
+const UPLOAD_CONCURRENCY = 4;
 
 /**
  * Выгружает локальный прогресс модуля на сервер.
@@ -30,14 +38,35 @@ export async function uploadModuleProgress(
   progress: ReadonlyMap<string, CardProgress>,
   currentCardId: string | null,
 ): Promise<void> {
+  const answers: { cardId: string; answer: CardAnswer }[] = [];
+
   for (const [cardId, state] of progress) {
     if (!state.isLearned && !state.isUnlearned) {
       continue;
     }
 
-    await saveCardAnswerOnServer(moduleId, cardId, state.isLearned ? 'learned' : 'unlearned');
+    answers.push({ cardId, answer: state.isLearned ? 'learned' : 'unlearned' });
   }
 
+  let next = 0;
+
+  /** Берёт следующий неотправленный ответ; undefined — ответы закончились. */
+  const takeNext = (): { cardId: string; answer: CardAnswer } | undefined => {
+    const item = answers[next];
+    next += 1;
+
+    return item;
+  };
+
+  const worker = async (): Promise<void> => {
+    for (let item = takeNext(); item !== undefined; item = takeNext()) {
+      await saveCardAnswerOnServer(moduleId, item.cardId, item.answer);
+    }
+  };
+
+  const workers = Math.min(UPLOAD_CONCURRENCY, answers.length);
+
+  await Promise.all(Array.from({ length: workers }, () => worker()));
   await setCurrentCardOnServer(moduleId, currentCardId);
 }
 

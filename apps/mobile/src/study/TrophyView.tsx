@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
@@ -69,9 +69,11 @@ export function TrophyView({
   const colors = Colors[colorScheme];
   const { t, cardsCount } = useI18n();
 
-  const pieces = useMemo(createConfetti, []);
-  const progress = useRef(pieces.map(() => new Animated.Value(0))).current;
-  const trophyScale = useRef(new Animated.Value(0.6)).current;
+  const pieces = useMemo(() => createConfetti(), []);
+  // Animated-значения создаём один раз через useState: правило react-hooks/refs
+  // не разрешает читать `useRef(...).current` во время рендера.
+  const [progress] = useState(() => pieces.map(() => new Animated.Value(0)));
+  const [trophyScale] = useState(() => new Animated.Value(0.6));
 
   useEffect(() => {
     if (!celebrate) {

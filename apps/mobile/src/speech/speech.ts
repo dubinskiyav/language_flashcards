@@ -93,6 +93,10 @@ let speechModule: SpeechModule | null | undefined;
 function getSpeech(): SpeechModule | null {
   if (speechModule === undefined) {
     try {
+      // Синхронный require здесь вынужденный: модуль грузится лениво при первом
+      // нажатии, а статический импорт падает уже при загрузке приложения в
+      // старых сборках APK без нативного модуля expo-speech.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       speechModule = require('expo-speech') as SpeechModule;
     } catch {
       speechModule = null;

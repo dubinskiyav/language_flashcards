@@ -69,8 +69,11 @@ interface ModuleLanguages {
   target: string;
 }
 
-/** `loading` — читаем карточки, `study` — показываем карточку, `finished` — кубок. */
-type Phase = 'loading' | 'guest' | 'error' | 'empty' | 'study' | 'finished';
+/**
+ * `loading` — читаем карточки, `login` — сессии нет (экран закрыт до входа),
+ * `study` — показываем карточку, `finished` — кубок.
+ */
+type Phase = 'loading' | 'login' | 'error' | 'empty' | 'study' | 'finished';
 
 /** Направление свайпа: вверх — выучил, вниз — не выучил. */
 type SwipeDirection = 'up' | 'down';
@@ -85,7 +88,7 @@ type GestureMode = 'vertical' | 'delete' | 'ignored';
 export default function StudyScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
-  const { status, retryRestore } = useAuth();
+  const { status } = useAuth();
   const { t } = useI18n();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
@@ -130,9 +133,12 @@ export default function StudyScreen() {
     () => moduleId !== undefined && cachedShowBackFirst(moduleId) === true,
   );
 
-  const pan = useRef(new Animated.ValueXY()).current;
+  // Animated-значения создаём через useState: объект нужен один на всё время
+  // жизни экрана, а `useRef(...).current` в рендере запрещён правилом
+  // react-hooks/refs (значение читалось бы прямо во время рендера).
+  const [pan] = useState(() => new Animated.ValueXY());
   /** Чёрная вспышка на весь экран в начале нового круга. */
-  const roundFlash = useRef(new Animated.Value(0)).current;
+  const [roundFlash] = useState(() => new Animated.Value(0));
   /** Подтверждения действий («Карточки обновлены»). */
   const toastRef = useRef<ToastHandle>(null);
   /** «Перечитать с сервера» не должна запускаться дважды подряд. */
@@ -273,14 +279,19 @@ export default function StudyScreen() {
     try {
       outcome = await ensureCardsLoaded(moduleId);
     } catch (loadError) {
+      // Ошибка локальной базы: показать карточки не получится — сообщаем тостом.
+      toastRef.current?.show(describeError(loadError, t('study.loadCardsError')));
       setError(describeError(loadError, t('study.loadCardsError')));
       setPhase('error');
       return;
     }
 
     if (!outcome.ok) {
-      setError(describeError(outcome.error, t('study.loadCardsError')));
-      setPhase('error');
+      // Карточек на устройстве нет, а сервер их не отдал (обычно нет сети):
+      // сообщаем тостом и работаем так, будто в модуле просто нет карточек —
+      // без экрана ошибки и без кнопки «Повторить».
+      toastRef.current?.show(describeError(outcome.error, t('study.loadCardsError')));
+      await showCards(moduleId, []);
       return;
     }
 
@@ -302,24 +313,14 @@ export default function StudyScreen() {
     }
   }, [loadModule]);
 
+  // Сессия определяется наличием токена на устройстве, поэтому сеть экрану
+  // изучения не нужна: после «Выйти» экран закрыт до входа (это видно по
+  // статусу прямо в рендере — `shownPhase`), вошёл — читаем SQLite.
   useEffect(() => {
-    if (status === 'guest') {
-      setPhase('guest');
-      return;
-    }
-
-    if (status === 'unavailable') {
-      // Сессия, возможно, жива, но сервер не ответил: ошибка с кнопкой повтора,
-      // которая заново восстанавливает сессию (а не отправляет на форму входа).
-      setError(t('error.network'));
-      setPhase('error');
-      return;
-    }
-
     if (status === 'authenticated') {
       void load();
     }
-  }, [status, load, t]);
+  }, [status, load]);
 
   /**
    * Читаем залипание кнопки «Обратная сторона». Значение нужно и нижнему меню:
@@ -653,6 +654,9 @@ export default function StudyScreen() {
     void run();
   }, [cards, index, isOwner, learnedIds, moduleId, queue, t, unlearnedIds]);
 
+  // Колбэки PanResponder читают ref'ы только во время жестов, а не при рендере,
+  // но правило react-hooks/refs разбирает useMemo целиком и ругается на них.
+  /* eslint-disable react-hooks/refs */
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -765,6 +769,7 @@ export default function StudyScreen() {
       }),
     [deleteCurrent, isOwner, pan, swipe],
   );
+  /* eslint-enable react-hooks/refs */
 
   const goBackToModules = useCallback(() => {
     if (router.canGoBack()) {
@@ -795,6 +800,10 @@ export default function StudyScreen() {
    * Кнопка «Отправить» на экране финала: сразу возвращает к списку модулей,
    * а прогресс выгружает в фоне. О результате сообщает глобальный тост — он
    * виден уже в списке, поэтому ждать ответа сервера на экране финала не нужно.
+   *
+   * Первым делом показываем «Отправляем…»: выгрузка — это запрос на каждую
+   * карточку, и без мгновенного отклика нажатие выглядело как «ничего не
+   * произошло», а итоговый тост приходил заметно позже и его легко пропустить.
    */
   const sendProgress = useCallback(() => {
     if (moduleId === undefined || isSendingProgressRef.current) {
@@ -802,6 +811,7 @@ export default function StudyScreen() {
     }
 
     isSendingProgressRef.current = true;
+    showGlobalToast(t('trophy.progressSending'));
     goBackToModules();
 
     void (async () => {
@@ -871,13 +881,10 @@ export default function StudyScreen() {
       return;
     }
 
-    // Экран в это время показывает свою ошибку («Нет связи с сервером» или
-    // «Вы не вошли»), но кнопка в меню остаётся нажимаемой — объясняем тостом,
-    // иначе нажатие опять молчит.
-    if (status !== 'authenticated') {
-      toastRef.current?.show(
-        status === 'unavailable' ? t('auth.offlineTitle') : t('study.guestText'),
-      );
+    // Без сессии экран закрыт до входа, но кнопка в меню остаётся нажимаемой —
+    // объясняем тостом, иначе нажатие молчит.
+    if (status === 'anonymous') {
+      toastRef.current?.show(t('study.guestText'));
       return;
     }
 
@@ -920,18 +927,15 @@ export default function StudyScreen() {
    * приходят тостом.
    *
    * У чужого модуля серверного прогресса нет — объясняем это тостом, как на
-   * экране финала. Гость и недоступный сервер получают те же сообщения, что и
-   * у «Перечитать с сервера».
+   * экране финала. Без сессии сообщаем то же, что и «Перечитать с сервера».
    */
   const uploadProgress = useCallback(() => {
     if (moduleId === undefined) {
       return;
     }
 
-    if (status !== 'authenticated') {
-      toastRef.current?.show(
-        status === 'unavailable' ? t('auth.offlineTitle') : t('study.guestText'),
-      );
+    if (status === 'anonymous') {
+      toastRef.current?.show(t('study.guestText'));
       return;
     }
 
@@ -947,6 +951,9 @@ export default function StudyScreen() {
 
     const run = async () => {
       isUploadingProgressRef.current = true;
+      // Кнопка не меняет вид, поэтому о начале выгрузки сообщает тост:
+      // иначе до ответа сервера нажатие выглядело бы как «ничего не произошло».
+      toastRef.current?.show(t('study.progressSending'));
 
       try {
         await uploadLocalProgress();
@@ -1058,7 +1065,10 @@ export default function StudyScreen() {
   const flipCard = useCallback(() => {
     stopSpeech();
     setStep((value) => (value >= lastStep ? 0 : value + 1));
-  }, [lastStep, stopSpeech]);
+  }, [lastStep]);
+
+  // Без сессии экран закрыт до входа, какой бы ни была фаза загрузки.
+  const shownPhase: Phase = status === 'anonymous' ? 'login' : phase;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -1069,14 +1079,14 @@ export default function StudyScreen() {
         </Text>
       </View>
 
-      {phase === 'loading' && (
+      {shownPhase === 'loading' && (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.tint} />
           <Text style={[styles.text, { color: colors.muted }]}>{t('study.loading')}</Text>
         </View>
       )}
 
-      {phase === 'guest' && (
+      {shownPhase === 'login' && (
         <View style={styles.centered}>
           <Text style={[styles.title, { color: colors.text }]}>{t('auth.guestTitle')}</Text>
           <Text style={[styles.text, { color: colors.muted }]}>{t('study.guestText')}</Text>
@@ -1093,31 +1103,16 @@ export default function StudyScreen() {
         </View>
       )}
 
-      {phase === 'error' && (
+      {/* Ошибка здесь только локальная (база недоступна): сетевые сбои
+          показываются тостом поверх обычного экрана, без кнопки «Повторить». */}
+      {shownPhase === 'error' && (
         <View style={styles.centered}>
           <Text style={[styles.title, { color: colors.text }]}>{t('study.openError')}</Text>
           <Text style={[styles.text, { color: colors.muted }]}>{error}</Text>
-          <Pressable
-            onPress={() => {
-              if (status === 'unavailable') {
-                retryRestore();
-                return;
-              }
-
-              void load();
-            }}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-            ]}>
-            <Text style={[styles.buttonText, { color: colors.background }]}>
-              {t('common.retry')}
-            </Text>
-          </Pressable>
         </View>
       )}
 
-      {phase === 'empty' && (
+      {shownPhase === 'empty' && (
         <View style={styles.centered}>
           <Text style={[styles.title, { color: colors.text }]}>{t('study.emptyTitle')}</Text>
           <Text style={[styles.text, { color: colors.muted }]}>{t('study.emptyText')}</Text>
@@ -1134,7 +1129,7 @@ export default function StudyScreen() {
         </View>
       )}
 
-      {phase === 'finished' && (
+      {shownPhase === 'finished' && (
         <View style={styles.study}>
           <StudyCounters
             unlearned={unlearnedCount}
@@ -1158,7 +1153,7 @@ export default function StudyScreen() {
         </View>
       )}
 
-      {phase === 'study' && card !== null && (
+      {shownPhase === 'study' && card !== null && (
         <View style={styles.study}>
           <StudyCounters
             unlearned={unlearnedCount}

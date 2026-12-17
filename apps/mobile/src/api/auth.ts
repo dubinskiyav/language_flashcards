@@ -43,8 +43,9 @@ export function updateProfile(input: UpdateStudentRequest): Promise<Student> {
 }
 
 /**
- * Выход: локальная сессия очищается всегда, затем делается попытка отозвать
- * refresh-токен на сервере. Недоступность сервера выход не блокирует.
+ * Выход: локальная сессия очищается сразу, а отзыв refresh-токена на сервере
+ * уходит в фон. Без сети «Выйти» не ждёт таймаута запроса: токен просто
+ * останется жить на сервере до истечения срока.
  */
 export async function logout(): Promise<void> {
   const refreshToken = await getStoredRefreshToken();
@@ -54,6 +55,11 @@ export async function logout(): Promise<void> {
     return;
   }
 
+  void revokeRefreshToken(refreshToken);
+}
+
+/** Отзывает refresh-токен на сервере: ошибка сети или сервера выход не ломает. */
+async function revokeRefreshToken(refreshToken: string): Promise<void> {
   try {
     await apiRequest<void>('/auth/logout', {
       method: 'POST',

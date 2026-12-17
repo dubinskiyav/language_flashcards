@@ -11,7 +11,7 @@ import { useI18n } from '@/src/i18n/I18nContext';
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
-  const { status, student, signOut, retryRestore } = useAuth();
+  const { status, student, signOut } = useAuth();
   const { t } = useI18n();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -34,23 +34,25 @@ export default function ProfileScreen() {
     );
   }
 
-  // Сессия, возможно, жива — сервер просто не ответил: не предлагаем входить заново.
-  if (status === 'unavailable') {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Avatar label={null} size={72} tintColor={colors.tint} />
-        <Text style={[styles.title, { color: colors.text }]}>{t('auth.offlineTitle')}</Text>
-        <Pressable
-          onPress={retryRestore}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-          ]}>
-          <Text style={[styles.buttonText, { color: colors.background }]}>{t('common.retry')}</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  /** Кнопка выхода: работает и без сети — сессия стирается на устройстве. */
+  const signOutButton = (
+    <Pressable
+      onPress={() => void handleSignOut()}
+      disabled={isSigningOut}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          backgroundColor: colors.surface,
+          opacity: pressed || isSigningOut ? 0.7 : 1,
+        },
+      ]}>
+      {isSigningOut ? (
+        <ActivityIndicator color={colors.text} />
+      ) : (
+        <Text style={[styles.buttonText, { color: colors.text }]}>{t('nav.logout')}</Text>
+      )}
+    </Pressable>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -61,18 +63,36 @@ export default function ProfileScreen() {
       />
 
       {student === null ? (
-        <>
-          <Text style={[styles.title, { color: colors.text }]}>{t('auth.guestTitle')}</Text>
-          <Text style={[styles.muted, { color: colors.muted }]}>{t('profile.guestText')}</Text>
-          <Pressable
-            onPress={() => router.push('/login')}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-            ]}>
-            <Text style={[styles.buttonText, { color: colors.background }]}>{t('nav.login')}</Text>
-          </Pressable>
-        </>
+        // Профиля в кэше нет: либо студент не вошёл, либо вошёл, но профиль
+        // ещё ни разу не доехал с сервера — тогда выходить не предлагаем.
+        status === 'authenticated' ? (
+          <>
+            <Text style={[styles.title, { color: colors.text }]}>
+              {t('profile.offlineTitle')}
+            </Text>
+            <Text style={[styles.muted, { color: colors.muted }]}>
+              {t('profile.offlineText')}
+            </Text>
+            {signOutButton}
+          </>
+        ) : (
+          <>
+            <Text style={[styles.title, { color: colors.text }]}>{t('auth.guestTitle')}</Text>
+            <Text style={[styles.muted, { color: colors.muted }]}>
+              {t('profile.guestText')}
+            </Text>
+            <Pressable
+              onPress={() => router.push('/login')}
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
+              ]}>
+              <Text style={[styles.buttonText, { color: colors.background }]}>
+                {t('nav.login')}
+              </Text>
+            </Pressable>
+          </>
+        )
       ) : (
         <>
           <Text style={[styles.title, { color: colors.text }]}>
@@ -88,22 +108,7 @@ export default function ProfileScreen() {
             </Text>
           )}
 
-          <Pressable
-            onPress={() => void handleSignOut()}
-            disabled={isSigningOut}
-            style={({ pressed }) => [
-              styles.button,
-              {
-                backgroundColor: colors.surface,
-                opacity: pressed || isSigningOut ? 0.7 : 1,
-              },
-            ]}>
-            {isSigningOut ? (
-              <ActivityIndicator color={colors.text} />
-            ) : (
-              <Text style={[styles.buttonText, { color: colors.text }]}>{t('nav.logout')}</Text>
-            )}
-          </Pressable>
+          {signOutButton}
         </>
       )}
     </View>

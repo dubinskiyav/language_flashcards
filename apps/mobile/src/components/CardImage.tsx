@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
@@ -50,7 +50,9 @@ interface CardImageContentProps {
 
 function CardImageContent({ fileId, accessibilityLabel, radius }: CardImageContentProps) {
   const colors = Colors[useColorScheme()];
-  const pulse = useRef(new Animated.Value(0)).current;
+  // Animated-значение создаём один раз через useState: правило react-hooks/refs
+  // не разрешает читать `useRef(...).current` во время рендера.
+  const [pulse] = useState(() => new Animated.Value(0));
   const cached = getCardImageUri(fileId);
   const [uri, setUri] = useState<string | null>(cached);
   const [failed, setFailed] = useState(false);

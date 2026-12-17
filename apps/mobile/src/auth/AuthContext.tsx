@@ -7,15 +7,29 @@ import {
   logout as logoutRequest,
   updateProfile,
 } from '@/src/api/auth';
-import { ApiError, refreshSession, setSessionExpiredHandler } from '@/src/api/http';
+import {
+  ApiError,
+  getStoredRefreshToken,
+  refreshSession,
+  setSessionExpiredHandler,
+} from '@/src/api/http';
 import type { LoginRequest, Student, UpdateStudentRequest } from '@/src/api/types';
+import {
+  readCachedStudent,
+  readLocalDataOwnerId,
+  storeCachedStudent,
+  storeLocalDataOwnerId,
+} from '@/src/auth/sessionStorage';
+import { deleteAllLocalData } from '@/src/db/maintenance.repo';
+import { deleteAllCardImages } from '@/src/files/card-images';
 
 /**
- * `loading` — идёт восстановление сессии при старте (refresh-токен → /auth/refresh),
- * `unavailable` — сервер не ответил, но refresh-токен сохранён (можно повторить),
- * `guest` — сессии нет, `authenticated` — студент загружен с сервера.
+ * `loading` — читаем сессию с устройства (почти мгновенно),
+ * `anonymous` — сессии нет (свежая установка, вышли, сервер отказал),
+ * `authenticated` — refresh-токен на устройстве есть: студент вошёл, и это
+ * не зависит от сети. Обмен токена и загрузка профиля идут в фоне.
  */
-export type AuthStatus = 'loading' | 'guest' | 'authenticated' | 'unavailable';
+export type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
 
 interface AuthContextValue {
   status: AuthStatus;
@@ -24,8 +38,6 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Частичное обновление профиля; обновлённый студент сразу попадает в контекст. */
   updateStudent: (input: UpdateStudentRequest) => Promise<void>;
-  /** Повторная попытка восстановить сессию после `unavailable`. */
-  retryRestore: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -36,59 +48,118 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const mountedRef = useRef(true);
 
   /**
-   * Восстановление сессии: обмен refresh-токена, затем загрузка профиля.
-   * Сеть и 5xx не считаются выходом — refresh-токен остаётся на устройстве,
-   * статус становится `unavailable`, и попытку можно повторить.
+   * Запоминает профиль на устройстве. Если локальные данные принадлежат
+   * другому студенту, они стираются: карточки и прогресс прежнего пользователя
+   * не должны достаться новому. Свои данные после выхода сохраняются — экран
+   * изучения просто закрыт, пока снова не войдёшь.
+   */
+  const acceptStudent = useCallback(async (next: Student) => {
+    const ownerId = await readLocalDataOwnerId();
+
+    if (ownerId !== null && ownerId !== next.id) {
+      try {
+        await deleteAllLocalData();
+        deleteAllCardImages();
+      } catch {
+        // Не удалось стереть данные прошлого пользователя — владелец останется
+        // прежним, и при следующем входе попытка повторится.
+        await storeCachedStudent(next);
+
+        if (mountedRef.current) {
+          setStudent(next);
+        }
+
+        return;
+      }
+    }
+
+    await storeLocalDataOwnerId(next.id);
+    await storeCachedStudent(next);
+
+    if (mountedRef.current) {
+      setStudent(next);
+    }
+  }, []);
+
+  /** Забывает локальную сессию, оставляя данные на устройстве. */
+  const forgetStudent = useCallback(async () => {
+    await storeCachedStudent(null);
+
+    if (mountedRef.current) {
+      setStudent(null);
+      setStatus('anonymous');
+    }
+  }, []);
+
+  /**
+   * Восстановление сессии при старте. Наличие refresh-токена сразу делает
+   * студента вошедшим — интерфейс работает с SQLite и кэшем профиля, а обмен
+   * токена и `GET /students/me` идут в фоне. Сеть и 5xx сессию не завершают:
+   * обмен просто повторится при следующем запросе. `400`/`401` — сервер сам
+   * отказал: сессия и кэш профиля стираются, локальные данные остаются.
    */
   const restore = useCallback(async () => {
+    const [refreshToken, cached] = await Promise.all([
+      getStoredRefreshToken(),
+      readCachedStudent(),
+    ]);
+
+    if (!mountedRef.current) {
+      return;
+    }
+
+    if (refreshToken === null) {
+      await forgetStudent();
+      return;
+    }
+
+    if (cached !== null) {
+      setStudent(cached);
+    }
+
+    setStatus('authenticated');
+
     const outcome = await refreshSession();
 
     if (!mountedRef.current) {
       return;
     }
 
-    if (outcome === 'unavailable') {
-      setStatus('unavailable');
+    if (outcome === 'no-token' || outcome === 'rejected') {
+      await forgetStudent();
       return;
     }
 
-    if (outcome !== 'ok') {
-      setStudent(null);
-      setStatus('guest');
+    if (outcome === 'unavailable') {
       return;
     }
 
     try {
-      const me = await fetchMe();
-
-      if (mountedRef.current) {
-        setStudent(me);
-        setStatus('authenticated');
-      }
+      await acceptStudent(await fetchMe());
     } catch (error) {
       if (!mountedRef.current) {
         return;
       }
 
-      // Токен только что обменяли, значит сессия жива: сетевую ошибку и ответ
-      // сервера показываем как `unavailable`, а не как разлогин.
+      // Токен только что обменяли, значит сессия жива: сетевую ошибку и 5xx
+      // оставляем незамеченными — профиль возьмётся из кэша.
       if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
-        setStatus('unavailable');
         return;
       }
 
-      setStudent(null);
-      setStatus('guest');
+      await forgetStudent();
     }
-  }, []);
+  }, [acceptStudent, forgetStudent]);
 
   useEffect(() => {
     mountedRef.current = true;
 
     setSessionExpiredHandler(() => {
+      void storeCachedStudent(null);
+
       if (mountedRef.current) {
         setStudent(null);
-        setStatus('guest');
+        setStatus('anonymous');
       }
     });
 
@@ -102,32 +173,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [restore]);
 
-  const retryRestore = useCallback(() => {
-    // Статус `loading` до начала обмена: экран показывает индикатор, а не
-    // сообщение об ошибке (сам `restore` меняет состояние только после ответа).
-    setStatus('loading');
-    void restore();
-  }, [restore]);
+  const signIn = useCallback(
+    async (input: LoginRequest) => {
+      const response = await loginRequest(input);
 
-  const signIn = useCallback(async (input: LoginRequest) => {
-    const response = await loginRequest(input);
-    setStudent(response.student);
-    setStatus('authenticated');
-  }, []);
+      await acceptStudent(response.student);
+
+      if (mountedRef.current) {
+        setStatus('authenticated');
+      }
+    },
+    [acceptStudent],
+  );
 
   const signOut = useCallback(async () => {
     await logoutRequest();
-    setStudent(null);
-    setStatus('guest');
-  }, []);
+    await forgetStudent();
+  }, [forgetStudent]);
 
-  const updateStudent = useCallback(async (input: UpdateStudentRequest) => {
-    setStudent(await updateProfile(input));
-  }, []);
+  const updateStudent = useCallback(
+    async (input: UpdateStudentRequest) => {
+      await acceptStudent(await updateProfile(input));
+    },
+    [acceptStudent],
+  );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, student, signIn, signOut, updateStudent, retryRestore }),
-    [status, student, signIn, signOut, updateStudent, retryRestore],
+    () => ({ status, student, signIn, signOut, updateStudent }),
+    [status, student, signIn, signOut, updateStudent],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

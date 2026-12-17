@@ -12,6 +12,7 @@ import {
 
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { ApiError } from '@/src/api/http';
 import type { Module } from '@/src/api/types';
 import { useAuth } from '@/src/auth/AuthContext';
 import { ModuleListItem } from '@/src/components/ModuleListItem';
@@ -20,35 +21,45 @@ import { useLocalDataRevision } from '@/src/db/revision';
 import { useI18n } from '@/src/i18n/I18nContext';
 import { filterModulesByTitle, useModulesFilter } from '@/src/modules/filter';
 import { syncModulesFromServer } from '@/src/sync/modules.sync';
+import { showGlobalToast } from '@/src/toast/toastEvents';
 import { describeError } from '@/src/utils/errors';
 
 export default function ModulesScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
-  const { status, retryRestore } = useAuth();
+  const { status } = useAuth();
   const { t } = useI18n();
   const router = useRouter();
 
   /** `null` — локальная база ещё не прочитана. */
   const [modules, setModules] = useState<Module[] | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const loadFromCache = useCallback(async () => {
     try {
       setModules(await listModules());
     } catch {
       setModules([]);
-      setError(t('modules.localReadError'));
+      showGlobalToast(t('modules.localReadError'));
     }
   }, [t]);
 
+  /**
+   * Фоновая сверка с сервером. Сбой не блокирует работу: список уже показан
+   * из SQLite, а о недоступности сервера сообщает тост. Отказ сессии (`401`)
+   * тостом не озвучиваем — это не сетевая ошибка, а конец сессии: студент
+   * просто увидит приглашение войти.
+   */
   const sync = useCallback(async () => {
     setIsSyncing(true);
 
     try {
       const outcome = await syncModulesFromServer();
-      setError(outcome.ok ? null : describeError(outcome.error, t('modules.refreshError')));
+
+      if (!outcome.ok && !(outcome.error instanceof ApiError && outcome.error.status === 401)) {
+        showGlobalToast(describeError(outcome.error, t('modules.refreshError')));
+      }
+
       await loadFromCache();
     } finally {
       setIsSyncing(false);
@@ -64,13 +75,18 @@ export default function ModulesScreen() {
     }, [loadFromCache]),
   );
 
-  // Затем — фоновая сверка с сервером: после восстановления сессии и после входа.
+  // Затем — фоновая сверка с сервером: при старте (сессия есть, даже без сети)
+  // и после входа.
   useEffect(() => {
     if (status !== 'authenticated') {
-      return;
+      return undefined;
     }
 
-    void sync();
+    // Старт сверки откладываем на следующий тик: `sync()` сразу включает спиннер,
+    // а синхронный setState внутри эффекта вызывает лишний каскадный рендер.
+    const timer = setTimeout(() => void sync(), 0);
+
+    return () => clearTimeout(timer);
   }, [status, sync]);
 
   const dataRevision = useLocalDataRevision();
@@ -88,9 +104,7 @@ export default function ModulesScreen() {
     void loadFromCache();
   }, [dataRevision, loadFromCache]);
 
-  const isGuest = status === 'guest';
-  /** Сессия, возможно, жива, но сервер не ответил: данные локальные, нужен повтор. */
-  const isOffline = status === 'unavailable';
+  const isAnonymous = status === 'anonymous';
   const isLoading = modules === null;
 
   // Фильтр набирается в заголовке экрана; он запоминается на устройстве.
@@ -112,37 +126,13 @@ export default function ModulesScreen() {
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => <ModuleListItem module={item} />}
       refreshControl={
-        isGuest ? undefined : (
+        isAnonymous ? undefined : (
           <RefreshControl
             refreshing={isSyncing || status === 'loading'}
-            onRefresh={() => {
-              if (isOffline) {
-                retryRestore();
-                return;
-              }
-
-              void sync();
-            }}
+            onRefresh={() => void sync()}
             tintColor={colors.muted}
           />
         )
-      }
-      ListHeaderComponent={
-        isOffline ? (
-          <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.errorText, { color: colors.text }]}>{t('auth.offlineTitle')}</Text>
-            <Pressable onPress={retryRestore} hitSlop={8}>
-              <Text style={[styles.retryText, { color: colors.tint }]}>{t('common.retry')}</Text>
-            </Pressable>
-          </View>
-        ) : error !== null && !isGuest ? (
-          <View style={[styles.errorBanner, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
-            <Pressable onPress={() => void sync()} hitSlop={8}>
-              <Text style={[styles.retryText, { color: colors.tint }]}>{t('common.retry')}</Text>
-            </Pressable>
-          </View>
-        ) : undefined
       }
       ListEmptyComponent={
         isLoading ? (
@@ -156,32 +146,12 @@ export default function ModulesScreen() {
         ) : (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              {isGuest
-                ? t('auth.guestTitle')
-                : isOffline
-                  ? t('auth.offlineTitle')
-                  : t('modules.emptyTitle')}
+              {isAnonymous ? t('auth.guestTitle') : t('modules.emptyTitle')}
             </Text>
-            {/* При недоступном сервере подсказку не дублируем: заголовок выше уже
-                говорит «Нет связи с сервером», ниже — кнопка «Повторить». */}
-            {!isOffline && (
-              <Text style={[styles.emptyText, { color: colors.muted }]}>
-                {isGuest ? t('modules.guestText') : t('modules.pullToRefresh')}
-              </Text>
-            )}
-            {isOffline && (
-              <Pressable
-                onPress={retryRestore}
-                style={({ pressed }) => [
-                  styles.button,
-                  { backgroundColor: colors.tint, opacity: pressed ? 0.8 : 1 },
-                ]}>
-                <Text style={[styles.buttonText, { color: colors.background }]}>
-                  {t('common.retry')}
-                </Text>
-              </Pressable>
-            )}
-            {isGuest && (
+            <Text style={[styles.emptyText, { color: colors.muted }]}>
+              {isAnonymous ? t('modules.guestText') : t('modules.pullToRefresh')}
+            </Text>
+            {isAnonymous && (
               <Pressable
                 onPress={() => router.push('/login')}
                 style={({ pressed }) => [
@@ -226,23 +196,6 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 16,
-    fontWeight: '600',
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    margin: 16,
-    padding: 12,
-    borderRadius: 10,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 14,
-  },
-  retryText: {
-    fontSize: 14,
     fontWeight: '600',
   },
 });

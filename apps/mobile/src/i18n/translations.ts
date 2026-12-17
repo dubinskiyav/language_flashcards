@@ -18,7 +18,6 @@ const ru = {
   'common.loading': 'Загрузка…',
   'common.cancel': 'Отмена',
   'common.delete': 'Удалить',
-  'common.retry': 'Повторить',
   'common.close': 'Закрыть',
   'common.error': 'Ошибка',
 
@@ -46,7 +45,6 @@ const ru = {
   'password.hide': 'Скрыть пароль',
 
   'auth.guestTitle': 'Вы не вошли',
-  'auth.offlineTitle': 'Нет связи с сервером',
 
   'modules.localReadError': 'Не удалось прочитать локальную базу',
   'modules.refreshError': 'Не удалось обновить список модулей',
@@ -68,8 +66,7 @@ const ru = {
   'study.guestText': 'Войдите, чтобы учить карточки.',
   'study.openError': 'Не удалось открыть модуль',
   'study.emptyTitle': 'В модуле пока нет карточек',
-  'study.emptyText':
-    'На сервере у этого модуля карточек нет. Добавьте их на сайте — и они появятся здесь.',
+  'study.emptyText': 'Карточек в модуле нет. Добавьте их на сайте — и они появятся здесь.',
   'study.download': 'Скачать с сервера',
   'study.badgeLearned': 'ВЫУЧЕНА',
   'study.badgeUnlearned': 'НЕ ВЫУЧЕНА',
@@ -84,6 +81,7 @@ const ru = {
   'study.reset': 'Начать заново',
   'study.refreshFromServer': 'Перечитать с сервера',
   'study.sendProgress': 'Отправить прогресс',
+  'study.progressSending': 'Отправляем прогресс на сервер…',
   'study.progressSent': 'Прогресс отправлен на сервер',
   'study.progressSendError': 'Не удалось отправить прогресс',
   'study.showBackFirst': 'Обратная сторона',
@@ -94,6 +92,7 @@ const ru = {
   'trophy.title': 'Модуль пройден!',
   'trophy.summary': 'Изучено {learned} из {total}.',
   'trophy.send': 'Отправить',
+  'trophy.progressSending': 'Отправляем прогресс на сервер…',
   'trophy.progressSent': 'Прогресс отправлен на сервер',
   'trophy.progressSendError': 'Не удалось отправить прогресс',
   'trophy.sendUnavailable': 'В этом модуле прогресс хранится только на устройстве.',
@@ -106,6 +105,9 @@ const ru = {
 
   'profile.title': 'Профиль',
   'profile.guestText': 'Вход нужен, чтобы загружать модули с сервера.',
+  'profile.offlineTitle': 'Профиль загрузится позже',
+  'profile.offlineText':
+    'Связи с сервером сейчас нет. Данные профиля появятся, как только она восстановится.',
   'profile.loginLabel': 'Логин: {login}',
   'profile.emailNotVerifiedMobile':
     'Email не подтверждён — подтвердите его в веб-версии (профиль).',
@@ -195,7 +197,6 @@ const en: Record<TranslationKey, string> = {
   'common.loading': 'Loading…',
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',
-  'common.retry': 'Retry',
   'common.close': 'Close',
   'common.error': 'Error',
 
@@ -223,7 +224,6 @@ const en: Record<TranslationKey, string> = {
   'password.hide': 'Hide password',
 
   'auth.guestTitle': 'You are not logged in',
-  'auth.offlineTitle': 'Cannot reach the server',
 
   'modules.localReadError': 'Could not read the local database',
   'modules.refreshError': 'Could not refresh the module list',
@@ -246,7 +246,7 @@ const en: Record<TranslationKey, string> = {
   'study.openError': 'Could not open the module',
   'study.emptyTitle': 'The module has no cards yet',
   'study.emptyText':
-    'This module has no cards on the server. Add them on the website and they will appear here.',
+    'This module has no cards. Add them on the website and they will appear here.',
   'study.download': 'Download from server',
   'study.badgeLearned': 'LEARNED',
   'study.badgeUnlearned': 'NOT LEARNED',
@@ -261,6 +261,7 @@ const en: Record<TranslationKey, string> = {
   'study.reset': 'Start over',
   'study.refreshFromServer': 'Reload from server',
   'study.sendProgress': 'Send progress',
+  'study.progressSending': 'Sending progress to the server…',
   'study.progressSent': 'Progress sent to the server',
   'study.progressSendError': 'Could not send the progress',
   'study.showBackFirst': 'Reverse side',
@@ -271,6 +272,7 @@ const en: Record<TranslationKey, string> = {
   'trophy.title': 'Module complete!',
   'trophy.summary': 'Learned {learned} of {total}.',
   'trophy.send': 'Send',
+  'trophy.progressSending': 'Sending progress to the server…',
   'trophy.progressSent': 'Progress sent to the server',
   'trophy.progressSendError': 'Could not send the progress',
   'trophy.sendUnavailable': 'Progress for this module stays on this device only.',
@@ -283,6 +285,9 @@ const en: Record<TranslationKey, string> = {
 
   'profile.title': 'Profile',
   'profile.guestText': 'Logging in is needed to load modules from the server.',
+  'profile.offlineTitle': 'Profile will load later',
+  'profile.offlineText':
+    'The server is unreachable right now. Your profile details will appear once the connection is back.',
   'profile.loginLabel': 'Login: {login}',
   'profile.emailNotVerifiedMobile':
     'Email is not verified — verify it in the web version (profile).',
