@@ -88,6 +88,11 @@ const ru = {
   'study.showBackFirstHint':
     'Показывать обратную сторону первой: карточка начинается со стороны перевода',
   'study.imageAlt': 'Изображение карточки',
+  'study.writing': 'Письмо',
+  'study.writingHint':
+    'Показывать под карточкой поле ввода: если введённый перевод совпал с обратной стороной, карточка переворачивается',
+  'study.writingPlaceholder': 'Введите перевод…',
+  'study.writingAria': 'Поле ввода перевода',
 
   'trophy.title': 'Модуль пройден!',
   'trophy.summary': 'Изучено {learned} из {total}.',
@@ -151,6 +156,7 @@ const ru = {
     'Модули, карточки и прогресс изучения будут удалены с этого устройства.',
   'settings.languageSection': 'Язык интерфейса',
   'settings.languageHint': 'Названия кнопок и подписи приложения.',
+  'settings.studySection': 'Изучение',
 
   'help.addTitle': 'Добавление модулей и карточек',
   'help.addText': 'Модули и карточки в модулях добавляются в веб-версии:',
@@ -268,6 +274,11 @@ const en: Record<TranslationKey, string> = {
   'study.showBackFirstHint':
     'Show the reverse side first: the card starts with the translation side',
   'study.imageAlt': 'Card image',
+  'study.writing': 'Writing',
+  'study.writingHint':
+    'Show an input under the card: when the typed translation matches the reverse side, the card flips',
+  'study.writingPlaceholder': 'Type the translation…',
+  'study.writingAria': 'Translation input',
 
   'trophy.title': 'Module complete!',
   'trophy.summary': 'Learned {learned} of {total}.',
@@ -331,6 +342,7 @@ const en: Record<TranslationKey, string> = {
     'Modules, cards and study progress will be deleted from this device.',
   'settings.languageSection': 'Interface language',
   'settings.languageHint': 'Button titles and app captions.',
+  'settings.studySection': 'Study',
 
   'help.addTitle': 'Adding modules and cards',
   'help.addText': 'Modules and cards inside them are added in the web version:',

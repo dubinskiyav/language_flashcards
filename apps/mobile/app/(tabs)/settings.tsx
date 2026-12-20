@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useColorScheme } from '@/components/useColorScheme';
@@ -18,6 +18,7 @@ import { useI18n } from '@/src/i18n/I18nContext';
 import type { I18nContextValue } from '@/src/i18n/I18nContext';
 import { UI_LOCALES } from '@/src/i18n/translations';
 import type { UiLocale } from '@/src/i18n/translations';
+import { readWritingEnabled, storeWritingEnabled } from '@/src/study/settings';
 import { downloadAllModulesAndCards } from '@/src/sync/full.sync';
 import { confirmAction } from '@/src/utils/confirm';
 import { describeError } from '@/src/utils/errors';
@@ -70,8 +71,36 @@ export default function SettingsScreen() {
   const [downloadFilled, setDownloadFilled] = useState(0);
   const [imagesFilled, setImagesFilled] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
+  /** Режим «Письмо»: поле ввода под карточкой на экране изучения. */
+  const [writingEnabled, setWritingEnabled] = useState(false);
 
   const toastRef = useRef<ToastHandle>(null);
+
+  // Выбор хранится на устройстве в `app_flag`, поэтому читаем его из SQLite.
+  useEffect(() => {
+    let cancelled = false;
+
+    void readWritingEnabled()
+      .catch(() => false)
+      .then((value) => {
+        if (!cancelled) {
+          setWritingEnabled(value);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Переключает режим «Письмо»: поле на экране изучения появится при возврате к нему. */
+  const toggleWriting = () => {
+    const next = !writingEnabled;
+
+    setWritingEnabled(next);
+    // Ошибка записи не мешает переключить чекбокс: выбор проживёт до выхода.
+    void storeWritingEnabled(next).catch(() => {});
+  };
 
   const isAnonymous = status === 'anonymous';
   /** Скачивание — серверная операция: без сети она просто сообщит об ошибке тостом. */
@@ -222,6 +251,36 @@ export default function SettingsScreen() {
               </Pressable>
             );
           })}
+        </Section>
+
+        <Section title={t('settings.studySection')}>
+          <Pressable
+            onPress={toggleWriting}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: writingEnabled }}
+            style={({ pressed }) => [styles.checkboxRow, { opacity: pressed ? 0.6 : 1 }]}>
+            <View
+              style={[
+                styles.checkbox,
+                {
+                  borderColor: writingEnabled ? colors.tint : colors.muted,
+                  backgroundColor: writingEnabled ? colors.tint : 'transparent',
+                },
+              ]}>
+              {writingEnabled && (
+                <SymbolView
+                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                  tintColor={colors.background}
+                  size={14}
+                />
+              )}
+            </View>
+            <Text style={[styles.checkboxLabel, { color: colors.text }]}>
+              {t('study.writing')}
+            </Text>
+          </Pressable>
+
+          <Text style={[styles.hint, { color: colors.muted }]}>{t('study.writingHint')}</Text>
         </Section>
 
         <Section title={t('settings.dataSection')}>

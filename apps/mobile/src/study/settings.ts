@@ -64,6 +64,42 @@ export async function storeShowBackFirst(moduleId: string, value: boolean): Prom
 }
 
 /**
+ * Режим «Письмо»: поле ввода под карточкой, введённый перевод переворачивает
+ * карточку. Настройка общая для всех модулей и лежит в `app_flag` — это режим
+ * тренировки на устройстве, а не данные прогресса; на сервер не уходит.
+ */
+const WRITING_FLAG_KEY = 'study_writing';
+
+/**
+ * Кэш в памяти: экран изучения открывается повторно и показывает поле сразу,
+ * не дожидаясь чтения SQLite. Источник истины — `app_flag`.
+ */
+let writingEnabledCache: boolean | null = null;
+
+/** Уже прочитанное значение режима «Письмо»: null — настройку ещё не читали. */
+export function cachedWritingEnabled(): boolean | null {
+  return writingEnabledCache;
+}
+
+/** Включён ли режим «Письмо»; переживает перезапуск приложения. */
+export async function readWritingEnabled(): Promise<boolean> {
+  const value = (await getFlag(WRITING_FLAG_KEY)) === 'true';
+
+  writingEnabledCache = value;
+
+  return value;
+}
+
+/** Сохраняет выбор режима «Письмо»; ошибки базы экран не показывает. */
+export async function storeWritingEnabled(value: boolean): Promise<void> {
+  // Кэш обновляем до записи: если экран сразу закроют, экран изучения
+  // подхватит уже новый выбор.
+  writingEnabledCache = value;
+
+  await setFlag(WRITING_FLAG_KEY, String(value));
+}
+
+/**
  * Какая сторона карточки показывается первой с учётом залипшей кнопки:
  * нажатая «Обратная сторона» меняет сторону из настроек на противоположную.
  */

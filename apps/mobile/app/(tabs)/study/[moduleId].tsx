@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +34,7 @@ import { waitForWrites } from '@/src/db/write-queue';
 import { useLocalDataRevision } from '@/src/db/revision';
 import { prefetchCardImages } from '@/src/files/card-images';
 import { useI18n } from '@/src/i18n/I18nContext';
+import { isAnswerMatch } from '@/src/study/answer';
 import { FlashCard } from '@/src/study/FlashCard';
 import type { FlashCardHandle } from '@/src/study/FlashCard';
 import {
@@ -47,8 +49,10 @@ import {
 import { buildRound } from '@/src/study/queue';
 import {
   cachedShowBackFirst,
+  cachedWritingEnabled,
   DEFAULT_STUDY_SETTINGS,
   readShowBackFirst,
+  readWritingEnabled,
   resolveStudySide,
   storeShowBackFirst,
 } from '@/src/study/settings';
@@ -132,6 +136,20 @@ export default function StudyScreen() {
   const [showBackFirst, setShowBackFirst] = useState(
     () => moduleId !== undefined && cachedShowBackFirst(moduleId) === true,
   );
+  /**
+   * Режим «Письмо»: поле ввода под карточкой, совпавший с обратной стороной
+   * перевод переворачивает карточку. Настройка локальная для устройства и
+   * задаётся в разделе «Изучение» на экране настроек. Начальное значение
+   * берём из кэша в памяти, чтобы поле появилось без мигания.
+   */
+  const [writingEnabled, setWritingEnabled] = useState(() => cachedWritingEnabled() === true);
+  /**
+   * Черновик поля «Письмо» вместе с ключом карточки: при смене `viewKey` (новая
+   * карточка или переключение стороны) ввод считается пустым, а сбрасывать
+   * состояние эффектом не нужно — лишний рендер на каждой карточке ни к чему.
+   */
+  const [writingDraft, setWritingDraft] = useState({ viewKey: 0, value: '' });
+  const writingValue = writingDraft.viewKey === viewKey ? writingDraft.value : '';
 
   // Animated-значения создаём через useState: объект нужен один на всё время
   // жизни экрана, а `useRef(...).current` в рендере запрещён правилом
@@ -355,6 +373,37 @@ export default function StudyScreen() {
       resetStudyShowBackFirst();
     };
   }, [moduleId]);
+
+  /**
+   * Режим «Письмо» читаем при каждом показе экрана: настройка задаётся на
+   * вкладке «Настройки», а экран изучения из вкладок не размонтируется, поэтому
+   * изменение подхватывается при возвращении. Выключили режим — стираем ввод.
+   */
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+
+      void readWritingEnabled()
+        .catch(() => false)
+        .then((value) => {
+          if (cancelled) {
+            return;
+          }
+
+          setWritingEnabled(value);
+
+          if (!value) {
+            setWritingDraft((current) =>
+              current.value === '' ? current : { ...current, value: '' },
+            );
+          }
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   // Новый круг начался: весь экран коротко вспыхивает чёрным.
   useEffect(() => {
@@ -1067,6 +1116,30 @@ export default function StudyScreen() {
     setStep((value) => (value >= lastStep ? 0 : value + 1));
   }, [lastStep]);
 
+  /**
+   * Режим «Письмо»: введённый текст сверяется с обратной стороной карточки,
+   * и при совпадении карточка листается дальше. Проверка идёт по мере ввода,
+   * поэтому Enter нажимать не нужно. Обратная сторона зависит от залипшей
+   * кнопки «Обратная сторона» — сравниваем с тем, что откроется при перевороте.
+   * На уже открытой обратной стороне ввод разрешён, но ничего не переворачивает.
+   */
+  const handleWritingChange = useCallback(
+    (value: string) => {
+      setWritingDraft({ viewKey, value });
+
+      if (phase !== 'study' || card === null || step >= lastStep) {
+        return;
+      }
+
+      const expected = firstSide === 'source' ? card.termTarget : card.termSource;
+
+      if (isAnswerMatch(value, expected)) {
+        flipCard();
+      }
+    },
+    [card, firstSide, flipCard, lastStep, phase, step, viewKey],
+  );
+
   // Без сессии экран закрыт до входа, какой бы ни была фаза загрузки.
   const shownPhase: Phase = status === 'anonymous' ? 'login' : phase;
 
@@ -1220,6 +1293,39 @@ export default function StudyScreen() {
                 </View>
               </Animated.View>
             )}
+
+            {/* Режим «Письмо»: поле под карточкой. Оно вне карточки, поэтому не
+                перехватывает её свайпы; переворот ввод не блокирует. */}
+            {writingEnabled && (
+              <TextInput
+                value={writingValue}
+                onChangeText={handleWritingChange}
+                placeholder={t('study.writingPlaceholder')}
+                placeholderTextColor={colors.muted}
+                accessibilityLabel={t('study.writingAria')}
+                // Подсказки клавиатуры тут мешают: ответ студент должен вспомнить
+                // сам. На Android `autoCorrect={false}` выставляет флаг
+                // NO_SUGGESTIONS — клавиатура просьбу не показывать слова
+                // получает; на iOS то же делают `autoCorrect={false}` и
+                // `spellCheck={false}`. Саму полосу рисует клавиатура, и
+                // `keyboardType="visible-password"` её убирает, но в «парольном»
+                // режиме IME отключает переключение на русский — поэтому так
+                // нельзя.
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                spellCheck={false}
+                textContentType="none"
+                style={[
+                  styles.writing,
+                  {
+                    backgroundColor: colors.surface,
+                    color: colors.text,
+                    borderColor: colors.border,
+                  },
+                ]}
+              />
+            )}
           </View>
         </View>
       )}
@@ -1270,6 +1376,16 @@ const styles = StyleSheet.create({
   swipeArea: {
     width: '100%',
     flex: 1,
+  },
+  /* Поле режима «Письмо» под карточкой: введённый перевод переворачивает карточку. */
+  writing: {
+    width: '100%',
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    fontSize: 16,
   },
   /* Кнопка «Прослушать» внутри карточки: правый верхний угол, как в вебе. */
   cardSpeech: {
