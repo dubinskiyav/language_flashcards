@@ -239,6 +239,11 @@ const ru = {
     'Карточка. Нажмите, чтобы перевернуть; свайп вверх — изучено, вниз — не изучено, влево — удалить',
   'study.deleteCardError': 'Не удалось удалить карточку',
   'study.imageAlt': 'Изображение к карточке',
+  'study.writing': 'Письмо',
+  'study.writingHint':
+    'Показывать под карточкой поле ввода: если введённый перевод совпал с обратной стороной, карточка переворачивается',
+  'study.writingPlaceholder': 'Введите перевод…',
+  'study.writingAria': 'Поле ввода перевода',
 
   'trophy.title': 'Модуль пройден!',
   'trophy.summary': 'Изучено {learned} из {total}.',
@@ -498,6 +503,11 @@ const en: Record<TranslationKey, string> = {
     'Card. Tap to flip; swipe up — learned, down — not learned, left — delete',
   'study.deleteCardError': 'Could not delete the card',
   'study.imageAlt': 'Image for the card',
+  'study.writing': 'Writing',
+  'study.writingHint':
+    'Show an input under the card: when the typed translation matches the reverse side, the card flips',
+  'study.writingPlaceholder': 'Type the translation…',
+  'study.writingAria': 'Translation input',
 
   'trophy.title': 'Module complete!',
   'trophy.summary': 'Learned {learned} of {total}.',

@@ -19,12 +19,15 @@ import { SpeechButton } from '../components/SpeechButton';
 import { useI18n } from '../i18n/I18nContext';
 import { FlashCard } from '../study/FlashCard';
 import type { SwipeDirection } from '../study/FlashCard';
+import { isAnswerMatch } from '../study/answer';
 import { buildRound } from '../study/queue';
 import {
   DEFAULT_STUDY_SETTINGS,
   readShowBackFirst,
+  readWritingEnabled,
   resolveStudySide,
   storeShowBackFirst,
+  storeWritingEnabled,
 } from '../study/settings';
 import { StudyCounters } from '../study/StudyCounters';
 import { TrophyView } from '../study/TrophyView';
@@ -385,6 +388,14 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
    * в браузере под ключом с id модуля и не зависит от прогресса на сервере.
    */
   const [showBackFirst, setShowBackFirst] = useState(() => readShowBackFirst(module.id));
+  /**
+   * Режим «Письмо»: чекбокс справа от кнопки «Обратная сторона» и поле ввода
+   * под карточкой. Настройка локальная для браузера, как и «Обратная сторона»,
+   * и переживает перезагрузку страницы.
+   */
+  const [writingEnabled, setWritingEnabled] = useState(() => readWritingEnabled());
+  /** Что студент уже напечатал в поле под карточкой; сбрасывается на новой карточке. */
+  const [writingValue, setWritingValue] = useState('');
 
   const stateRef = useRef(state);
   const pendingRef = useRef<PendingAction>(null);
@@ -432,6 +443,12 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
   // выходе с экрана чтение останавливаем.
   useEffect(() => stopSpeech, [viewKey]);
 
+  // Поле «Письмо» тоже относится к конкретной карточке: на следующей и после
+  // переключения стороны ввод начинается заново.
+  useEffect(() => {
+    setWritingValue('');
+  }, [viewKey]);
+
   // Изображения текущей и следующих карточек забираем заранее: байты лежат в
   // базе и приходят отдельным запросом, иначе картинка «догоняла» бы карточку.
   useEffect(() => {
@@ -466,6 +483,51 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       currentCard !== undefined && currentCard.fileId !== null && module.isOwner;
 
     commit({ ...current, stage: nextStage(current.stage, withImage) });
+  }
+
+  /**
+   * Режим «Письмо»: введённый текст сверяется с обратной стороной карточки,
+   * и при совпадении карточка переворачивается. Проверка идёт по мере ввода,
+   * поэтому Enter нажимать не нужно. Обратная сторона зависит от залипшей
+   * кнопки «Обратная сторона» — сравниваем с тем, что откроется при перевороте.
+   * На уже перевёрнутой карточке ввод разрешён, но ничего не переворачивает.
+   */
+  function handleWritingChange(value: string): void {
+    setWritingValue(value);
+
+    const current = stateRef.current;
+
+    if (current.phase !== 'study' || current.stage === 'back') {
+      return;
+    }
+
+    const currentCard = current.queue[current.index];
+
+    if (currentCard === undefined) {
+      return;
+    }
+
+    const expected =
+      resolveStudySide(showBackFirst) === 'source'
+        ? currentCard.termTarget
+        : currentCard.termSource;
+
+    if (isAnswerMatch(value, expected)) {
+      flip();
+    }
+  }
+
+  /**
+   * Включает/выключает режим «Письмо». Поле под карточкой появляется и
+   * исчезает сразу, а выбор запоминается в браузере.
+   */
+  function toggleWriting(next: boolean): void {
+    setWritingEnabled(next);
+    storeWritingEnabled(next);
+
+    if (!next) {
+      setWritingValue('');
+    }
   }
 
   /**
@@ -811,6 +873,19 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
       />
     ) : undefined;
 
+  // Чекбокс «Письмо» стоит справа от кнопки «Обратная сторона» и в панели
+  // управления, и на экране пройденного модуля.
+  const writingToggle = (
+    <label className="checkbox-field study-writing-toggle" title={t('study.writingHint')}>
+      <input
+        type="checkbox"
+        checked={writingEnabled}
+        onChange={(event) => toggleWriting(event.target.checked)}
+      />
+      <span>{t('study.writing')}</span>
+    </label>
+  );
+
   return (
     <>
       {/* Начало нового круга: весь экран коротко вспыхивает чёрным. Ключ по
@@ -850,6 +925,22 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
               />
             )}
           </div>
+          {/* Режим «Письмо»: поле под карточкой. Оно вне карточки, поэтому не
+              мешает её свайпам; переворот ввод не блокирует. */}
+          {writingEnabled && (
+            <input
+              className="study-writing"
+              type="text"
+              value={writingValue}
+              onChange={(event) => handleWritingChange(event.target.value)}
+              placeholder={t('study.writingPlaceholder')}
+              aria-label={t('study.writingAria')}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+            />
+          )}
         </>
       ) : justFinished ? (
         // Завершили модуль только что: кубок + салют, экран сам уходит к списку.
@@ -883,6 +974,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
             >
               {t('study.showBackFirst')}
             </button>
+            {writingToggle}
           </div>
         </div>
       )}
@@ -926,6 +1018,7 @@ function StudySession({ module, cards, progress, onReload }: StudySessionProps) 
           >
             {t('study.showBackFirst')}
           </button>
+          {writingToggle}
         </div>
       )}
     </>

@@ -53,6 +53,31 @@ export function storeShowBackFirst(moduleId: string, value: boolean): void {
 }
 
 /**
+ * Режим «Письмо»: поле ввода под карточкой, введённый перевод переворачивает
+ * карточку. Настройка общая для всех модулей и живёт в браузере: это режим
+ * тренировки, а не данные прогресса.
+ */
+const WRITING_STORAGE_KEY = 'languageFlashcards.study.writing';
+
+/** Включён ли режим «Письмо»; переживает перезагрузку страницы. */
+export function readWritingEnabled(): boolean {
+  try {
+    return window.localStorage.getItem(WRITING_STORAGE_KEY) === 'true';
+  } catch {
+    // Приватный режим или запрет storage: режим просто не запоминается.
+    return false;
+  }
+}
+
+export function storeWritingEnabled(value: boolean): void {
+  try {
+    window.localStorage.setItem(WRITING_STORAGE_KEY, String(value));
+  } catch {
+    // Приватный режим: выбор проживёт до перезагрузки.
+  }
+}
+
+/**
  * Какая сторона карточки показывается первой с учётом залипшей кнопки:
  * нажатая «Обратная сторона» меняет сторону из настроек на противоположную.
  */

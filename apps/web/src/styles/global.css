@@ -122,6 +122,33 @@ a {
   border-color: var(--color-accent);
 }
 
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.checkbox-field input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.checkbox-field > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.checkbox-field .hint {
+  font-weight: 400;
+}
+
 .hint {
   color: var(--color-muted);
   font-size: 0.85rem;
@@ -1188,6 +1215,25 @@ button.study-counter-learned:hover:not(:disabled) {
   margin-bottom: 14px;
 }
 
+/* Поле режима «Письмо» под карточкой: введённый перевод переворачивает карточку. */
+.study-writing {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.study-writing:focus {
+  outline: 2px solid rgb(47 111 235 / 35%);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
 /* Пока байты картинки в пути, лицо карточки занимает подложка: пустая
    карточка выглядела бы поломкой, а термин показывать нельзя — он и есть
    ответ. */
@@ -1376,6 +1422,16 @@ button.study-counter-learned:hover:not(:disabled) {
 .study-side-button.is-active:hover:not(:disabled) {
   border-color: var(--color-accent);
   background: rgb(47 111 235 / 88%);
+}
+
+/* Чекбокс «Письмо» справа от кнопки «Обратная сторона»: в одну строку с ней. */
+.study-writing-toggle {
+  align-items: center;
+  gap: 8px;
+}
+
+.study-writing-toggle input {
+  margin: 0;
 }
 
 .study-error {
