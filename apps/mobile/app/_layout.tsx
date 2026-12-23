@@ -24,6 +24,10 @@ function RootNavigator() {
         name="login"
         options={{ title: t('login.title'), presentation: 'modal', headerShown: false }}
       />
+      <Stack.Screen
+        name="register"
+        options={{ title: t('register.title'), presentation: 'modal', headerShown: false }}
+      />
     </Stack>
   );
 }

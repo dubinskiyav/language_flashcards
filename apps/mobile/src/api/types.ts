@@ -48,6 +48,17 @@ export interface LoginRequest {
   password: string;
 }
 
+/** Тело `POST /auth/register`. `nickname: null` — ник не задан. */
+export interface RegisterRequest {
+  login: string;
+  email: string;
+  password: string;
+  nickname?: string | null;
+  sourceLanguageCode?: string;
+  targetLanguageCode?: string;
+  uiLocale?: string;
+}
+
 /** Модуль карточек (ответ `GET /modules`). */
 export interface Module {
   id: string;

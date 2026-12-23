@@ -41,6 +41,7 @@
       "./plugins/withMavenCentralMirror",
       "./plugins/withApkFileName",
       "./plugins/withRemoveSystemAlertWindow",
+      "./plugins/withRemoveStoragePermissions",
       "expo-status-bar"
     ],
     "experiments": {

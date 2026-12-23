@@ -4,7 +4,13 @@ import {
   setAccessToken,
   storeRefreshToken,
 } from './http';
-import type { AuthResponse, LoginRequest, Student, UpdateStudentRequest } from './types';
+import type {
+  AuthResponse,
+  LoginRequest,
+  RegisterRequest,
+  Student,
+  UpdateStudentRequest,
+} from './types';
 
 /** Сохраняет пару токенов: access — в память, refresh — в SecureStore. */
 export async function applyAuth(response: AuthResponse): Promise<void> {
@@ -20,6 +26,19 @@ export async function clearAuth(): Promise<void> {
 
 export async function login(input: LoginRequest): Promise<AuthResponse> {
   const response = await apiRequest<AuthResponse>('/auth/login', {
+    method: 'POST',
+    body: input,
+    auth: false,
+  });
+
+  await applyAuth(response);
+
+  return response;
+}
+
+/** Регистрация: сервер сразу выдаёт пару токенов, как при входе. */
+export async function register(input: RegisterRequest): Promise<AuthResponse> {
+  const response = await apiRequest<AuthResponse>('/auth/register', {
     method: 'POST',
     body: input,
     auth: false,

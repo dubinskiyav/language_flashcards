@@ -91,6 +91,16 @@ export default function ProfileScreen() {
                 {t('nav.login')}
               </Text>
             </Pressable>
+            <Pressable
+              onPress={() => router.push('/register')}
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
+              ]}>
+              <Text style={[styles.buttonText, { color: colors.text }]}>
+                {t('profile.register')}
+              </Text>
+            </Pressable>
           </>
         )
       ) : (

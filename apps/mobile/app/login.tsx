@@ -137,6 +137,18 @@ export default function LoginScreen() {
           )}
         </Pressable>
 
+        {status !== 'authenticated' && (
+          <Pressable
+            onPress={() => router.replace('/register')}
+            hitSlop={8}
+            style={styles.registerLink}>
+            <Text style={[styles.registerLinkText, { color: colors.muted }]}>
+              {t('login.noAccount')}{' '}
+              <Text style={{ color: colors.tint }}>{t('login.registerLink')}</Text>
+            </Text>
+          </Pressable>
+        )}
+
         <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
           <Text style={[styles.cancelText, { color: colors.muted }]}>
             {status === 'authenticated' ? t('common.close') : t('common.cancel')}
@@ -197,6 +209,13 @@ const styles = StyleSheet.create({
   cancel: {
     alignItems: 'center',
     paddingVertical: 8,
+  },
+  registerLink: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  registerLinkText: {
+    fontSize: 15,
   },
   cancelText: {
     fontSize: 15,

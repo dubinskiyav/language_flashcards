@@ -5,6 +5,7 @@ import {
   fetchMe,
   login as loginRequest,
   logout as logoutRequest,
+  register as registerRequest,
   updateProfile,
 } from '@/src/api/auth';
 import {
@@ -13,7 +14,12 @@ import {
   refreshSession,
   setSessionExpiredHandler,
 } from '@/src/api/http';
-import type { LoginRequest, Student, UpdateStudentRequest } from '@/src/api/types';
+import type {
+  LoginRequest,
+  RegisterRequest,
+  Student,
+  UpdateStudentRequest,
+} from '@/src/api/types';
 import {
   readCachedStudent,
   readLocalDataOwnerId,
@@ -35,6 +41,8 @@ interface AuthContextValue {
   status: AuthStatus;
   student: Student | null;
   signIn: (input: LoginRequest) => Promise<void>;
+  /** Регистрация нового студента: сервер сразу выдаёт токены, вход продолжается. */
+  signUp: (input: RegisterRequest) => Promise<void>;
   signOut: () => Promise<void>;
   /** Частичное обновление профиля; обновлённый студент сразу попадает в контекст. */
   updateStudent: (input: UpdateStudentRequest) => Promise<void>;
@@ -186,6 +194,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [acceptStudent],
   );
 
+  const signUp = useCallback(
+    async (input: RegisterRequest) => {
+      const response = await registerRequest(input);
+
+      await acceptStudent(response.student);
+
+      if (mountedRef.current) {
+        setStatus('authenticated');
+      }
+    },
+    [acceptStudent],
+  );
+
   const signOut = useCallback(async () => {
     await logoutRequest();
     await forgetStudent();
@@ -199,8 +220,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, student, signIn, signOut, updateStudent }),
-    [status, student, signIn, signOut, updateStudent],
+    () => ({ status, student, signIn, signUp, signOut, updateStudent }),
+    [status, student, signIn, signUp, signOut, updateStudent],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
