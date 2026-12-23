@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  KeyboardAvoidingView,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -1144,7 +1145,17 @@ export default function StudyScreen() {
   const shownPhase: Phase = status === 'anonymous' ? 'login' : phase;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    /*
+      Корень — KeyboardAvoidingView: в edge-to-edge на Android окно под
+      клавиатуру не сжимается, и без `behavior` открытая клавиатура накрывает
+      поле «Письмо» вместе с нижними кнопками — набранного не видно. С
+      `behavior="padding"` (он нужен на обеих платформах) сжимается область под
+      шапкой: карточка становится ниже, а поле ввода остаётся прямо над
+      клавиатурой.
+    */
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.screen, { backgroundColor: colors.background }]}>
       <View
         style={[styles.header, { paddingTop: insets.top + 6, borderBottomColor: colors.border }]}>
         <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.text }]}>
@@ -1335,7 +1346,7 @@ export default function StudyScreen() {
       )}
 
       <Toast ref={toastRef} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

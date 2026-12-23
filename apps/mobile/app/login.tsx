@@ -4,7 +4,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -64,9 +63,11 @@ export default function LoginScreen() {
   ];
 
   return (
+    // `behavior` нужен на обеих платформах: в edge-to-edge на Android окно под
+    // клавиатуру не сжимается, и без него клавиатура накрывает поля формы.
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>{t('login.title')}</Text>
 
